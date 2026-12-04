@@ -1,4 +1,4 @@
-import { Chain, defineChain } from "viem";
+import { http, Chain, defineChain, fallback } from "viem";
 import { base as viem__base } from "viem/chains";
 import { arbitrum as viem__arbitrum } from "viem/chains";
 
@@ -13,8 +13,22 @@ const BASE_ALCHEMY_WS_URL = `wss://base-mainnet.g.alchemy.com/v2/${API_KEY}`;
 export const LOCAL_RPC_URL = "http://127.0.0.1:8545";
 export const LOCAL_WS_RPC_URL = "ws://127.0.0.1:8545";
 
-export const BASE_RPC_URL = API_KEY ? BASE_ALCHEMY_RPC_URL : viem__base.rpcUrls.default.http[0];
+const BASE_PUBLIC_RPC_URL = viem__base.rpcUrls.default.http[0];
+export const BASE_RPC_URL = API_KEY ? BASE_ALCHEMY_RPC_URL : BASE_PUBLIC_RPC_URL;
 export const BASE_WS_RPC_URL = API_KEY ? BASE_ALCHEMY_WS_URL : undefined;
+
+// Keep the configured provider first and reserve Base's public RPC for outages.
+export const baseRpcTransport = API_KEY
+  ? fallback(
+      [
+        http(BASE_RPC_URL, { timeout: 4_000 }),
+        http(BASE_PUBLIC_RPC_URL, {
+          methods: { exclude: ["eth_sendTransaction", "eth_sendRawTransaction", "eth_sendRawTransactionSync"] },
+        }),
+      ],
+      { retryCount: 1 },
+    )
+  : http(BASE_PUBLIC_RPC_URL);
 
 export const ARB_RPC_URL = API_KEY ? ARB_ALCHEMY_RPC_URL : viem__arbitrum.rpcUrls.default.http[0];
 export const ARB_WS_RPC_URL = API_KEY ? ARB_ALCHEMY_WS_URL : undefined;
