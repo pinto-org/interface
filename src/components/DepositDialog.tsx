@@ -10,7 +10,7 @@ import { useDenomination } from "@/hooks/useAppSettings";
 import type { AutoConvertedDepositOrigin } from "@/hooks/useAutoConvertedPintoDeposits";
 import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
-import { formatGrownStalkPerBdv, formatPriceWad } from "@/utils/autoConvertStatus";
+import { formatFeeFreeExitThreshold, formatGrownStalkPerBdv, formatPriceWad } from "@/utils/autoConvertStatus";
 import { formatter, truncateHex } from "@/utils/format";
 import { getSiloDepositUsdValue } from "@/utils/silo";
 import { DepositData, Token } from "@/utils/types";
@@ -277,7 +277,21 @@ export default function DepositDialog({
                                 : redemptionEligibility.supported && !redemptionEligibility.enabled
                                   ? "Disabled for this Well"
                                   : redemptionThreshold > 0n
-                                    ? `Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`
+                                    ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <span>
+                                          Requires{" "}
+                                          {autoConvert?.redemption
+                                            ? formatFeeFreeExitThreshold(autoConvert.redemption)
+                                            : `≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`}
+                                        </span>
+                                        <TooltipSimple
+                                          variant="outlined"
+                                          showOnMobile
+                                          content={`Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} eligible Grown Stalk per PDV.`}
+                                        />
+                                      </span>
+                                    )
                                     : "Unavailable"}
                     </span>
                   </div>

@@ -202,9 +202,9 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
       },
     ],
     redemption: {
-      minGrownStalkPerBdv: 10_000_000_000n,
+      minGrownStalkPerBdv: 96_000_000n,
       initializedSeason: 900,
-      meanScaled: 4_000_000_000_000_000_000n,
+      meanScaled: 4_000_000_000_000_000_000_000_000n,
       activeSeasons: 24,
       configuredSeasons: 24,
       lastSeason: 1000,
@@ -263,6 +263,7 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Newest First");
     expect(container.textContent).toContain("24 / 24");
     expect(container.textContent).toContain("Qualified");
+    expect(container.textContent).toContain("1 day of growth at 4.00 Seeds");
     expect(container.textContent).not.toContain("Fee-Free Exit Disabled");
   });
 

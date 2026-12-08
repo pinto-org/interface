@@ -1,6 +1,7 @@
 import TooltipSimple from "@/components/TooltipSimple";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
 import {
+  formatFeeFreeExitThreshold,
   formatGrownStalkPerBdv,
   formatPriceWad,
   formatUsd6,
@@ -135,14 +136,27 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
         <div>
           <div className="text-pinto-gray-4 flex items-center gap-1">
             <span>Fee-Free Exit</span>
-            <TooltipSimple content="Deposits with eligible Grown Stalk per PDV at or above this threshold can withdraw via fee-free Silo Redemption." />
+            <TooltipSimple
+              content={
+                redemption.warmingUp
+                  ? "Deposits with eligible Grown Stalk per PDV at or above this threshold can withdraw via fee-free Silo Redemption."
+                  : `Deposits with eligible Grown Stalk per PDV at or above ${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV can withdraw via fee-free Silo Redemption.`
+              }
+            />
           </div>
-          <div className="font-medium text-pinto-primary mt-0.5">
+          <div
+            className="font-medium text-pinto-primary mt-0.5"
+            title={
+              !well.redemptionEnabled || redemption.warmingUp
+                ? undefined
+                : `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`
+            }
+          >
             {!well.redemptionEnabled
               ? "Disabled"
               : redemption.warmingUp
                 ? "Warming up"
-                : `≥ ${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`}
+                : formatFeeFreeExitThreshold(redemption)}
           </div>
         </div>
       </div>

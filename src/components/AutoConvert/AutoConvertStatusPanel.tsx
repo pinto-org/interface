@@ -9,6 +9,7 @@ import {
   type AutoConvertSnapshot,
   type AutoConvertTone,
   formatBps,
+  formatFeeFreeExitThreshold,
   formatGrownStalkPerBdv,
   formatPdv6,
   formatPriceUsd6,
@@ -246,12 +247,23 @@ export default function AutoConvertStatusPanel({
           <div className="rounded-xl border border-pinto-gray-2 bg-pinto-off-white/60 p-3 flex flex-col gap-1">
             <div className="pinto-xs text-pinto-gray-4 flex items-center gap-1">
               <span>Fee-Free Exit Threshold</span>
-              <TooltipSimple content="Minimum eligible Grown Stalk per PDV required to withdraw LP or Pinto deposits via fee-free Silo Redemption." />
+              <TooltipSimple
+                content={
+                  redemption.warmingUp
+                    ? "Minimum eligible Grown Stalk per PDV required to withdraw LP or Pinto deposits via fee-free Silo Redemption."
+                    : `Minimum eligible Grown Stalk per PDV required to withdraw LP or Pinto deposits via fee-free Silo Redemption (${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV).`
+                }
+              />
             </div>
-            <div className="pinto-body font-medium text-pinto-primary">
-              {redemption.warmingUp
-                ? "Warming up"
-                : `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`}
+            <div
+              className="pinto-sm sm:pinto-body font-medium text-pinto-primary leading-snug"
+              title={
+                redemption.warmingUp
+                  ? undefined
+                  : `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`
+              }
+            >
+              {redemption.warmingUp ? "Warming up" : formatFeeFreeExitThreshold(redemption)}
             </div>
             <div className="pinto-xs text-pinto-gray-4">
               {redemption.activeSeasons > 0

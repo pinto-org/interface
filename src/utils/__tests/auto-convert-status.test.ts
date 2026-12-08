@@ -5,6 +5,7 @@ import {
   type AutoConvertWellSnapshot,
   type DeriveAutoConvertStatusInput,
   deriveAutoConvertStatus,
+  formatFeeFreeExitThreshold,
   formatGrownStalkPerBdv,
   getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
@@ -168,6 +169,28 @@ describe("deriveAutoConvertStatus", () => {
   it("formats Grown Stalk/PDV threshold using 1e10 precision (16-dec Stalk / 6-dec PDV) and labels reason 13 accurately", () => {
     expect(formatGrownStalkPerBdv(10_000_000_000n)).toBe("1.0000");
     expect(formatGrownStalkPerBdv(2_500_000_000n)).toBe("0.2500");
+    expect(
+      formatFeeFreeExitThreshold({
+        minGrownStalkPerBdv: 118_720_200n,
+        initializedSeason: 17186,
+        meanScaled: 4_946_674_985_384_638_027_191_886n,
+        activeSeasons: 24,
+        configuredSeasons: 24,
+        lastSeason: 17306,
+        warmingUp: false,
+      }),
+    ).toBe("1 day of growth at 4.95 Seeds");
+    expect(
+      formatFeeFreeExitThreshold({
+        minGrownStalkPerBdv: 41_160_000n,
+        initializedSeason: 17186,
+        meanScaled: 3_430_000_000_000_000_000_000_000n,
+        activeSeasons: 12,
+        configuredSeasons: 12,
+        lastSeason: 17306,
+        warmingUp: false,
+      }),
+    ).toBe("12 Seasons of growth at 3.43 Seeds");
     expect(getAutoConvertReasonLabel(13)).toBe("Execution Gas Window Unavailable");
   });
 

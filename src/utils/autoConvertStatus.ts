@@ -386,6 +386,36 @@ export function formatGrownStalkPerBdv(threshold: bigint): string {
   return num.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 }
 
+/**
+ * Formats SiloRedemption's threshold in human-friendly growth terms, e.g.
+ * "1 day of growth at 4.95 Seeds". On-chain, `meanScaled` is scaled by 1e18
+ * over `stalkEarnedPerSeason` (1e6 = 1 Seed), so `meanScaled / 1e24` = Seeds.
+ */
+export function formatFeeFreeExitThreshold(redemption: SiloRedemptionSummary): string {
+  const seasons = redemption.activeSeasons > 0 ? redemption.activeSeasons : redemption.configuredSeasons;
+  let seeds = 0;
+  if (redemption.meanScaled > 0n) {
+    seeds = Number(redemption.meanScaled) / 1e24;
+  } else if (redemption.minGrownStalkPerBdv > 0n && seasons > 0) {
+    seeds = Number(redemption.minGrownStalkPerBdv) / (1e6 * seasons);
+  }
+  if (seasons > 0 && seeds >= 0.005) {
+    let durationLabel: string;
+    if (seasons % 24 === 0) {
+      const days = seasons / 24;
+      durationLabel = days === 1 ? "1 day" : `${days} days`;
+    } else {
+      durationLabel = seasons === 1 ? "1 Season" : `${seasons} Seasons`;
+    }
+    const seedsFormatted = seeds.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `${durationLabel} of growth at ${seedsFormatted} Seeds`;
+  }
+  return `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`;
+}
+
 export function getAutoConvertOutcomeLabel(outcome: number | undefined): string {
   if (outcome === undefined) return "—";
   return AUTO_CONVERT_OUTCOME[outcome as keyof typeof AUTO_CONVERT_OUTCOME] ?? `Outcome ${outcome}`;
