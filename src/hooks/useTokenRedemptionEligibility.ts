@@ -1,0 +1,89 @@
+import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import { useSeason } from "@/state/useSunData";
+import useTokenData from "@/state/useTokenData";
+import { readRedemptionSnapshot } from "@/utils/siloRedemption";
+import type { Token } from "@/utils/types";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { getBlock } from "viem/actions";
+import { useAccount, useChainId, useConfig } from "wagmi";
+
+export interface TokenRedemptionEligibility {
+  supported: boolean;
+  enabled: boolean;
+  warmingUp: boolean;
+  threshold: bigint;
+  eligibleStems: Set<string>;
+  isLoading: boolean;
+  isError: boolean;
+}
+
+/**
+ * Queries authoritative on-chain per-stem SiloRedemption eligibility via
+ * `readRedemptionSnapshot` (which uses `eligibleGrownStalkForDeposit`, audit #13).
+ * Used by DepositsTable and DepositDialog so crate badges match the withdrawal contract.
+ */
+export function useTokenRedemptionEligibility(token: Token, hasDeposits: boolean): TokenRedemptionEligibility {
+  const { address } = useAccount();
+  const chainId = useChainId();
+  const config = useConfig();
+  const diamond = useProtocolAddress();
+  const season = useSeason();
+  const tokens = useTokenData();
+
+  const isPinto = token.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
+  const well = isPinto
+    ? tokens.lpTokens.find((lp) => lp.isWhitelisted)?.address
+    : token.isLP
+      ? token.address
+      : undefined;
+
+  const queryEnabled = Boolean(
+    address && hasDeposits && !token.isSiloWrapped && well && [8453, 1337, 31337, 41337].includes(chainId),
+  );
+
+  const query = useQuery({
+    queryKey: ["siloRedemption", chainId, diamond, "eligibility", address, token.address, well, season],
+    enabled: queryEnabled,
+    queryFn: async () => {
+      if (!address || !well) return null;
+      const client = config.getClient({ chainId });
+      const block = await getBlock(client, { blockTag: "latest" });
+      return readRedemptionSnapshot(
+        client,
+        {
+          account: address,
+          diamond,
+          pinto: tokens.mainToken.address,
+          well,
+          kind: isPinto ? "pinto" : "lp",
+        },
+        block.number,
+      );
+    },
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const eligibleStems = useMemo(() => {
+    const set = new Set<string>();
+    if (!query.data?.enabled) return set;
+    for (const d of query.data.deposits) {
+      if (d.eligible && d.available > 0n) {
+        set.add(d.stem.toString());
+      }
+    }
+    return set;
+  }, [query.data]);
+
+  return {
+    supported: Boolean(query.data?.supported),
+    enabled: Boolean(query.data?.enabled),
+    warmingUp: Boolean(query.data?.warmingUp),
+    threshold: query.data?.threshold ?? 0n,
+    eligibleStems,
+    isLoading: queryEnabled && query.isLoading,
+    isError: queryEnabled && query.isError,
+  };
+}

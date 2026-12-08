@@ -1,9 +1,14 @@
+import { autoConvertABI } from "@/constants/abi/autoConvertABI";
+import { classifyAutoConvertHistoryRow } from "@/pages/explorer/AutoConvertExplorer";
+import { decodeAutoConvertHistoryLogs } from "@/state/useAutoConvertData";
 import {
   type AutoConvertWellSnapshot,
   type DeriveAutoConvertStatusInput,
   deriveAutoConvertStatus,
+  formatGrownStalkPerBdv,
+  getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
-import type { Address } from "viem";
+import { type Address, type Log, encodeEventTopics, encodeAbiParameters } from "viem";
 import { describe, expect, it } from "vitest";
 
 const WELL_A: Address = "0x3e111115A82dF6190e36ADf0d552880663A4dBF1";
@@ -22,6 +27,7 @@ function makeWell(overrides: Partial<AutoConvertWellSnapshot> = {}): AutoConvert
       complete: true,
     },
     nextCandidate: {
+      available: true,
       account: USER_A,
       well: WELL_A,
       stem: 100n,
@@ -63,6 +69,7 @@ function makeWell(overrides: Partial<AutoConvertWellSnapshot> = {}): AutoConvert
     },
     redemptionEnabled: true,
     flowInvalidated: false,
+    flowGuardVerified: true,
     ...overrides,
   };
 }
@@ -158,7 +165,13 @@ function makeInput(overrides: Partial<DeriveAutoConvertStatusInput> = {}): Deriv
 }
 
 describe("deriveAutoConvertStatus", () => {
-  it("classifies active converting state with planned USD and target price", () => {
+  it("formats Grown Stalk/PDV threshold using 1e10 precision (16-dec Stalk / 6-dec PDV) and labels reason 13 accurately", () => {
+    expect(formatGrownStalkPerBdv(10_000_000_000n)).toBe("1.0000");
+    expect(formatGrownStalkPerBdv(2_500_000_000n)).toBe("0.2500");
+    expect(getAutoConvertReasonLabel(13)).toBe("Execution Gas Window Unavailable");
+  });
+
+  it("classifies active converting state with planned USD and target price, and distinguishes missing basketPlan", () => {
     const status = deriveAutoConvertStatus(makeInput());
     expect(status.phase).toBe("active");
     expect(status.isActive).toBe(true);
@@ -166,6 +179,11 @@ describe("deriveAutoConvertStatus", () => {
     expect(status.badgeLabel).toBe("Active");
     expect(status.headline).toContain("$0.9724");
     expect(status.detail).toContain("$2,450.00");
+
+    const noPlan = deriveAutoConvertStatus(makeInput({ basketPlan: undefined }));
+    expect(noPlan.phase).toBe("active");
+    expect(noPlan.headline).toContain("target unavailable");
+    expect(noPlan.headline).toContain("schedule ref $0.9500");
   });
 
   it("classifies all stopped states: ended, protocol paused, governance paused, reset paused, outflow paused", () => {
@@ -209,16 +227,23 @@ describe("deriveAutoConvertStatus", () => {
     expect(outflowPaused.outflowPauseThresholdUsd).toBe(3_000_000_000n);
   });
 
-  it("detects audit #95 live Well flow-meter invalidation as fail-closed Outflow Pause immediately", () => {
+  it("detects audit #95 live Well flow-meter invalidation and flags unverified flow guards", () => {
     const base = makeInput();
     const status = deriveAutoConvertStatus({
       ...base,
-      wells: [makeWell({ flowInvalidated: true })],
+      wells: [makeWell({ flowInvalidated: true, flowGuardVerified: true })],
     });
     expect(status.phase).toBe("outflow_paused");
     expect(status.anyWellFlowInvalidated).toBe(true);
     expect(status.isStopped).toBe(true);
     expect(status.headline).toContain("flow-meter guard");
+
+    const unverified = deriveAutoConvertStatus({
+      ...base,
+      wells: [makeWell({ flowInvalidated: false, flowGuardVerified: false })],
+    });
+    expect(unverified.unverifiedFlowGuardWells).toEqual([WELL_A]);
+    expect(unverified.detail).toContain("flow-meter check could not be verified");
   });
 
   it("enforces Solidity _skipReason priority: ResetPause before OutflowPause before Qualification", () => {
@@ -245,7 +270,14 @@ describe("deriveAutoConvertStatus", () => {
         ...base.flow,
         counter: { ...base.flow.counter, activated: false, eligibility: 0n },
       },
-      window: { ready: false, samples: 12, openedAt: 1_699_956_800, closedAt: 1_700_000_000, netFlowUsd: 0n, averageHourlyFlowUsd: 0n },
+      window: {
+        ready: false,
+        samples: 12,
+        openedAt: 1_699_956_800,
+        closedAt: 1_700_000_000,
+        netFlowUsd: 0n,
+        averageHourlyFlowUsd: 0n,
+      },
       schedule: { ...base.schedule, hourlyPriceFactor: 0n },
     });
     expect(warmingUp.phase).toBe("warming_up");
@@ -288,8 +320,9 @@ describe("deriveAutoConvertStatus", () => {
     expect(qualifiedNoSchedule.badgeLabel).toContain("Qualified");
   });
 
-  it("classifies completed peg-recovery cycle both from CycleCompleted event and state inference", () => {
+  it("ties peg completion strictly to a current-cycle CycleCompleted (status 7) observation", () => {
     const base = makeInput();
+
     const completed = deriveAutoConvertStatus({
       ...base,
       flow: {
@@ -297,11 +330,154 @@ describe("deriveAutoConvertStatus", () => {
         counter: { ...base.flow.counter, activated: false, eligibility: 0n },
       },
       schedule: { ...base.schedule, hourlyPriceFactor: 0n },
-      latestFlowStatus: 7,
+      latestFlowTransition: { cycleId: 1, season: 1000, status: 7 },
     });
     expect(completed.phase).toBe("completed");
     expect(completed.isCompleted).toBe(true);
     expect(completed.badgeLabel).toBe("Completed — Peg Restored");
     expect(completed.detail).toContain("125,000 PDV");
+
+    // Adverse ExcessiveOutflow (status 4) at eligibility 0 with prior converted PDV must NOT be called Completed
+    const adverseZero = deriveAutoConvertStatus({
+      ...base,
+      flow: {
+        ...base.flow,
+        counter: { ...base.flow.counter, activated: false, eligibility: 0n },
+      },
+      schedule: { ...base.schedule, hourlyPriceFactor: 0n },
+      latestFlowTransition: { cycleId: 1, season: 1000, status: 4 },
+    });
+    expect(adverseZero.phase).toBe("qualifying");
+    expect(adverseZero.isCompleted).toBe(false);
+
+    // CycleCompleted from a prior cycleId must NOT mark Cycle #2 as Completed
+    const staleCycle = deriveAutoConvertStatus({
+      ...base,
+      state: { ...base.state, autoConvertCycleId: 2 },
+      flow: {
+        ...base.flow,
+        counter: { ...base.flow.counter, activated: false, eligibility: 0n },
+      },
+      schedule: { ...base.schedule, hourlyPriceFactor: 0n },
+      latestFlowTransition: { cycleId: 1, season: 999, status: 7 },
+    });
+    expect(staleCycle.phase).toBe("qualifying");
+  });
+});
+
+describe("AutoConvert history decoding and classification", () => {
+  it("decodes ABI-exact AutoConvertFlowState, ScheduleStarted, Activated, and tx-correlated lifecycle logs", () => {
+    const tx1 = "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
+    const flowEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertFlowState")!;
+    const schedEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertScheduleStarted")!;
+    const actEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertActivated")!;
+    const clearedEv = autoConvertABI.find(
+      (e) => e.type === "event" && e.name === "AutoConvertResetPauseClearedByCompletion",
+    )!;
+
+    const flowLog = {
+      address: ZERO,
+      blockNumber: 100n,
+      logIndex: 1,
+      transactionHash: tx1,
+      topics: encodeEventTopics({
+        abi: [flowEv],
+        eventName: "AutoConvertFlowState",
+        args: { autoConvertCycleId: 1, season: 500 },
+      }),
+      data: encodeAbiParameters(
+        flowEv.inputs.filter((i) => !i.indexed) as any,
+        [
+          1,
+          0,
+          {
+            requiredChillFactor: 24n,
+            chillFactor: 22n,
+            qualified: false,
+            measurementValid: true,
+            outflowPaused: false,
+            liquidityUsd: 5_000_000_000_000n,
+            supplyUsd: 6_000_000_000_000n,
+            observationProcessed: true,
+            status: 3,
+            observationAllowanceUsd: 1_500_000_000n,
+            adverseUsd: 250_000_000n,
+            openingValid: true,
+            pintoPriceUsd: 985_000n,
+            openingAllowanceUsd: 1_600_000_000n,
+          },
+        ],
+      ),
+    } as unknown as Log;
+
+    const schedLog = {
+      address: ZERO,
+      blockNumber: 101n,
+      logIndex: 0,
+      transactionHash: "0x2222222222222222222222222222222222222222222222222222222222222222",
+      topics: encodeEventTopics({
+        abi: [schedEv],
+        eventName: "AutoConvertScheduleStarted",
+        args: { autoConvertCycleId: 1, season: 501 },
+      }),
+      data: encodeAbiParameters(
+        schedEv.inputs.filter((i) => !i.indexed) as any,
+        [980_000n, 360n, 1_002_500_000_000_000_000n],
+      ),
+    } as unknown as Log;
+
+    const actLog = {
+      address: ZERO,
+      blockNumber: 99n,
+      logIndex: 0,
+      transactionHash: "0x3333333333333333333333333333333333333333333333333333333333333333",
+      topics: encodeEventTopics({
+        abi: [actEv],
+        eventName: "AutoConvertActivated",
+        args: { autoConvertCycleId: 1, activationSeason: 499 },
+      }),
+      data: "0x",
+    } as unknown as Log;
+
+    const clearedLog = {
+      address: ZERO,
+      blockNumber: 100n,
+      logIndex: 2,
+      transactionHash: tx1,
+      topics: encodeEventTopics({
+        abi: [clearedEv],
+        eventName: "AutoConvertResetPauseClearedByCompletion",
+        args: { autoConvertCycleId: 1 },
+      }),
+      data: encodeAbiParameters(clearedEv.inputs.filter((i) => !i.indexed) as any, [524]),
+    } as unknown as Log;
+
+    const decoded = decodeAutoConvertHistoryLogs([flowLog, schedLog, actLog, clearedLog]);
+    const s499 = decoded.rows.find((r) => r.season === 499);
+    const s500 = decoded.rows.find((r) => r.season === 500);
+    const s501 = decoded.rows.find((r) => r.season === 501);
+
+    expect(s499?.eventLabel).toBe("Activated");
+    expect(s500?.chillFactor).toBe(22n);
+    expect(s500?.requiredChillFactor).toBe(24n);
+    expect(s500?.qualified).toBe(false);
+    expect(s500?.adverseUsd).toBe(250_000_000n);
+    expect(s500?.allowanceUsd).toBe(1_500_000_000n);
+    expect(s500?.pintoPriceUsd).toBe(985_000n);
+    expect(s500?.eventLabel).toBe("Peg Restored (Pause Cleared)");
+    expect(s501?.eventLabel).toBe("Schedule Started");
+    expect(decoded.latestFlowTransition).toEqual({ cycleId: 1, season: 500, status: 3 });
+  });
+
+  it("keeps Inactive and failed decisions out of the qualifying filter", () => {
+    expect(classifyAutoConvertHistoryRow({ season: 1, blockNumber: 1n, bdvConverted: 0n, outcome: 0, reason: 1 })).toBe(
+      "stopped",
+    );
+    expect(
+      classifyAutoConvertHistoryRow({ season: 2, blockNumber: 2n, bdvConverted: 0n, outcome: 2, reason: 12 }),
+    ).toBe("other");
+    expect(classifyAutoConvertHistoryRow({ season: 3, blockNumber: 3n, bdvConverted: 0n, outcome: 0, reason: 6 })).toBe(
+      "qualifying",
+    );
   });
 });

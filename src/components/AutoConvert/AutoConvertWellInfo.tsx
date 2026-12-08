@@ -30,6 +30,7 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
   });
   const isUserNext = Boolean(
     address &&
+      well.nextCandidate.available &&
       well.nextCandidate.ready &&
       well.nextCandidate.account !== zeroAddress &&
       well.nextCandidate.account.toLowerCase() === address.toLowerCase(),
@@ -38,6 +39,8 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
   let planSummary = status.shortLabel;
   if (well.flowInvalidated) {
     planSummary = "Paused (Flow Guard)";
+  } else if (!status.isActive) {
+    planSummary = status.shortLabel;
   } else if (well.plan) {
     if (well.plan.lpAmount > 0n) {
       planSummary = `~${formatUsd6(well.plan.valueUsd)} → ${formatPriceWad(well.plan.postPriceWad)}`;
@@ -48,6 +51,8 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
     } else {
       planSummary = "$0.00";
     }
+  } else {
+    planSummary = "Unavailable";
   }
 
   return (
@@ -108,11 +113,13 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
         <div>
           <div className="text-pinto-gray-4">Next Queued Deposit</div>
           <div className="font-medium text-pinto-primary mt-0.5">
-            {well.nextCandidate.ready && well.nextCandidate.account !== zeroAddress
-              ? `${truncateHex(well.nextCandidate.account)}${isUserNext ? " (You)" : ""}`
-              : well.nextCandidate.ready
-                ? "None above floor"
-                : "Scanning index"}
+            {!well.nextCandidate.available
+              ? "Unavailable"
+              : well.nextCandidate.ready && well.nextCandidate.account !== zeroAddress
+                ? `${truncateHex(well.nextCandidate.account)}${isUserNext ? " (You)" : ""}`
+                : well.nextCandidate.ready
+                  ? "None above floor"
+                  : "Scanning index"}
           </div>
         </div>
 

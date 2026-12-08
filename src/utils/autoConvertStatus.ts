@@ -21,7 +21,7 @@ export const AUTO_CONVERT_REASON = {
   10: "Well Unconfigured",
   11: "Incomplete Index",
   12: "Invalid Oracle",
-  13: "Flow Window Unavailable",
+  13: "Execution Gas Window Unavailable",
   14: "No Well Below Peg",
   15: "No Positions Selected",
 } as const;
@@ -184,6 +184,7 @@ export interface AutoConvertWellSnapshot {
     complete: boolean;
   };
   nextCandidate: {
+    available: boolean;
     account: Address;
     well: Address;
     stem: bigint;
@@ -215,6 +216,7 @@ export interface AutoConvertWellSnapshot {
   plan?: AutoConvertWellPlanData;
   redemptionEnabled: boolean;
   flowInvalidated?: boolean;
+  flowGuardVerified?: boolean;
 }
 
 export interface SiloRedemptionSummary {
@@ -225,6 +227,12 @@ export interface SiloRedemptionSummary {
   configuredSeasons: number;
   lastSeason: number;
   warmingUp: boolean;
+}
+
+export interface AutoConvertFlowTransitionMeta {
+  cycleId: number;
+  season: number;
+  status: number;
 }
 
 export interface AutoConvertSeasonHistoryRow {
@@ -245,10 +253,9 @@ export interface AutoConvertSeasonHistoryRow {
   requiredChillFactor?: bigint;
   adverseUsd?: bigint;
   allowanceUsd?: bigint;
+  measurementValid?: boolean;
   outflowPaused?: boolean;
   qualified?: boolean;
-  windowReady?: boolean;
-  windowSamples?: number;
   pintoPriceUsd?: bigint;
   gasUsed?: bigint;
   eventLabel?: string;
@@ -269,6 +276,7 @@ export interface AutoConvertDerivedStatus {
   outflowPauseThresholdUsd: bigint;
   effectiveOutflowPaused: boolean;
   anyWellFlowInvalidated: boolean;
+  unverifiedFlowGuardWells: Address[];
   incompleteIndexWells: Address[];
   allTargetsMet: boolean;
   anySourceExhausted: boolean;
@@ -303,8 +311,8 @@ export interface AutoConvertSnapshot {
   };
   wells: AutoConvertWellSnapshot[];
   redemption: SiloRedemptionSummary;
-  latestFlowStatus?: number;
-  latestDecision?: { season: number; outcome: number; reason: number };
+  latestFlowTransition?: AutoConvertFlowTransitionMeta;
+  latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
   status: AutoConvertDerivedStatus;
 }
 
@@ -323,8 +331,8 @@ export interface DeriveAutoConvertStatusInput {
     targetPriceWad: bigint;
     wells: readonly AutoConvertWellPlanData[];
   };
-  latestFlowStatus?: number;
-  latestDecision?: { season: number; outcome: number; reason: number };
+  latestFlowTransition?: AutoConvertFlowTransitionMeta;
+  latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
 }
 
 export function formatUsd6(value: bigint, decimals = 2): string {
@@ -360,9 +368,13 @@ export function formatBps(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
 }
 
+/**
+ * Formats SiloRedemption's `minGrownStalkPerBdv` threshold.
+ * STALK has 16 decimals and PDV (BDV) has 6 decimals, so `grownStalk / bdv`
+ * is denominated in 1e10 units per 1.0000 Stalk/PDV.
+ */
 export function formatGrownStalkPerBdv(threshold: bigint): string {
-  // threshold is in 10-dec stalk per 6-dec bdv -> 1e4 == 1.0000 grown stalk per PDV
-  const num = Number(threshold) / 1e4;
+  const num = Number(threshold) / 1e10;
   return num.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 }
 
@@ -399,25 +411,24 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     outflowMultiplierBps,
     wells,
     basketPlan,
-    latestFlowStatus,
+    latestFlowTransition,
   } = input;
 
   const required = flow.requiredChillFactor;
   const eligibility = flow.counter.eligibility;
   const remainingChillFactor = required > eligibility ? required - eligibility : 0n;
-  const chillFactorProgressPct =
-    flow.counter.activated
-      ? 100
-      : required > 0n
-        ? Math.min(100, Math.round((Number(eligibility) / Number(required)) * 100))
-        : 0;
+  const chillFactorProgressPct = flow.counter.activated
+    ? 100
+    : required > 0n
+      ? Math.min(100, Math.round((Number(eligibility) / Number(required)) * 100))
+      : 0;
 
-  const windowElapsedSeconds =
-    flowWindow.closedAt > flowWindow.openedAt ? flowWindow.closedAt - flowWindow.openedAt : 0;
+  const windowElapsedSeconds = flowWindow.closedAt > flowWindow.openedAt ? flowWindow.closedAt - flowWindow.openedAt : 0;
   const windowElapsedHours = Math.min(24, Math.round((windowElapsedSeconds / 3600) * 10) / 10);
 
   const effectiveResetPaused =
-    state.active && (resetPause.paused || (resetPause.pauseUntilSeason > 0 && currentSeason < resetPause.pauseUntilSeason));
+    state.active &&
+    (resetPause.paused || (resetPause.pauseUntilSeason > 0 && currentSeason < resetPause.pauseUntilSeason));
   const remainingResetPauseSeasons =
     effectiveResetPaused && resetPause.pauseUntilSeason > currentSeason
       ? resetPause.pauseUntilSeason - currentSeason
@@ -428,6 +439,9 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   const outflowPauseThresholdUsd = (effectiveAllowance * multiplier) / 10_000n;
 
   const anyWellFlowInvalidated = wells.some((w) => w.flowInvalidated === true);
+  const unverifiedFlowGuardWells = wells
+    .filter((w) => flow.enabled && w.flowGuardVerified === false)
+    .map((w) => w.well);
   const effectiveOutflowPaused = flow.enabled && (flow.outflowPaused || anyWellFlowInvalidated);
 
   const incompleteIndexWells = wells.filter((w) => !w.priority.complete).map((w) => w.well);
@@ -438,6 +452,11 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   const allTargetsMet = planWells.length > 0 && planWells.every((w) => w.targetAlreadyMet);
   const anySourceExhausted = planWells.some((w) => w.sourceExhausted);
 
+  const currentCycleFlowStatus =
+    latestFlowTransition && latestFlowTransition.cycleId === state.autoConvertCycleId
+      ? latestFlowTransition.status
+      : undefined;
+
   const base = {
     remainingChillFactor,
     chillFactorProgressPct,
@@ -446,6 +465,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     outflowPauseThresholdUsd,
     effectiveOutflowPaused,
     anyWellFlowInvalidated,
+    unverifiedFlowGuardWells,
     incompleteIndexWells,
     allTargetsMet,
     anySourceExhausted,
@@ -613,17 +633,15 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     };
   }
 
-  // 9. Peg-cycle recently completed (CycleCompleted status=7, OR cycle has prior conversions and was reset to 0 eligibility with no schedule)
-  const isRecentlyCompleted =
+  // 9. Peg-cycle completed — strictly tied to a current-cycle CycleCompleted (status=7) observation
+  // so an adverse ExcessiveOutflow observation at eligibility 0 or a prior cycle's event is never misclassified.
+  const isCompletedCycle =
     !flow.counter.activated &&
     schedule.hourlyPriceFactor === 0n &&
     eligibility === 0n &&
-    (latestFlowStatus === 7 ||
-      (state.totalBdvConverted > 0n &&
-        state.lastUsedObservationSeason > 0 &&
-        (flowWindow.ready || flowWindow.samples <= 1)));
+    currentCycleFlowStatus === 7;
 
-  if (isRecentlyCompleted) {
+  if (isCompletedCycle) {
     return {
       ...base,
       phase: "completed",
@@ -688,7 +706,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
 
   // 12. Qualifying / About to start (counting Chill Factor below peg)
   if (!flow.counter.activated) {
-    const atOrAbovePeg = latestFlowStatus === 6 || flow.opening.pintoPriceUsd >= 1_000_000n;
+    const atOrAbovePeg = currentCycleFlowStatus === 6 || flow.opening.pintoPriceUsd >= 1_000_000n;
     const closeToStarting = required > 0n && (remainingChillFactor <= 6n || chillFactorProgressPct >= 75);
     const phase: AutoConvertPhase = closeToStarting ? "about_to_start" : "qualifying";
     const remainingText = `${remainingChillFactor.toString()} ${remainingChillFactor === 1n ? "Season" : "Seasons"} remaining`;
@@ -735,21 +753,27 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   }
 
   // 14. Active & Running!
-  const targetPriceLabel = basketPlan?.targetPriceWad
-    ? formatPriceWad(basketPlan.targetPriceWad)
-    : formatPriceUsd6(schedule.referencePriceUsd);
   const stepLabel = limits.maxPriceImpactBps > 0 ? formatBps(limits.maxPriceImpactBps) : "0.00%";
+  const hasBasketPlan = Boolean(basketPlan && basketPlan.targetPriceWad > 0n);
 
-  let headline = `AutoConvert is active — targeting ${targetPriceLabel} next Sunrise`;
+  let headline = hasBasketPlan
+    ? `AutoConvert is active — targeting ${formatPriceWad(basketPlan!.targetPriceWad)} next Sunrise`
+    : `AutoConvert is active — next Sunrise target unavailable (schedule ref ${formatPriceUsd6(schedule.referencePriceUsd)})`;
+
   let detail = `Max step ${stepLabel}/Season over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`;
 
-  if (allTargetsMet) {
-    headline = `AutoConvert is active — current Well prices meet target (${targetPriceLabel})`;
+  if (hasBasketPlan && allTargetsMet) {
+    headline = `AutoConvert is active — current Well prices meet target (${formatPriceWad(basketPlan!.targetPriceWad)})`;
     detail = `No conversion is needed at current pool prices. ${formatPdv6(state.totalBdvConverted)} PDV converted so far in Cycle #${state.autoConvertCycleId}.`;
-  } else if (plannedTotalValueUsd > 0n) {
-    detail = `Next Sunrise plan: ~${formatUsd6(plannedTotalValueUsd)} across ${planWells.filter((w) => w.lpAmount > 0n).length} ${planWells.filter((w) => w.lpAmount > 0n).length === 1 ? "Well" : "Wells"} (max step ${stepLabel}/Season). Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
-  } else if (anySourceExhausted) {
+  } else if (hasBasketPlan && plannedTotalValueUsd > 0n) {
+    const activeWellCount = planWells.filter((w) => w.lpAmount > 0n).length;
+    detail = `Next Sunrise plan: ~${formatUsd6(plannedTotalValueUsd)} across ${activeWellCount} ${activeWellCount === 1 ? "Well" : "Wells"} (max step ${stepLabel}/Season). Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+  } else if (hasBasketPlan && anySourceExhausted) {
     detail = `Eligible LP inventory above the minimum position floor is currently exhausted. Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+  }
+
+  if (unverifiedFlowGuardWells.length > 0) {
+    detail += ` Live mid-Season flow-meter check could not be verified for ${unverifiedFlowGuardWells.length} ${unverifiedFlowGuardWells.length === 1 ? "Well" : "Wells"}.`;
   }
 
   return {

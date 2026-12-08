@@ -78,34 +78,36 @@ function loadHeartbeatArtifact() {
   return { abi: json.abi, bytecode: json.bytecode.object };
 }
 
-async function triggerPegRestoration(rpc, publicClient, walletClient, { restoreFeeds = false } = {}) {
+async function triggerPegRestoration(rpc, publicClient, walletClient, { restoreFeeds = true } = {}) {
   const heartbeat = loadHeartbeatArtifact();
   const savedCodes = [];
-  for (const feed of QUOTE_FEEDS) {
-    const [code, decimals, round] = await Promise.all([
-      publicClient.getCode({ address: feed }),
-      publicClient.readContract({ address: feed, abi: FEED_ABI, functionName: "decimals" }),
-      publicClient.readContract({ address: feed, abi: FEED_ABI, functionName: "latestRoundData" }),
-    ]);
-    savedCodes.push({ feed, code });
-    const boostedAnswer = round[1] * 40n;
-    const deployData = encodeDeployData({
-      abi: heartbeat.abi,
-      bytecode: heartbeat.bytecode,
-      args: [boostedAnswer, decimals],
-    });
-    const hash = await walletClient.sendTransaction({ data: deployData, gas: 2_000_000n });
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    const runtime = await publicClient.getCode({ address: receipt.contractAddress });
-    await rpcCall(rpc, "anvil_setCode", [feed, runtime]);
-  }
+  try {
+    for (const feed of QUOTE_FEEDS) {
+      const [code, decimals, round] = await Promise.all([
+        publicClient.getCode({ address: feed }),
+        publicClient.readContract({ address: feed, abi: FEED_ABI, functionName: "decimals" }),
+        publicClient.readContract({ address: feed, abi: FEED_ABI, functionName: "latestRoundData" }),
+      ]);
+      savedCodes.push({ feed, code });
+      const boostedAnswer = round[1] * 40n;
+      const deployData = encodeDeployData({
+        abi: heartbeat.abi,
+        bytecode: heartbeat.bytecode,
+        args: [boostedAnswer, decimals],
+      });
+      const hash = await walletClient.sendTransaction({ data: deployData, gas: 2_000_000n });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const runtime = await publicClient.getCode({ address: receipt.contractAddress });
+      await rpcCall(rpc, "anvil_setCode", [feed, runtime]);
+    }
 
-  // Advance 1 Sunrise with Pinto > $1 (deltaB > 0) -> triggers real CycleCompleted!
-  await advanceOneSeason(rpc, publicClient, walletClient);
-
-  if (restoreFeeds) {
-    for (const { feed, code } of savedCodes) {
-      await rpcCall(rpc, "anvil_setCode", [feed, code]);
+    // Advance 1 Sunrise with Pinto > $1 (deltaB > 0) -> triggers real CycleCompleted!
+    await advanceOneSeason(rpc, publicClient, walletClient);
+  } finally {
+    if (restoreFeeds) {
+      for (const { feed, code } of savedCodes) {
+        await rpcCall(rpc, "anvil_setCode", [feed, code]);
+      }
     }
   }
 }
@@ -311,6 +313,74 @@ export function createAutoConvertScenariosMiddleware({ rpc, anchorSnapshot, fixt
     persistSnapshot(baseSnapshot);
   }
 
+  async function assertScenarioPostcondition(scenarioId) {
+    const [ac, flow, win, rp] = await Promise.all([
+      publicClient.readContract({ address: DIAMOND, abi: PROTOCOL_ABI, functionName: "getAutoConvertState" }),
+      publicClient.readContract({ address: DIAMOND, abi: PROTOCOL_ABI, functionName: "getAutoConvertFlowState" }),
+      publicClient.readContract({ address: DIAMOND, abi: PROTOCOL_ABI, functionName: "getAutoConvertFlowWindow" }),
+      publicClient.readContract({ address: DIAMOND, abi: PROTOCOL_ABI, functionName: "getAutoConvertResetPause" }),
+    ]);
+
+    switch (scenarioId) {
+      case "active_100":
+        if (!ac.active || ac.paused || rp[0] || flow.outflowPaused || !flow.counter.activated) {
+          throw new Error("Postcondition failed for active_100: AutoConvert is not actively qualified");
+        }
+        break;
+      case "stopped_gov_pause":
+        if (!ac.active || !ac.paused) {
+          throw new Error("Postcondition failed for stopped_gov_pause: expected active && paused");
+        }
+        break;
+      case "stopped_ended":
+        if (ac.active || ac.activationSeason === 0) {
+          throw new Error("Postcondition failed for stopped_ended: expected !active && activationSeason > 0");
+        }
+        break;
+      case "stopped_reset_pause":
+        if (!ac.active || !rp[0]) {
+          throw new Error("Postcondition failed for stopped_reset_pause: reset pause did not trigger");
+        }
+        break;
+      case "stopped_outflow_pause":
+        if (!ac.active || rp[0] || !flow.outflowPaused) {
+          throw new Error("Postcondition failed for stopped_outflow_pause: pure outflow pause did not trigger");
+        }
+        break;
+      case "completed":
+        if (!ac.active || flow.counter.activated || flow.counter.eligibility !== 0n) {
+          throw new Error("Postcondition failed for completed: cycle did not complete and reset Chill Factor");
+        }
+        break;
+      case "about_to_start": {
+        const remaining = flow.requiredChillFactor - flow.counter.eligibility;
+        if (
+          !ac.active ||
+          flow.counter.activated ||
+          flow.outflowPaused ||
+          !win.ready ||
+          flow.requiredChillFactor === 0n ||
+          remaining <= 0n ||
+          remaining > 2n
+        ) {
+          throw new Error(
+            `Postcondition failed for about_to_start: chill=${flow.counter.eligibility}/${flow.requiredChillFactor} winReady=${win.ready} qualified=${flow.counter.activated}`,
+          );
+        }
+        break;
+      }
+      case "warming_up":
+        if (!ac.active || flow.counter.activated || win.ready) {
+          throw new Error(
+            `Postcondition failed for warming_up: qualified=${flow.counter.activated} winReady=${win.ready}`,
+          );
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
   async function applyScenario(scenarioId) {
     await resetToAnchor();
     const owner = await publicClient.readContract({
@@ -319,7 +389,8 @@ export function createAutoConvertScenariosMiddleware({ rpc, anchorSnapshot, fixt
       functionName: "owner",
     });
 
-    switch (scenarioId) {
+    try {
+      switch (scenarioId) {
       case "active_100":
         break;
 
@@ -478,11 +549,17 @@ export function createAutoConvertScenariosMiddleware({ rpc, anchorSnapshot, fixt
         break;
       }
 
-      default:
-        throw new Error(`Unknown scenario: ${scenarioId}`);
-    }
+        default:
+          throw new Error(`Unknown scenario: ${scenarioId}`);
+      }
 
-    currentScenario = scenarioId;
+      await assertScenarioPostcondition(scenarioId);
+      currentScenario = scenarioId;
+    } catch (error) {
+      await resetToAnchor().catch(() => {});
+      currentScenario = "active_100";
+      throw error;
+    }
   }
 
   async function readSummary() {

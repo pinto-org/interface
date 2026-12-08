@@ -3,6 +3,7 @@ import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import { useSeason } from "@/state/useSunData";
 import {
   type AutoConvertFlowStateData,
+  type AutoConvertFlowTransitionMeta,
   type AutoConvertFlowWindowData,
   type AutoConvertLimitsData,
   type AutoConvertResetPauseData,
@@ -21,8 +22,10 @@ import { useMemo } from "react";
 import {
   type Address,
   type Client,
+  type Log,
   decodeEventLog,
   parseAbi,
+  toEventSelector,
   toFunctionSelector,
   zeroAddress,
 } from "viem";
@@ -53,10 +56,302 @@ const AUTO_CONVERT_EVENT_NAMES = new Set([
   "AutoConvertScheduleReset",
 ]);
 
+function formatAbiParamType(param: { type: string; components?: readonly unknown[] }): string {
+  if (param.type.startsWith("tuple") && Array.isArray(param.components)) {
+    const inner = (param.components as readonly { type: string; components?: readonly unknown[] }[])
+      .map(formatAbiParamType)
+      .join(",");
+    return `(${inner})${param.type.slice(5)}`;
+  }
+  return param.type;
+}
+
+const AUTO_CONVERT_EVENT_TOPICS: `0x${string}`[] = autoConvertABI
+  .filter((entry): entry is Extract<(typeof autoConvertABI)[number], { type: "event" }> =>
+    entry.type === "event" && AUTO_CONVERT_EVENT_NAMES.has(entry.name),
+  )
+  .map((ev) => {
+    const sig = `${ev.name}(${ev.inputs.map((i) => formatAbiParamType(i as { type: string; components?: readonly unknown[] })).join(",")})`;
+    return toEventSelector(sig);
+  });
+
 export interface AutoConvertHistoryResult {
   rows: AutoConvertSeasonHistoryRow[];
-  latestFlowStatus?: number;
-  latestDecision?: { season: number; outcome: number; reason: number };
+  latestFlowTransition?: AutoConvertFlowTransitionMeta;
+  latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
+  scannedFromBlock: bigint;
+  scannedToBlock: bigint;
+}
+
+type HistoryCacheEntry = {
+  fromBlock: bigint;
+  toBlock: bigint;
+  logs: Log[];
+};
+
+const historyLogCache = new Map<string, HistoryCacheEntry>();
+
+async function fetchAutoConvertLogsRange(
+  client: Client,
+  diamond: Address,
+  fromBlock: bigint,
+  toBlock: bigint,
+  chunkSize: bigint,
+): Promise<Log[]> {
+  if (fromBlock > toBlock) return [];
+  const allLogs: Log[] = [];
+  let cursor = fromBlock;
+  while (cursor <= toBlock) {
+    const end = cursor + chunkSize - 1n < toBlock ? cursor + chunkSize - 1n : toBlock;
+    // Use raw topic0 OR-filter so only AutoConvert events are requested from the RPC.
+    const chunk = await (getLogs as unknown as (c: Client, args: Record<string, unknown>) => Promise<Log[]>)(client, {
+      address: diamond,
+      fromBlock: cursor,
+      toBlock: end,
+      topics: [AUTO_CONVERT_EVENT_TOPICS],
+    });
+    allLogs.push(...chunk);
+    cursor = end + 1n;
+  }
+  return allLogs;
+}
+
+export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<AutoConvertHistoryResult, "scannedFromBlock" | "scannedToBlock"> {
+  type DecodedEntry = {
+    eventName: string;
+    args: Record<string, unknown>;
+    blockNumber: bigint;
+    logIndex: number;
+    txHash?: string;
+  };
+
+  const entries: DecodedEntry[] = [];
+  const txToSeason = new Map<string, number>();
+  const blockToSeason = new Map<bigint, number>();
+
+  for (const log of rawLogs) {
+    let decoded: { eventName: string; args: Record<string, unknown> };
+    try {
+      decoded = decodeEventLog({
+        abi: autoConvertABI,
+        data: log.data,
+        topics: log.topics,
+        strict: false,
+      }) as unknown as { eventName: string; args: Record<string, unknown> };
+    } catch {
+      continue;
+    }
+    if (!AUTO_CONVERT_EVENT_NAMES.has(decoded.eventName)) continue;
+
+    const args = decoded.args ?? {};
+    const blockNumber = log.blockNumber ?? 0n;
+    const logIndex = log.logIndex ?? 0;
+    const txHash = log.transactionHash ?? undefined;
+    entries.push({ eventName: decoded.eventName, args, blockNumber, logIndex, txHash });
+
+    // Record authoritative Season numbers per tx/block so Season-less lifecycle events bind accurately.
+    const explicitSeason = Number(
+      args.season ?? args.observationSeason ?? args.activationSeason ?? 0,
+    );
+    if (explicitSeason > 0) {
+      if (txHash) txToSeason.set(txHash, explicitSeason);
+      blockToSeason.set(blockNumber, explicitSeason);
+    }
+  }
+
+  // Sort chronologically by blockNumber, then logIndex
+  entries.sort((a, b) =>
+    a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : a.logIndex - b.logIndex,
+  );
+
+  const bySeason = new Map<number, AutoConvertSeasonHistoryRow>();
+  let latestFlowTransition: AutoConvertFlowTransitionMeta | undefined;
+  let latestDecision: { cycleId: number; season: number; outcome: number; reason: number } | undefined;
+  let lastSeenSeason = 0;
+
+  const getOrCreate = (season: number, blockNumber: bigint, txHash?: string): AutoConvertSeasonHistoryRow => {
+    let row = bySeason.get(season);
+    if (!row) {
+      row = {
+        season,
+        blockNumber,
+        txHash,
+        bdvConverted: 0n,
+      };
+      bySeason.set(season, row);
+    } else if (blockNumber >= row.blockNumber) {
+      row.blockNumber = blockNumber;
+      if (txHash) row.txHash = txHash;
+    }
+    if (season > lastSeenSeason) lastSeenSeason = season;
+    return row;
+  };
+
+  const resolveSeasonForEvent = (entry: DecodedEntry, fallbackSeason?: number): number => {
+    if (entry.txHash && txToSeason.has(entry.txHash)) return txToSeason.get(entry.txHash)!;
+    if (blockToSeason.has(entry.blockNumber)) return blockToSeason.get(entry.blockNumber)!;
+    if (fallbackSeason && fallbackSeason > 0) return fallbackSeason;
+    return lastSeenSeason;
+  };
+
+  for (const entry of entries) {
+    const { eventName, args, blockNumber, txHash } = entry;
+    const cycleId = Number(args.autoConvertCycleId ?? args.programId ?? 0);
+
+    switch (eventName) {
+      case "AutoConvertActivated": {
+        const season = Number(args.activationSeason ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        if (!row.eventLabel) row.eventLabel = "Activated";
+        break;
+      }
+      case "AutoConvertDecision": {
+        const season = Number(args.season ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        const outcome = Number(args.outcome ?? 0);
+        const reason = Number(args.reason ?? 0);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.outcome = outcome;
+        row.reason = reason;
+        row.gasUsed = BigInt((args.gasUsed as bigint | number | undefined) ?? 0n);
+        latestDecision = { cycleId, season, outcome, reason };
+        break;
+      }
+      case "AutoConvertBatch": {
+        const season = Number(args.observationSeason ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.wellCount = Number(args.wellCount ?? 0);
+        row.bdvConverted = BigInt((args.bdvConverted as bigint | number | undefined) ?? 0n);
+        const details = args.details as Record<string, unknown> | undefined;
+        if (details) {
+          row.targetPriceWad = BigInt((details.targetPriceWad as bigint | number | undefined) ?? 0n);
+          row.marketTargetWad = BigInt((details.marketTargetWad as bigint | number | undefined) ?? 0n);
+          row.inventoryLimited = Boolean(details.inventoryLimited);
+        }
+        row.eventLabel = "Converted";
+        break;
+      }
+      case "AutoConvertFlowState": {
+        const season = Number(args.season ?? 0);
+        const phase = Number(args.phase ?? 0);
+        const flowArgs = args.state as Record<string, unknown> | undefined;
+        if (season <= 0 || !flowArgs) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.chillFactor = BigInt((flowArgs.chillFactor as bigint | number | undefined) ?? 0n);
+        row.requiredChillFactor = BigInt((flowArgs.requiredChillFactor as bigint | number | undefined) ?? 0n);
+        row.qualified = Boolean(flowArgs.qualified);
+        row.measurementValid = Boolean(flowArgs.measurementValid);
+        row.outflowPaused = Boolean(flowArgs.outflowPaused);
+
+        const openingValid = Boolean(flowArgs.openingValid);
+        const pintoPrice = BigInt((flowArgs.pintoPriceUsd as bigint | number | undefined) ?? 0n);
+        if (openingValid && pintoPrice > 0n) {
+          row.pintoPriceUsd = pintoPrice;
+        }
+        const openingAllowance = BigInt((flowArgs.openingAllowanceUsd as bigint | number | undefined) ?? 0n);
+        const observationAllowance = BigInt((flowArgs.observationAllowanceUsd as bigint | number | undefined) ?? 0n);
+        if (phase === 0 && Boolean(flowArgs.observationProcessed)) {
+          const status = Number(flowArgs.status ?? 0);
+          row.flowStatus = status;
+          row.adverseUsd = BigInt((flowArgs.adverseUsd as bigint | number | undefined) ?? 0n);
+          if (observationAllowance > 0n) row.allowanceUsd = observationAllowance;
+          if (status === 7) {
+            row.eventLabel = "Peg Restored (Cycle Completed)";
+          } else if (status === 5 && !row.eventLabel) {
+            row.eventLabel = "Qualified";
+          }
+          latestFlowTransition = { cycleId, season, status };
+        } else if (openingAllowance > 0n && row.allowanceUsd === undefined) {
+          row.allowanceUsd = openingAllowance;
+        }
+        break;
+      }
+      case "AutoConvertResetPauseStarted": {
+        const season = Number(args.season ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.eventLabel = `Reset Pause → S${Number(args.pauseUntilSeason ?? 0)}`;
+        break;
+      }
+      case "AutoConvertResetPauseClearedByCompletion": {
+        const season = resolveSeasonForEvent(entry);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.eventLabel = "Peg Restored (Pause Cleared)";
+        break;
+      }
+      case "AutoConvertResetPauseExpired": {
+        const season = resolveSeasonForEvent(entry, Number(args.pauseUntilSeason ?? 0));
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        if (!row.eventLabel) row.eventLabel = "Reset Pause Expired";
+        break;
+      }
+      case "AutoConvertScheduleStarted": {
+        const season = Number(args.season ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        if (!row.eventLabel) row.eventLabel = "Schedule Started";
+        break;
+      }
+      case "AutoConvertScheduleReset": {
+        const season = Number(args.season ?? 0);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.eventLabel = "Schedule Reset";
+        break;
+      }
+      case "AutoConvertPauseChanged": {
+        const paused = Boolean(args.paused);
+        const season = resolveSeasonForEvent(entry);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.eventLabel = paused ? "Governance Paused" : "Governance Unpaused";
+        break;
+      }
+      case "AutoConvertEnded": {
+        const season = resolveSeasonForEvent(entry);
+        if (season <= 0) break;
+        const row = getOrCreate(season, blockNumber, txHash);
+        row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
+        row.eventLabel = "Ended";
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  // Compute cumulative BDV ascending per cycle, then return descending (most recent first)
+  const ascending = Array.from(bySeason.values()).sort((a, b) => a.season - b.season);
+  let runningBdv = 0n;
+  let lastCycle: number | undefined;
+  for (const row of ascending) {
+    if (row.autoConvertCycleId && lastCycle !== undefined && row.autoConvertCycleId !== lastCycle) {
+      runningBdv = 0n;
+    }
+    if (row.autoConvertCycleId) lastCycle = row.autoConvertCycleId;
+    runningBdv += row.bdvConverted;
+    row.cumulativeBdvConverted = runningBdv;
+  }
+
+  return {
+    rows: ascending.reverse(),
+    latestFlowTransition,
+    latestDecision,
+  };
 }
 
 export async function readAutoConvertHistory(
@@ -64,223 +359,45 @@ export async function readAutoConvertHistory(
   diamond: Address,
   chainId: number,
 ): Promise<AutoConvertHistoryResult> {
-  try {
-    const latestBlock = await getBlock(client, { blockTag: "latest" });
-    const lookback = chainId === 1337 || chainId === 31337 || chainId === 41337 ? 100_000n : 20_000n;
-    const fromBlock = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
+  const latestBlock = await getBlock(client, { blockTag: "latest" });
+  const isLocal = chainId === 1337 || chainId === 31337 || chainId === 41337;
+  const lookback = isLocal ? 100_000n : 20_000n;
+  const chunkSize = isLocal ? 50_000n : 2_000n;
+  const targetFrom = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
+  const cacheKey = `${chainId}:${diamond.toLowerCase()}`;
 
-    const rawLogs = await getLogs(client, {
-      address: diamond,
-      fromBlock,
-      toBlock: latestBlock.number,
-    });
+  const cached = historyLogCache.get(cacheKey);
+  let rawLogs: Log[];
 
-    const bySeason = new Map<number, AutoConvertSeasonHistoryRow>();
-    let latestFlowStatus: number | undefined;
-    let latestFlowBlock = -1n;
-    let latestFlowLogIndex = -1;
-    let latestDecision: { season: number; outcome: number; reason: number } | undefined;
-    let latestDecisionBlock = -1n;
-    let latestDecisionLogIndex = -1;
-
-    const getOrCreate = (season: number, blockNumber: bigint, txHash?: string): AutoConvertSeasonHistoryRow => {
-      let row = bySeason.get(season);
-      if (!row) {
-        row = {
-          season,
-          blockNumber,
-          txHash,
-          bdvConverted: 0n,
-        };
-        bySeason.set(season, row);
-      } else if (blockNumber >= row.blockNumber) {
-        row.blockNumber = blockNumber;
-        if (txHash) row.txHash = txHash;
-      }
-      return row;
-    };
-
-    for (const log of rawLogs) {
-      let decoded: { eventName: string; args: Record<string, unknown> };
-      try {
-        decoded = decodeEventLog({
-          abi: autoConvertABI,
-          data: log.data,
-          topics: log.topics,
-          strict: false,
-        }) as unknown as { eventName: string; args: Record<string, unknown> };
-      } catch {
-        continue;
-      }
-
-      if (!AUTO_CONVERT_EVENT_NAMES.has(decoded.eventName)) continue;
-
-      const args = decoded.args ?? {};
-      const blockNumber = log.blockNumber ?? 0n;
-      const logIndex = log.logIndex ?? 0;
-      const txHash = log.transactionHash ?? undefined;
-      const cycleId = Number(args.autoConvertCycleId ?? args.programId ?? 0);
-
-      switch (decoded.eventName) {
-        case "AutoConvertDecision": {
-          const season = Number(args.season ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          const outcome = Number(args.outcome ?? 0);
-          const reason = Number(args.reason ?? 0);
-          row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
-          row.outcome = outcome;
-          row.reason = reason;
-          row.gasUsed = BigInt((args.gasUsed as bigint | number | undefined) ?? 0n);
-          const bdv = BigInt((args.bdvConverted as bigint | number | undefined) ?? 0n);
-          if (bdv > row.bdvConverted) row.bdvConverted = bdv;
-          if (
-            blockNumber > latestDecisionBlock ||
-            (blockNumber === latestDecisionBlock && logIndex > latestDecisionLogIndex)
-          ) {
-            latestDecisionBlock = blockNumber;
-            latestDecisionLogIndex = logIndex;
-            latestDecision = { season, outcome, reason };
-          }
-          break;
-        }
-        case "AutoConvertBatch": {
-          const season = Number(args.observationSeason ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
-          row.wellCount = Number(args.wellCount ?? 0);
-          row.bdvConverted = BigInt((args.bdvConverted as bigint | number | undefined) ?? 0n);
-          const details = args.details as Record<string, unknown> | undefined;
-          if (details) {
-            row.targetPriceWad = BigInt((details.targetPriceWad as bigint | number | undefined) ?? 0n);
-            row.marketTargetWad = BigInt((details.marketTargetWad as bigint | number | undefined) ?? 0n);
-            row.inventoryLimited = Boolean(details.inventoryLimited);
-          }
-          row.eventLabel = "Converted";
-          break;
-        }
-        case "AutoConvertFlowState": {
-          const season = Number(args.season ?? 0);
-          const phase = Number(args.phase ?? 0);
-          const flowArgs = args.state as Record<string, unknown> | undefined;
-          if (season <= 0 || !flowArgs) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          row.autoConvertCycleId = cycleId || row.autoConvertCycleId;
-          row.chillFactor = BigInt((flowArgs.eligibility as bigint | number | undefined) ?? 0n);
-          row.requiredChillFactor = BigInt((flowArgs.requiredSeasons as bigint | number | undefined) ?? 0n);
-          row.qualified = Boolean(flowArgs.activated);
-          row.outflowPaused = Boolean(flowArgs.outflowPaused);
-          row.windowReady = Boolean(flowArgs.windowReady);
-          row.windowSamples = Number(flowArgs.windowSamples ?? 0);
-          const pintoPrice = BigInt((flowArgs.pintoPriceUsd as bigint | number | undefined) ?? 0n);
-          if (pintoPrice > 0n) row.pintoPriceUsd = pintoPrice;
-          const allowance = BigInt((flowArgs.allowanceUsd as bigint | number | undefined) ?? 0n);
-          if (allowance > 0n) row.allowanceUsd = allowance;
-          if (phase === 0 && Boolean(flowArgs.observationProcessed)) {
-            const status = Number(flowArgs.status ?? 0);
-            row.flowStatus = status;
-            row.adverseUsd = BigInt((flowArgs.adverseUsd as bigint | number | undefined) ?? 0n);
-            if (status === 7) {
-              row.eventLabel = "Peg Restored (Cycle Completed)";
-            } else if (status === 5 && !row.eventLabel) {
-              row.eventLabel = "Qualified";
-            }
-            if (
-              blockNumber > latestFlowBlock ||
-              (blockNumber === latestFlowBlock && logIndex > latestFlowLogIndex)
-            ) {
-              latestFlowBlock = blockNumber;
-              latestFlowLogIndex = logIndex;
-              latestFlowStatus = status;
-            }
-          }
-          break;
-        }
-        case "AutoConvertResetPauseStarted": {
-          const season = Number(args.season ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          row.eventLabel = `Reset Pause → S${Number(args.pauseUntilSeason ?? 0)}`;
-          break;
-        }
-        case "AutoConvertResetPauseClearedByCompletion": {
-          const season = Number(args.season ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          row.eventLabel = "Peg Restored (Pause Cleared)";
-          break;
-        }
-        case "AutoConvertResetPauseExpired": {
-          const season = Number(args.season ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          if (!row.eventLabel) row.eventLabel = "Reset Pause Expired";
-          break;
-        }
-        case "AutoConvertScheduleStarted": {
-          const season = Number(args.referenceSeason ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          if (!row.eventLabel) row.eventLabel = "Schedule Started";
-          break;
-        }
-        case "AutoConvertScheduleReset": {
-          const season = Number(args.referenceSeason ?? 0);
-          if (season <= 0) break;
-          const row = getOrCreate(season, blockNumber, txHash);
-          row.eventLabel = "Schedule Reset";
-          break;
-        }
-        case "AutoConvertPauseChanged": {
-          const paused = Boolean(args.paused);
-          const highestSeason = Math.max(0, ...Array.from(bySeason.keys()));
-          if (highestSeason > 0) {
-            const row = bySeason.get(highestSeason);
-            if (row) row.eventLabel = paused ? "Governance Paused" : "Governance Unpaused";
-          }
-          break;
-        }
-        case "AutoConvertEnded": {
-          const highestSeason = Math.max(0, ...Array.from(bySeason.keys()));
-          if (highestSeason > 0) {
-            const row = bySeason.get(highestSeason);
-            if (row) row.eventLabel = "Ended";
-          }
-          break;
-        }
-        default:
-          break;
-      }
-    }
-
-    // Compute cumulative BDV ascending, then return descending (most recent first)
-    const ascending = Array.from(bySeason.values()).sort((a, b) => a.season - b.season);
-    let runningBdv = 0n;
-    let lastCycle: number | undefined;
-    for (const row of ascending) {
-      if (row.autoConvertCycleId && lastCycle !== undefined && row.autoConvertCycleId !== lastCycle) {
-        runningBdv = 0n;
-      }
-      if (row.autoConvertCycleId) lastCycle = row.autoConvertCycleId;
-      runningBdv += row.bdvConverted;
-      row.cumulativeBdvConverted = runningBdv;
-    }
-
-    return {
-      rows: ascending.reverse(),
-      latestFlowStatus,
-      latestDecision,
-    };
-  } catch {
-    return { rows: [] };
+  // Incremental refresh when the chain advanced without rewinding (reverts on local Anvil trigger a fresh scan)
+  if (cached && latestBlock.number >= cached.toBlock && targetFrom >= cached.fromBlock) {
+    const newLogs =
+      latestBlock.number > cached.toBlock
+        ? await fetchAutoConvertLogsRange(client, diamond, cached.toBlock + 1n, latestBlock.number, chunkSize)
+        : [];
+    rawLogs = [...cached.logs.filter((l) => (l.blockNumber ?? 0n) >= targetFrom), ...newLogs];
+  } else {
+    rawLogs = await fetchAutoConvertLogsRange(client, diamond, targetFrom, latestBlock.number, chunkSize);
   }
+
+  historyLogCache.set(cacheKey, {
+    fromBlock: targetFrom,
+    toBlock: latestBlock.number,
+    logs: rawLogs,
+  });
+
+  const decoded = decodeAutoConvertHistoryLogs(rawLogs);
+  return {
+    ...decoded,
+    scannedFromBlock: targetFrom,
+    scannedToBlock: latestBlock.number,
+  };
 }
 
 export async function readAutoConvertSnapshot(
   client: Client,
   diamond: Address,
-  historyMeta?: Pick<AutoConvertHistoryResult, "latestFlowStatus" | "latestDecision">,
+  historyMeta?: Pick<AutoConvertHistoryResult, "latestFlowTransition" | "latestDecision">,
 ): Promise<AutoConvertSnapshot | null> {
   const block = await getBlock(client, { blockTag: "latest" });
   const options = { address: diamond, blockNumber: block.number };
@@ -295,6 +412,8 @@ export async function readAutoConvertSnapshot(
     return null;
   }
 
+  // Note: paused() and season() propagate errors rather than substituting false / 0
+  // so RPC failures cannot masquerade as an unpaused protocol or bogus reset countdown.
   const [
     rawState,
     rawFlow,
@@ -325,8 +444,8 @@ export async function readAutoConvertSnapshot(
     readContract(client, { ...options, abi: autoConvertABI, functionName: "getAutoConvertPricePolicy" }),
     readContract(client, { ...options, abi: autoConvertABI, functionName: "getSiloRedemptionPolicy" }),
     readContract(client, { ...options, abi: autoConvertABI, functionName: "getSiloRedemptionEmaState" }),
-    readContract(client, { ...options, abi: AUX_VIEWS_ABI, functionName: "paused" }).catch(() => false),
-    readContract(client, { ...options, abi: AUX_VIEWS_ABI, functionName: "season" }).catch(() => 0),
+    readContract(client, { ...options, abi: AUX_VIEWS_ABI, functionName: "paused" }),
+    readContract(client, { ...options, abi: AUX_VIEWS_ABI, functionName: "season" }),
   ]);
 
   const stateRecord = rawState as unknown as Record<string, unknown>;
@@ -426,8 +545,19 @@ export async function readAutoConvertSnapshot(
     cycleBufferBps: Number(rawResetPolicy.cycleBufferBps),
   };
 
+  const currentSeason = Number(onChainSeason);
+  const canExecuteNow =
+    state.active &&
+    !protocolPaused &&
+    !state.paused &&
+    !resetPause.paused &&
+    !(resetPause.pauseUntilSeason > 0 && currentSeason < resetPause.pauseUntilSeason) &&
+    !flow.outflowPaused &&
+    flow.counter.activated &&
+    schedule.hourlyPriceFactor > 0n;
+
   let basketPlan: { targetPriceWad: bigint; wells: AutoConvertWellPlanData[] } | undefined;
-  if (state.active && schedule.hourlyPriceFactor > 0n) {
+  if (canExecuteNow) {
     try {
       const [targetPriceWad, rawWellPlans] = await readContract(client, {
         ...options,
@@ -458,14 +588,8 @@ export async function readAutoConvertSnapshot(
 
   const wells: AutoConvertWellSnapshot[] = await Promise.all(
     state.wells.map(async (well) => {
-      const [rawPrio, rawNext, rawObs, rawOrd, rawMig, redemptionEnabled, liveTradingFlow] = await Promise.all([
+      const [rawPrio, rawObs, rawOrd, rawMig, redemptionEnabled, liveTradingFlow] = await Promise.all([
         readContract(client, { ...options, abi: autoConvertABI, functionName: "getAutoConvertPriority", args: [well] }),
-        readContract(client, {
-          ...options,
-          abi: autoConvertABI,
-          functionName: "getAutoConvertNextCandidate",
-          args: [well],
-        }),
         readContract(client, {
           ...options,
           abi: autoConvertABI,
@@ -498,11 +622,48 @@ export async function readAutoConvertSnapshot(
         }).catch(() => undefined),
       ]);
 
+      const prioComplete = Boolean(rawPrio[5]);
+
+      // getAutoConvertNextCandidate reverts when AutoConvert is inactive or the Well's ordered index
+      // is incomplete (LibAutoConvertPriority._check). Only query it when valid so ended / backfilling
+      // snapshots never fail.
+      let nextCandidate: AutoConvertWellSnapshot["nextCandidate"] = {
+        available: false,
+        account: zeroAddress,
+        well,
+        stem: 0n,
+        amount: 0n,
+        ready: false,
+      };
+      if (state.active && prioComplete) {
+        try {
+          const rawNext = await readContract(client, {
+            ...options,
+            abi: autoConvertABI,
+            functionName: "getAutoConvertNextCandidate",
+            args: [well],
+          });
+          nextCandidate = {
+            available: true,
+            account: rawNext[0].account,
+            well: rawNext[0].well,
+            stem: rawNext[0].stem,
+            amount: rawNext[0].amount,
+            ready: Boolean(rawNext[1]),
+          };
+        } catch {
+          nextCandidate.available = false;
+        }
+      }
+
       const openingRef = openingWellMap.get(well.toLowerCase());
-      const flowInvalidated =
-        flow.opening.valid && openingRef !== undefined && liveTradingFlow !== undefined
-          ? liveTradingFlow[0] === 1n && liveTradingFlow[2] !== openingRef.invalidity
-          : false;
+      const flowGuardVerified = Boolean(
+        flow.opening.valid &&
+          openingRef !== undefined &&
+          liveTradingFlow !== undefined &&
+          liveTradingFlow[0] === 1n,
+      );
+      const flowInvalidated = flowGuardVerified ? liveTradingFlow![2] !== openingRef!.invalidity : false;
 
       return {
         well,
@@ -512,15 +673,9 @@ export async function readAutoConvertSnapshot(
           lpRate: Number(rawPrio[2]),
           minPositionLp: rawPrio[3],
           indexedCount: rawPrio[4],
-          complete: Boolean(rawPrio[5]),
+          complete: prioComplete,
         },
-        nextCandidate: {
-          account: rawNext[0].account,
-          well: rawNext[0].well,
-          stem: rawNext[0].stem,
-          amount: rawNext[0].amount,
-          ready: Boolean(rawNext[1]),
-        },
+        nextCandidate,
         observation: {
           valid: Boolean(rawObs.valid),
           season: Number(rawObs.season),
@@ -546,6 +701,7 @@ export async function readAutoConvertSnapshot(
         plan: planWellMap.get(well.toLowerCase()),
         redemptionEnabled: Boolean(redemptionEnabled),
         flowInvalidated,
+        flowGuardVerified,
       };
     }),
   );
@@ -562,7 +718,6 @@ export async function readAutoConvertSnapshot(
     warmingUp: minGrownStalkPerBdv === 0n && meanScaled === 0n && Number(configuredSeasons) > 0,
   };
 
-  const currentSeason = Number(onChainSeason);
   const status = deriveAutoConvertStatus({
     currentSeason,
     protocolPaused: Boolean(protocolPaused),
@@ -575,7 +730,7 @@ export async function readAutoConvertSnapshot(
     outflowMultiplierBps: Number(rawOutflowMultiplierBps),
     wells,
     basketPlan,
-    latestFlowStatus: historyMeta?.latestFlowStatus,
+    latestFlowTransition: historyMeta?.latestFlowTransition,
     latestDecision: historyMeta?.latestDecision,
   });
 
@@ -602,18 +757,18 @@ export async function readAutoConvertSnapshot(
     basketPlan,
     wells,
     redemption,
-    latestFlowStatus: historyMeta?.latestFlowStatus,
+    latestFlowTransition: historyMeta?.latestFlowTransition,
     latestDecision: historyMeta?.latestDecision,
     status,
   };
 }
 
-export function useAutoConvertHistory() {
+export function useAutoConvertHistory(enabledOverride = true) {
   const chainId = useChainId();
   const config = useConfig();
   const diamond = useProtocolAddress();
   const season = useSeason();
-  const enabled = Boolean(diamond && [8453, 1337, 31337, 41337].includes(chainId));
+  const enabled = Boolean(enabledOverride && diamond && [8453, 1337, 31337, 41337].includes(chainId));
 
   return useQuery({
     queryKey: ["autoConvertHistory", chainId, diamond, season],
@@ -628,39 +783,75 @@ export function useAutoConvertHistory() {
   });
 }
 
-export function useAutoConvertData() {
+export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
   const chainId = useChainId();
   const config = useConfig();
   const diamond = useProtocolAddress();
   const season = useSeason();
-  const historyQuery = useAutoConvertHistory();
   const enabled = Boolean(diamond && [8453, 1337, 31337, 41337].includes(chainId));
 
-  const latestFlowStatus = historyQuery.data?.latestFlowStatus;
-  const latestDecision = historyQuery.data?.latestDecision;
-
-  const query = useQuery({
-    queryKey: ["autoConvert", chainId, diamond, season, latestFlowStatus ?? "none", latestDecision?.season ?? 0],
+  const snapshotQuery = useQuery({
+    queryKey: ["autoConvert", chainId, diamond, season],
     enabled,
     queryFn: async () => {
       const client = config.getClient({ chainId });
-      return readAutoConvertSnapshot(client, diamond, {
-        latestFlowStatus,
-        latestDecision,
-      });
+      return readAutoConvertSnapshot(client, diamond);
     },
     staleTime: 5_000,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   });
 
+  // Only poll history logs after the facet probe confirms AutoConvert is deployed,
+  // and either when the caller needs full history (Explorer) or when state could be
+  // peg-completed / qualifying where the latest flow transition refines the badge.
+  const needsTransitionCheck = Boolean(
+    snapshotQuery.data?.supported &&
+      snapshotQuery.data.state.active &&
+      !snapshotQuery.data.flow.counter.activated,
+  );
+  const historyEnabled = Boolean(
+    snapshotQuery.data?.supported && (options.includeHistory || needsTransitionCheck),
+  );
+
+  const historyQuery = useAutoConvertHistory(historyEnabled);
+
+  const mergedData = useMemo(() => {
+    const snap = snapshotQuery.data;
+    if (!snap) return null;
+    const latestFlowTransition = historyQuery.data?.latestFlowTransition;
+    const latestDecision = historyQuery.data?.latestDecision;
+    if (!latestFlowTransition && !latestDecision) return snap;
+    return {
+      ...snap,
+      latestFlowTransition,
+      latestDecision,
+      status: deriveAutoConvertStatus({
+        currentSeason: snap.currentSeason,
+        protocolPaused: snap.protocolPaused,
+        state: snap.state,
+        flow: snap.flow,
+        window: snap.window,
+        schedule: snap.schedule,
+        limits: snap.limits,
+        resetPause: snap.resetPause,
+        outflowMultiplierBps: snap.outflowMultiplierBps,
+        wells: snap.wells,
+        basketPlan: snap.basketPlan,
+        latestFlowTransition,
+        latestDecision,
+      }),
+    };
+  }, [snapshotQuery.data, historyQuery.data?.latestFlowTransition, historyQuery.data?.latestDecision]);
+
   return {
-    data: query.data ?? null,
+    data: mergedData,
     history: historyQuery.data?.rows ?? [],
-    isLoading: query.isLoading,
-    isHistoryLoading: historyQuery.isLoading,
-    isError: query.isError,
-    refetch: query.refetch,
+    isLoading: snapshotQuery.isLoading,
+    isHistoryLoading: historyEnabled && historyQuery.isLoading,
+    isError: snapshotQuery.isError,
+    isHistoryError: historyEnabled && historyQuery.isError,
+    refetch: snapshotQuery.refetch,
   };
 }
 

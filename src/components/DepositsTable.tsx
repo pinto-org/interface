@@ -6,6 +6,7 @@ import DepositDialog from "@/components/DepositDialog";
 import { TableBody, TableCell, TableFixed, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { ToggleGroupItem } from "@/components/ui/ToggleGroup";
 import { useDenomination } from "@/hooks/useAppSettings";
+import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { usePriceData } from "@/state/usePriceData";
@@ -265,7 +266,8 @@ export default function DepositsTable({
   const tokenData = farmerDeposits.get(token);
   const priceData = usePriceData();
   const { address } = useAccount();
-  const { snapshot: autoConvert, well: autoConvertWell } = useAutoConvertWellData(token.address);
+  const { well: autoConvertWell } = useAutoConvertWellData(token.address);
+  const redemptionEligibility = useTokenRedemptionEligibility(token, Boolean(tokenData?.deposits.length));
   const [selectedDeposit, setSelectedDeposit] = useState<DepositData | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -335,22 +337,16 @@ export default function DepositsTable({
                     const isDepositDisabled = isDepositInOtherGroup(stem);
                     const isGerminating = mode === "combine" && deposit.isGerminating;
                     const isNextForAutoConvert = Boolean(
-                      autoConvertWell?.nextCandidate.ready &&
+                      autoConvertWell?.nextCandidate.available &&
+                        autoConvertWell.nextCandidate.ready &&
                         address &&
                         autoConvertWell.nextCandidate.account !== zeroAddress &&
                         autoConvertWell.nextCandidate.account.toLowerCase() === address.toLowerCase() &&
                         autoConvertWell.nextCandidate.stem === deposit.stem.toBigInt(),
                     );
-                    const redemptionThreshold = autoConvert?.redemption.minGrownStalkPerBdv ?? 0n;
-                    const isFeeFreeEligible = Boolean(
-                      autoConvert?.supported &&
-                        !deposit.isGerminating &&
-                        (token.isMain || autoConvertWell?.redemptionEnabled) &&
-                        redemptionThreshold > 0n &&
-                        deposit.depositBdv.gt(0) &&
-                        deposit.stalk.grownSinceDeposit.toBigInt() / deposit.depositBdv.toBigInt() >=
-                          redemptionThreshold,
-                    );
+                    const isFeeFreeEligible =
+                      redemptionEligibility.enabled &&
+                      redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
 
                     if (useToggle) {
                       return (

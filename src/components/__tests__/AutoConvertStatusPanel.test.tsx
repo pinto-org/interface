@@ -156,6 +156,7 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
           complete: true,
         },
         nextCandidate: {
+          available: true,
           account: USER_A,
           well: WELL_A,
           stem: 50n,
@@ -197,10 +198,11 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
         },
         redemptionEnabled: true,
         flowInvalidated: false,
+        flowGuardVerified: true,
       },
     ],
     redemption: {
-      minGrownStalkPerBdv: 96n,
+      minGrownStalkPerBdv: 10_000_000_000n,
       initializedSeason: 900,
       meanScaled: 4_000_000_000_000_000_000n,
       activeSeasons: 24,
@@ -225,7 +227,7 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
       outflowMultiplierBps: base.outflowMultiplierBps,
       wells: base.wells,
       basketPlan: base.basketPlan,
-      latestFlowStatus: base.latestFlowStatus,
+      latestFlowTransition: base.latestFlowTransition,
     }),
   };
 }
@@ -271,12 +273,14 @@ describe("AutoConvertStatusPanel", () => {
     act(() => {
       root.render(
         <MemoryRouter>
-          <AutoConvertStatusPanel variant="silo" snapshotOverride={resetPaused} />
+          <AutoConvertStatusPanel variant="explorer" snapshotOverride={resetPaused} />
         </MemoryRouter>,
       );
     });
     expect(container.textContent).toContain("Stopped — Reset Pause");
     expect(container.textContent).toContain("15 more Seasons");
+    // Suppresses hypothetical positive Next Sunrise Plan USD while paused
+    expect(container.textContent).not.toContain("~$975.00");
 
     const aboutToStart = makeSnapshot({
       state: { ...base.state, totalBdvConverted: 0n, lastUsedObservationSeason: 0 },
@@ -296,7 +300,7 @@ describe("AutoConvertStatusPanel", () => {
     const completed = makeSnapshot({
       flow: { ...base.flow, counter: { ...base.flow.counter, activated: false, eligibility: 0n } },
       schedule: { ...base.schedule, hourlyPriceFactor: 0n },
-      latestFlowStatus: 7,
+      latestFlowTransition: { cycleId: 1, season: 1000, status: 7 },
     });
     act(() => {
       root.render(

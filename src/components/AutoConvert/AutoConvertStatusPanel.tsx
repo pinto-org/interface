@@ -52,6 +52,29 @@ export default function AutoConvertStatusPanel({
     [lpTokens],
   );
 
+  if (snapshotOverride === undefined && live.isError) {
+    if (variant === "explorer") {
+      return (
+        <div className="w-full rounded-[1rem] border border-red-200 bg-red-50/70 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="pinto-h4 text-red-900">Unable to load AutoConvert status</div>
+            <p className="pinto-sm-light text-red-800 mt-1">
+              An RPC error prevented reading the latest on-chain AutoConvert state.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void live.refetch()}
+            className="px-4 py-1.5 rounded-full border border-red-300 bg-white text-sm font-medium text-red-900 hover:bg-red-100 transition-colors self-start sm:self-auto"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return null;
+  }
+
   if (!snapshot || !snapshot.supported) {
     if (variant === "explorer" && !live.isLoading) {
       return (
@@ -80,6 +103,7 @@ export default function AutoConvertStatusPanel({
     address &&
       wells.some(
         (w) =>
+          w.nextCandidate.available &&
           w.nextCandidate.ready &&
           w.nextCandidate.account !== zeroAddress &&
           w.nextCandidate.account.toLowerCase() === address.toLowerCase(),
@@ -321,6 +345,7 @@ export default function AutoConvertStatusPanel({
                         const minLpNum = Number(formatUnits(w.priority.minPositionLp, decimals));
                         const isUserNext = Boolean(
                           address &&
+                            w.nextCandidate.available &&
                             w.nextCandidate.ready &&
                             w.nextCandidate.account !== zeroAddress &&
                             w.nextCandidate.account.toLowerCase() === address.toLowerCase(),
@@ -329,6 +354,8 @@ export default function AutoConvertStatusPanel({
                         let planDisplay = "—";
                         if (w.flowInvalidated) {
                           planDisplay = "Flow Guard Tripped";
+                        } else if (!status.isActive) {
+                          planDisplay = status.shortLabel;
                         } else if (w.plan) {
                           if (w.plan.lpAmount > 0n) {
                             planDisplay = `~${formatUsd6(w.plan.valueUsd)}`;
@@ -339,8 +366,8 @@ export default function AutoConvertStatusPanel({
                           } else {
                             planDisplay = "$0.00";
                           }
-                        } else if (!status.isActive) {
-                          planDisplay = status.shortLabel;
+                        } else {
+                          planDisplay = "Unavailable";
                         }
 
                         return (
@@ -365,7 +392,9 @@ export default function AutoConvertStatusPanel({
                               {w.flowInvalidated ? (
                                 <span className="text-red-700 font-medium">Meter Invalidated</span>
                               ) : w.priority.complete ? (
-                                <span className="text-pinto-green-4 font-medium">Verified</span>
+                                <span className="text-pinto-green-4 font-medium">
+                                  Verified{flow.enabled && w.flowGuardVerified === false ? " · Guard Unverified" : ""}
+                                </span>
                               ) : (
                                 <span className="text-amber-700 font-medium">Indexing</span>
                               )}
@@ -376,7 +405,7 @@ export default function AutoConvertStatusPanel({
                                   "font-medium",
                                   w.flowInvalidated
                                     ? "text-red-700"
-                                    : w.plan && w.plan.lpAmount > 0n
+                                    : status.isActive && w.plan && w.plan.lpAmount > 0n
                                       ? "text-pinto-green-4"
                                       : "text-pinto-secondary",
                                 )}
@@ -385,7 +414,9 @@ export default function AutoConvertStatusPanel({
                               </span>
                             </TableCell>
                             <TableCell className="text-xs sm:text-sm text-right">
-                              {w.nextCandidate.ready && w.nextCandidate.account !== zeroAddress ? (
+                              {!w.nextCandidate.available ? (
+                                <span className="text-pinto-gray-4">Unavailable</span>
+                              ) : w.nextCandidate.ready && w.nextCandidate.account !== zeroAddress ? (
                                 <span className="inline-flex items-center gap-1">
                                   <span>{truncateHex(w.nextCandidate.account)}</span>
                                   {isUserNext && (

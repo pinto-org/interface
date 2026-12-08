@@ -14,33 +14,46 @@ import {
 import { cn } from "@/utils/utils";
 import { useMemo, useState } from "react";
 
-type HistoryFilter = "all" | "executed" | "stopped" | "qualifying" | "completed";
+type HistoryFilter = "all" | "executed" | "stopped" | "qualifying" | "completed" | "other";
 type ChartMetric = "seasonalBdv" | "cumulativeBdv" | "chillFactor" | "price";
 
 const PAGE_SIZE = 25;
 
-function rowCategory(row: AutoConvertSeasonHistoryRow): HistoryFilter {
+export function classifyAutoConvertHistoryRow(row: AutoConvertSeasonHistoryRow): Exclude<HistoryFilter, "all"> {
   if (row.flowStatus === 7 || row.eventLabel?.includes("Peg Restored")) return "completed";
   if (row.outcome === 3 || row.bdvConverted > 0n) return "executed";
   if (
-    row.reason === 3 ||
-    row.reason === 4 ||
-    row.reason === 5 ||
+    row.reason === 1 || // Inactive
+    row.reason === 3 || // GovernancePause
+    row.reason === 4 || // ResetPause
+    row.reason === 5 || // OutflowPause
     row.outflowPaused ||
     row.eventLabel?.includes("Pause") ||
     row.eventLabel === "Ended"
   ) {
     return "stopped";
   }
-  return "qualifying";
+  if (
+    row.reason === 6 || // Qualification
+    row.reason === 9 || // NoSchedule
+    row.reason === 11 || // IncompleteIndex
+    row.flowStatus === 3 || // AcceptableFlow
+    row.flowStatus === 4 || // ExcessiveOutflow
+    row.flowStatus === 5 || // Activated
+    row.flowStatus === 6 // AtOrAbovePeg
+  ) {
+    return "qualifying";
+  }
+  return "other";
 }
 
 function outcomePillClass(row: AutoConvertSeasonHistoryRow): string {
-  const cat = rowCategory(row);
+  const cat = classifyAutoConvertHistoryRow(row);
   if (cat === "executed") return "bg-pinto-green-1 text-pinto-green-4 border-pinto-green-2";
   if (cat === "completed") return "bg-sky-50 text-sky-800 border-sky-200";
   if (cat === "stopped") return "bg-red-50 text-red-700 border-red-200";
-  return "bg-amber-50 text-amber-800 border-amber-200";
+  if (cat === "qualifying") return "bg-amber-50 text-amber-800 border-amber-200";
+  return "bg-pinto-gray-1 text-pinto-gray-5 border-pinto-gray-2";
 }
 
 function AutoConvertHistoryChart({
@@ -56,11 +69,16 @@ function AutoConvertHistoryChart({
 
   const points = useMemo(() => {
     return ascending.map((r) => {
-      let y = 0;
-      if (metric === "seasonalBdv") y = Number(r.bdvConverted) / 1e6;
-      else if (metric === "cumulativeBdv") y = Number(r.cumulativeBdvConverted ?? 0n) / 1e6;
-      else if (metric === "chillFactor") y = Number(r.chillFactor ?? 0n);
-      else if (metric === "price") y = r.pintoPriceUsd ? Number(r.pintoPriceUsd) / 1e6 : 0;
+      let y: number | null = null;
+      if (metric === "seasonalBdv") {
+        y = Number(r.bdvConverted) / 1e6;
+      } else if (metric === "cumulativeBdv") {
+        y = Number(r.cumulativeBdvConverted ?? 0n) / 1e6;
+      } else if (metric === "chillFactor") {
+        y = r.chillFactor !== undefined ? Number(r.chillFactor) : null;
+      } else if (metric === "price") {
+        y = r.pintoPriceUsd && r.pintoPriceUsd > 0n ? Number(r.pintoPriceUsd) / 1e6 : null;
+      }
       return { season: r.season, y, row: r };
     });
   }, [ascending, metric]);
@@ -72,9 +90,9 @@ function AutoConvertHistoryChart({
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
 
-  const validY = points.map((p) => p.y).filter((v) => Number.isFinite(v));
-  const rawMin = metric === "price" ? Math.min(...validY.filter((v) => v > 0), 0.95) : 0;
-  const rawMax = Math.max(...validY, metric === "price" ? 1.02 : 1);
+  const observedValues = points.map((p) => p.y).filter((v): v is number => v !== null && Number.isFinite(v));
+  const rawMin = metric === "price" ? Math.min(...observedValues, 0.95) : 0;
+  const rawMax = Math.max(...observedValues, metric === "price" ? 1.02 : 1);
   const minY = Number.isFinite(rawMin) ? rawMin : 0;
   const maxY = rawMax > minY ? rawMax : minY + 1;
 
@@ -82,9 +100,20 @@ function AutoConvertHistoryChart({
     points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW;
   const toY = (y: number) => padY + innerH - ((y - minY) / (maxY - minY)) * innerH;
 
-  const linePath = points
-    .map((p, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(p.y).toFixed(1)}`)
-    .join(" ");
+  // Build segmented SVG path so missing observations (null) render as clean gaps rather than dropping to 0.
+  const linePath = useMemo(() => {
+    const parts: string[] = [];
+    let drawing = false;
+    points.forEach((p, i) => {
+      if (p.y === null || !Number.isFinite(p.y)) {
+        drawing = false;
+        return;
+      }
+      parts.push(`${drawing ? "L" : "M"}${toX(i).toFixed(1)},${toY(p.y).toFixed(1)}`);
+      drawing = true;
+    });
+    return parts.join(" ");
+  }, [points, minY, maxY]);
 
   const barWidth = points.length > 0 ? Math.max(2, Math.min(12, innerW / Math.max(points.length, 1) - 1.5)) : 4;
 
@@ -133,7 +162,7 @@ function AutoConvertHistoryChart({
         </div>
       </div>
 
-      {points.length > 0 ? (
+      {points.length > 0 && observedValues.length > 0 ? (
         <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
@@ -168,13 +197,14 @@ function AutoConvertHistoryChart({
               />
             )}
 
-            {/* Bars for seasonal BDV, line for cumulative / chill factor / price */}
+            {/* Bars for seasonal BDV, segmented line for cumulative / chill factor / price */}
             {metric === "seasonalBdv" ? (
               points.map((p, i) => {
+                if (p.y === null) return null;
                 const x = toX(i) - barWidth / 2;
                 const y = toY(p.y);
                 const h = Math.max(0, padY + innerH - y);
-                const cat = rowCategory(p.row);
+                const cat = classifyAutoConvertHistoryRow(p.row);
                 const fill =
                   cat === "executed"
                     ? "#246645"
@@ -182,32 +212,46 @@ function AutoConvertHistoryChart({
                       ? "#DC2626"
                       : cat === "completed"
                         ? "#0284C7"
-                        : "#D97706";
+                        : cat === "qualifying"
+                          ? "#D97706"
+                          : "#9CA3AF";
                 return (
-                  <rect key={p.season} x={x} y={y} width={barWidth} height={Math.max(h, p.y > 0 ? 2 : 0)} fill={fill} rx={1.5}>
+                  <rect
+                    key={p.season}
+                    x={x}
+                    y={y}
+                    width={barWidth}
+                    height={Math.max(h, p.y > 0 ? 2 : 0)}
+                    fill={fill}
+                    rx={1.5}
+                  >
                     <title>{`Season ${p.season}: ${p.y.toFixed(2)} PDV`}</title>
                   </rect>
                 );
               })
             ) : (
               <>
-                <path
-                  d={linePath}
-                  fill="none"
-                  stroke={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
-                  strokeWidth="2.25"
-                />
-                {points.map((p, i) => (
-                  <circle
-                    key={p.season}
-                    cx={toX(i)}
-                    cy={toY(p.y)}
-                    r={points.length > 60 ? 2 : 3}
-                    fill={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
-                  >
-                    <title>{`Season ${p.season}: ${formatAxis(p.y)}`}</title>
-                  </circle>
-                ))}
+                {linePath && (
+                  <path
+                    d={linePath}
+                    fill="none"
+                    stroke={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
+                    strokeWidth="2.25"
+                  />
+                )}
+                {points.map((p, i) =>
+                  p.y === null ? null : (
+                    <circle
+                      key={p.season}
+                      cx={toX(i)}
+                      cy={toY(p.y)}
+                      r={points.length > 60 ? 2 : 3}
+                      fill={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
+                    >
+                      <title>{`Season ${p.season}: ${formatAxis(p.y)}`}</title>
+                    </circle>
+                  ),
+                )}
               </>
             )}
 
@@ -223,7 +267,7 @@ function AutoConvertHistoryChart({
         </div>
       ) : (
         <div className="py-10 text-center pinto-sm text-pinto-gray-4">
-          No AutoConvert Season events recorded in the scanned block window yet.
+          No observations recorded for this metric in the scanned block window yet.
         </div>
       )}
     </div>
@@ -231,7 +275,7 @@ function AutoConvertHistoryChart({
 }
 
 export default function AutoConvertExplorer() {
-  const { data, history, isHistoryLoading } = useAutoConvertData();
+  const { history, isHistoryLoading, isHistoryError } = useAutoConvertData({ includeHistory: true });
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [metric, setMetric] = useState<ChartMetric>("seasonalBdv");
   const [page, setPage] = useState(0);
@@ -239,27 +283,33 @@ export default function AutoConvertExplorer() {
   const summary = useMemo(() => {
     let executedCount = 0;
     let stoppedCount = 0;
+    let qualifyingCount = 0;
     let completedCount = 0;
+    let otherCount = 0;
     let totalBdv = 0n;
     for (const row of history) {
-      const cat = rowCategory(row);
+      const cat = classifyAutoConvertHistoryRow(row);
       if (cat === "executed") executedCount += 1;
       else if (cat === "stopped") stoppedCount += 1;
+      else if (cat === "qualifying") qualifyingCount += 1;
       else if (cat === "completed") completedCount += 1;
+      else otherCount += 1;
       totalBdv += row.bdvConverted;
     }
     return {
       totalSeasons: history.length,
       executedCount,
       stoppedCount,
+      qualifyingCount,
       completedCount,
+      otherCount,
       totalBdv,
     };
   }, [history]);
 
   const filtered = useMemo(() => {
     if (filter === "all") return history;
-    return history.filter((r) => rowCategory(r) === filter);
+    return history.filter((r) => classifyAutoConvertHistoryRow(r) === filter);
   }, [history, filter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -270,7 +320,14 @@ export default function AutoConvertExplorer() {
     <div className="flex flex-col gap-6 w-full pb-10">
       <AutoConvertStatusPanel variant="explorer" />
 
-      {/* History summary counters */}
+      {isHistoryError && (
+        <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
+          Unable to load AutoConvert event logs from the RPC. Live on-chain status above remains active; retry or check
+          RPC log limits.
+        </div>
+      )}
+
+      {/* History summary counters (strictly scoped to the scanned log window) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
           <div className="pinto-xs text-pinto-gray-4">Observed Seasons</div>
@@ -289,9 +346,9 @@ export default function AutoConvertExplorer() {
           <div className="pinto-h4 font-medium text-sky-700 mt-0.5">{summary.completedCount}</div>
         </div>
         <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5 col-span-2 sm:col-span-1">
-          <div className="pinto-xs text-pinto-gray-4">Logged Volume</div>
+          <div className="pinto-xs text-pinto-gray-4">Logged Volume (Window)</div>
           <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">
-            {formatPdv6(data?.state.totalBdvConverted ?? summary.totalBdv)} PDV
+            {formatPdv6(summary.totalBdv)} PDV
           </div>
         </div>
       </div>
@@ -314,9 +371,10 @@ export default function AutoConvertExplorer() {
                 ["all", `All (${history.length})`],
                 ["executed", `Executed (${summary.executedCount})`],
                 ["stopped", `Paused/Stopped (${summary.stoppedCount})`],
-                ["qualifying", "Qualifying/Warm-up"],
+                ["qualifying", `Qualifying (${summary.qualifyingCount})`],
                 ["completed", `Completed (${summary.completedCount})`],
-              ] as const
+                ...(summary.otherCount > 0 ? ([["other", `Other (${summary.otherCount})`]] as [HistoryFilter, string][]) : []),
+              ] as [HistoryFilter, string][]
             ).map(([key, label]) => (
               <button
                 key={key}
@@ -346,7 +404,7 @@ export default function AutoConvertExplorer() {
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Status / Event</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Decision / Reason</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Chill Factor</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">24h Window</TableHead>
+                <TableHead className="text-black font-normal text-xs sm:text-sm">Flow / Allowance</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Opening Price</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Converted PDV</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Cumulative PDV</TableHead>
@@ -362,7 +420,9 @@ export default function AutoConvertExplorer() {
               ) : pageRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
-                    No matching AutoConvert Seasons found.
+                    {isHistoryError
+                      ? "Failed to load AutoConvert Season logs."
+                      : "No matching AutoConvert Seasons found."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -406,12 +466,16 @@ export default function AutoConvertExplorer() {
                           : "—"}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                      {row.windowSamples !== undefined
-                        ? `${row.windowSamples} samples${row.windowReady ? " (ready)" : ""}`
-                        : "—"}
-                      {row.adverseUsd !== undefined && row.adverseUsd > 0n && (
+                      {row.adverseUsd !== undefined ? (
+                        <div>Adverse {formatUsd6(row.adverseUsd)}/hr</div>
+                      ) : row.measurementValid === false ? (
+                        <span className="text-pinto-gray-4">Measurement invalid</span>
+                      ) : (
+                        "—"
+                      )}
+                      {row.allowanceUsd !== undefined && row.allowanceUsd > 0n && (
                         <div className="text-[11px] text-pinto-gray-4">
-                          Adverse {formatUsd6(row.adverseUsd)}/hr
+                          Allow {formatUsd6(row.allowanceUsd)}/hr
                         </div>
                       )}
                     </TableCell>

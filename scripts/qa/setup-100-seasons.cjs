@@ -151,7 +151,7 @@ async function main() {
     await provider.send("anvil_setCode", [address, await provider.getCode(mock.address)]);
   }
 
-  console.log("[4/6] Executing PCM-1 diamondCut & AutoConvert initialization...");
+  console.log("[4/6] Executing PCM-1 release cuts & AutoConvert initialization...");
   const owner = plan.core.upgrade.from;
   const checkAcAbi = (await artifacts.readArtifact("AutoConvertViewFacet")).abi;
   const acCheck = new ethers.Contract(DIAMOND, checkAcAbi, provider);
@@ -164,25 +164,41 @@ async function main() {
     alreadyCut = false;
   }
   if (!alreadyCut) {
-    await provider.send("anvil_impersonateAccount", [owner]);
-    await provider.send("anvil_setBalance", [owner, ethers.utils.hexValue(ethers.utils.parseEther("5"))]);
-    try {
-      const hash = await provider.send("eth_sendTransaction", [
-        {
-          from: owner,
-          to: plan.core.upgrade.to,
-          data: plan.core.upgrade.data,
-          value: ethers.utils.hexValue(ethers.BigNumber.from(plan.core.upgrade.value || 0)),
-          gas: ethers.utils.hexValue(UPGRADE_GAS),
-        },
-      ]);
-      const cut = await provider.waitForTransaction(hash);
-      assert.equal(cut.status, 1, "PCM-1 upgrade cut reverted");
-      cutBlock = cut.blockNumber;
-      console.log(`      PCM-1 cut executed at block ${cut.blockNumber} (${cut.transactionHash})`);
-    } finally {
-      await provider.send("anvil_stopImpersonatingAccount", [owner]);
+    const executeOwnerTx = async (label, txReq) => {
+      const from = txReq.from || owner;
+      await provider.send("anvil_impersonateAccount", [from]);
+      await provider.send("anvil_setBalance", [from, ethers.utils.hexValue(ethers.utils.parseEther("5"))]);
+      try {
+        const hash = await provider.send("eth_sendTransaction", [
+          {
+            from,
+            to: txReq.to,
+            data: txReq.data,
+            value: ethers.utils.hexValue(ethers.BigNumber.from(txReq.value || 0)),
+            gas: ethers.utils.hexValue(UPGRADE_GAS),
+          },
+        ]);
+        const receipt = await provider.waitForTransaction(hash);
+        assert.equal(receipt.status, 1, `${label} reverted`);
+        console.log(`      ${label} executed at block ${receipt.blockNumber} (${receipt.transactionHash})`);
+        return receipt;
+      } finally {
+        await provider.send("anvil_stopImpersonatingAccount", [from]);
+      }
+    };
+
+    if (plan.core.preUpgrade) {
+      await executeOwnerTx("Stage-1 pre-upgrade cut", plan.core.preUpgrade);
     }
+    const cut = await executeOwnerTx("PCM-1 upgrade cut", plan.core.upgrade);
+    cutBlock = cut.blockNumber;
+    if (plan.helper.tractorPipeCut?.transaction) {
+      const pipeCut = await executeOwnerTx("Tractor Pipe policy cut", plan.helper.tractorPipeCut.transaction);
+      cutBlock = pipeCut.blockNumber;
+    }
+    prepChain.release = plan.core;
+    await prepChain.assertRelease(plan.core.digest, await prepChain.topology(cutBlock), cutBlock);
+    console.log(`      Verified installed diamond topology at block ${cutBlock}.`);
   } else {
     console.log("      PCM-1 cut already applied on this Anvil instance.");
   }
