@@ -282,7 +282,7 @@ function AutoConvertHistoryChart({
 }
 
 export default function AutoConvertExplorer() {
-  const { history, isHistoryLoading, isHistoryError } = useAutoConvertData({ includeHistory: true });
+  const { history, isHistoryLoading, isHistoryError, isFacetProbeError } = useAutoConvertData({ includeHistory: true });
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [metric, setMetric] = useState<ChartMetric>("seasonalBdv");
   const [page, setPage] = useState(0);
@@ -329,12 +329,17 @@ export default function AutoConvertExplorer() {
     <div className="flex flex-col gap-6 w-full pb-10">
       <AutoConvertStatusPanel variant="explorer" />
 
-      {isHistoryError && (
+      {isFacetProbeError ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+          Unable to verify AutoConvert facet deployment on the connected RPC. History polling will begin automatically
+          once the RPC responds.
+        </div>
+      ) : isHistoryError ? (
         <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
           Unable to load AutoConvert event logs from the RPC. Live on-chain status above remains active; retry or check
           RPC log limits.
         </div>
-      )}
+      ) : null}
 
       {/* History summary counters (strictly scoped to the scanned log window) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -429,9 +434,11 @@ export default function AutoConvertExplorer() {
               ) : pageRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
-                    {isHistoryError
-                      ? "Failed to load AutoConvert Season logs."
-                      : "No matching AutoConvert Seasons found."}
+                    {isFacetProbeError
+                      ? "Unable to verify AutoConvert deployment on the connected RPC."
+                      : isHistoryError
+                        ? "Failed to load AutoConvert Season logs."
+                        : "No matching AutoConvert Seasons found."}
                   </TableCell>
                 </TableRow>
               ) : (

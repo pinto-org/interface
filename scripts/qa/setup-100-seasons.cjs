@@ -196,41 +196,31 @@ async function main() {
     console.log("      PCM-1 cut already applied on this Anvil instance.");
   }
 
-  // Verify & apply helper.tractorPipeCut independently of core configuration by checking
-  // actual emitted TractorPipePolicySet logs since the fork anchor block.
+  // Always apply helper.tractorPipeCut (an idempotent empty-cut initializer) so reruns
+  // cannot inherit revoked or modified callback permissions from earlier policy logs.
   if (plan.helper.tractorPipeCut?.transaction) {
     const pipeTopic = ethers.utils.id("TractorPipePolicySet(address,bytes4,bytes32)");
     const pipeIface = new ethers.utils.Interface([
       "event TractorPipePolicySet(address indexed target, bytes4 indexed selector, bytes32 codeHash)",
     ]);
     const expectedPolicies = plan.helper.tractorPipePolicies || [];
-    const hasAllPolicies = (logs) => {
-      const seen = new Set();
-      for (const log of logs) {
-        if (log.topics?.[0] !== pipeTopic) continue;
-        const parsed = pipeIface.parseLog(log);
-        seen.add(
-          `${parsed.args.target.toLowerCase()}:${parsed.args.selector.toLowerCase()}:${parsed.args.codeHash.toLowerCase()}`,
-        );
-      }
-      return expectedPolicies.every((p) =>
-        seen.has(`${p.target.toLowerCase()}:${p.selector.toLowerCase()}:${p.codeHash.toLowerCase()}`),
+    const pipeCut = await executeOwnerTx("Tractor Pipe policy cut", plan.helper.tractorPipeCut.transaction);
+    const latestCodeHashByPolicy = new Map();
+    for (const log of pipeCut.logs) {
+      if (log.topics?.[0] !== pipeTopic) continue;
+      const parsed = pipeIface.parseLog(log);
+      latestCodeHashByPolicy.set(
+        `${parsed.args.target.toLowerCase()}:${parsed.args.selector.toLowerCase()}`,
+        parsed.args.codeHash.toLowerCase(),
       );
-    };
-
-    const existingLogs = await provider.getLogs({
-      address: DIAMOND,
-      fromBlock: inventory.block,
-      toBlock: "latest",
-      topics: [pipeTopic],
-    });
-    if (!hasAllPolicies(existingLogs)) {
-      const pipeCut = await executeOwnerTx("Tractor Pipe policy cut", plan.helper.tractorPipeCut.transaction);
-      assert.ok(hasAllPolicies(pipeCut.logs), "Tractor Pipe policy cut did not emit all expected policies");
-      cutBlock = pipeCut.blockNumber;
-    } else {
-      console.log("      Verified all Tractor Pipe policies are already installed.");
     }
+    const allApplied = expectedPolicies.every(
+      (p) =>
+        latestCodeHashByPolicy.get(`${p.target.toLowerCase()}:${p.selector.toLowerCase()}`) ===
+        p.codeHash.toLowerCase(),
+    );
+    assert.ok(allApplied, "Tractor Pipe policy cut did not emit all expected policies");
+    cutBlock = pipeCut.blockNumber;
   }
   prepChain.release = plan.core;
   await prepChain.assertRelease(plan.core.digest, await prepChain.topology(cutBlock), cutBlock);
