@@ -14,6 +14,7 @@ import useSiloSnapshots from "@/state/useSiloSnapshots";
 import { useSeason } from "@/state/useSunData";
 import useSupplySnapshots from "@/state/useSupplySnapshots";
 import { withTracking } from "@/utils/analytics";
+import { type AutoConvertSeasonHistoryRow, type AutoConvertSnapshot, formatPdv6 } from "@/utils/autoConvertStatus";
 import { formatter } from "@/utils/format";
 import { textConfig } from "@/utils/theme";
 import { cn, isDev } from "@/utils/utils";
@@ -31,6 +32,26 @@ import { Separator } from "../ui/Separator";
 import { Skeleton } from "../ui/Skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/Table";
 
+export interface SeasonAutoConvertSummary {
+  bdvConverted: bigint;
+  active: boolean;
+}
+
+export function buildAutoConvertBySeason(
+  history: readonly AutoConvertSeasonHistoryRow[],
+): Map<number, SeasonAutoConvertSummary> {
+  const bySeason = new Map<number, SeasonAutoConvertSummary>();
+  for (const row of history) {
+    const existing = bySeason.get(row.season) ?? { bdvConverted: 0n, active: false };
+    const isRowActive = row.bdvConverted > 0n || row.outcome === 3 || row.flowStatus === 0 || row.flowStatus === 5;
+    bySeason.set(row.season, {
+      bdvConverted: existing.bdvConverted + row.bdvConverted,
+      active: existing.active || isRowActive,
+    });
+  }
+  return bySeason;
+}
+
 interface SeasonsButtonPanel {
   season: number;
   fieldSnapshots: ReturnType<typeof useFieldSnapshots>;
@@ -38,6 +59,9 @@ interface SeasonsButtonPanel {
   supplySnapshots: ReturnType<typeof useSupplySnapshots>;
   evaluationParams: ReturnType<typeof useDiamondEvalulationParameters>;
   hasFloodOrRain: boolean;
+  autoConvert: AutoConvertSnapshot | null;
+  autoConvertBySeason: Map<number, SeasonAutoConvertSummary>;
+  hasAutoConvert: boolean;
 }
 
 const deriveTextStyles = textConfig.methods.variant;
@@ -52,11 +76,13 @@ const PanelContent = ({
   supplySnapshots,
   evaluationParams,
   hasFloodOrRain,
+  autoConvert,
+  autoConvertBySeason,
+  hasAutoConvert,
 }: SeasonsButtonPanel) => {
   const { getEvaluationParametersWithSeason } = evaluationParams;
 
   const { data } = useDiamondEvalulationParameters();
-  const { data: autoConvert } = useAutoConvertData();
 
   const maxBeanMaxLpGpPerBdvRatio = data?.maxBeanMaxLpGpPerBdvRatio
     ? data.maxBeanMaxLpGpPerBdvRatio / BigInt(1e18)
@@ -173,7 +199,7 @@ const PanelContent = ({
       <CardContent className="px-4 overflow-clip min-h-0">
         <ScrollArea className="h-full -mx-4">
           <Table
-            className={`border-separate border-spacing-x-3 border-spacing-y-8 -mt-8 ${hasFloodOrRain ? "w-[max(800px,calc(100vw-48px))]" : "w-[max(620px,calc(100vw-48px))]"} sm:w-full`}
+            className={`border-separate border-spacing-x-3 border-spacing-y-8 -mt-8 ${hasFloodOrRain && hasAutoConvert ? "w-[max(920px,calc(100vw-48px))]" : hasFloodOrRain || hasAutoConvert ? "w-[max(800px,calc(100vw-48px))]" : "w-[max(620px,calc(100vw-48px))]"} sm:w-full`}
           >
             <TableHeader className="[&_tr]:border-0 bg-transparent">
               <TableRow className="border-0 bg-transparent">
@@ -181,6 +207,9 @@ const PanelContent = ({
                 <TableHead className={cn("text-right w-[17.5%] p-0", smTextStyles)}>Pinto Supply</TableHead>
                 {hasFloodOrRain && <TableHead className={cn("text-left w-[20%] p-0")}> </TableHead>}
                 <TableHead className={cn("text-right w-[17.5%] p-0", smTextStyles)}>Silo Adjustments</TableHead>
+                {hasAutoConvert && (
+                  <TableHead className={cn("text-right w-[15%] p-0", smTextStyles)}>AutoConvert</TableHead>
+                )}
                 <TableHead className={cn("text-right w-[32.5%] p-0", smTextStyles)} colSpan={2}>
                   Field Adjustments
                 </TableHead>
@@ -321,6 +350,35 @@ const PanelContent = ({
                         </div>
                       </div>
                     </TableCell>
+                    {/**
+                     * AutoConvert
+                     */}
+                    {hasAutoConvert && (
+                      <TableCell className="text-right p-0">
+                        {(() => {
+                          const ac = autoConvertBySeason.get(snapshot.season);
+                          if (ac && ac.bdvConverted > 0n) {
+                            return (
+                              <div className="flex flex-col items-end gap-y-0.5">
+                                <div className="pinto-sm text-pinto-green-4 whitespace-nowrap">
+                                  {formatPdv6(ac.bdvConverted)} PDV
+                                </div>
+                                <div className="pinto-xs text-pinto-light whitespace-nowrap">Converted</div>
+                              </div>
+                            );
+                          }
+                          if (ac?.active) {
+                            return (
+                              <div className="flex flex-col items-end gap-y-0.5">
+                                <div className="pinto-sm text-pinto-secondary whitespace-nowrap">0 PDV</div>
+                                <div className="pinto-xs text-pinto-light whitespace-nowrap">Active</div>
+                              </div>
+                            );
+                          }
+                          return <span className="pinto-sm text-pinto-light">—</span>;
+                        })()}
+                      </TableCell>
+                    )}
                     {/* field adjustments */}
                     <TableCell className={cn("text-right p-0", smTextStyles)}>
                       <div className="flex flex-row gap-2 sm:gap-2 justify-end">
@@ -404,9 +462,17 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
   const newPintoSupplySnapshots = useSupplySnapshots();
   const evaluationParams = useDiamondEvalulationParameters();
   const isExtraSmall = useIsExtraSmall();
+  const { data: autoConvert, history: autoConvertHistory } = useAutoConvertData({ includeHistory: isOpen });
 
   const hasFloodOrRain = !!newPintoSupplySnapshots.data.find(
     (seasonData) => seasonData.floodFieldBeans.gt(0) || seasonData.floodSiloBeans.gt(0),
+  );
+
+  const autoConvertBySeason = useMemo(() => buildAutoConvertBySeason(autoConvertHistory), [autoConvertHistory]);
+
+  const hasAutoConvert = useMemo(
+    () => fieldSnapshots.data.some((snapshot) => autoConvertBySeason.get(snapshot.season)?.active === true),
+    [fieldSnapshots.data, autoConvertBySeason],
   );
 
   const handleTogglePanel = () => {
@@ -420,7 +486,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
       isOpen={isOpen}
       side="left"
       panelProps={{
-        className: `${hasFloodOrRain ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} mt-4`,
+        className: `${hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} mt-4`,
       }}
       screenReaderTitle="Seasons Panel"
       trigger={
@@ -452,6 +518,9 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
         supplySnapshots={newPintoSupplySnapshots}
         hasFloodOrRain={hasFloodOrRain}
         evaluationParams={evaluationParams}
+        autoConvert={autoConvert}
+        autoConvertBySeason={autoConvertBySeason}
+        hasAutoConvert={hasAutoConvert}
       />
     </Panel>
   );

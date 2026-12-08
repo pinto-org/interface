@@ -1,13 +1,30 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { subgraphs } from "@/constants/subgraph";
 import { beanstalkAddress } from "@/generated/contractHooks";
-import { SiloSnapshotsDocument } from "@/generated/gql/pintostalk/graphql";
+import { SiloSnapshotsDocument, type SiloSnapshotsQuery } from "@/generated/gql/pintostalk/graphql";
 import { useQuery } from "@tanstack/react-query";
-import request from "graphql-request";
+import request, { gql } from "graphql-request";
 import { useEffect, useMemo } from "react";
 import { useChainId } from "wagmi";
 import { useSeason } from "./useSunData";
 import useTokenData from "./useTokenData";
+
+const LOCAL_FORK_CHAIN_IDS = new Set([1337, 31337, 41337]);
+
+const SILO_SNAPSHOTS_FORK_QUERY = gql`
+  query SiloSnapshotsFork($first: Int!, $id: Bytes!, $season: Int!) {
+    siloHourlySnapshots(
+      first: $first
+      orderBy: season
+      orderDirection: desc
+      where: { silo_: { id: $id }, season_lte: $season }
+    ) {
+      beanToMaxLpGpPerBdvRatio
+      deltaBeanMints
+      season
+    }
+  }
+`;
 
 export interface SiloSnapshot {
   deltaBeanMints: TokenValue;
@@ -20,12 +37,20 @@ export default function useSiloSnapshots() {
   const chainId = useChainId();
   const tokenData = useTokenData();
   const fieldId = beanstalkAddress[chainId as keyof typeof beanstalkAddress];
+  const isLocalFork = LOCAL_FORK_CHAIN_IDS.has(chainId);
 
-  const queryKey = ["siloSnapshots", { chainId: chainId }];
+  const queryKey = ["siloSnapshots", { chainId: chainId, ...(isLocalFork ? { season } : {}) }];
 
   const query = useQuery({
     queryKey: queryKey,
     queryFn: async () => {
+      if (isLocalFork && season > 0) {
+        return request<SiloSnapshotsQuery>(subgraphs[chainId].beanstalk, SILO_SNAPSHOTS_FORK_QUERY, {
+          first: 48,
+          id: fieldId.toLowerCase(),
+          season,
+        });
+      }
       return request(subgraphs[chainId].beanstalk, SiloSnapshotsDocument, {
         first: 48,
         id: fieldId.toLowerCase(),
