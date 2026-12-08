@@ -261,6 +261,22 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Your deposit is next in queue");
     expect(container.textContent).toContain("PINTOUSDC LP");
     expect(container.textContent).toContain("Newest First");
+    expect(container.textContent).not.toContain("Fee-Free Exit Disabled");
+  });
+
+  it("surfaces a warning pill only when a Well has Fee-Free Exit disabled", () => {
+    const base = makeSnapshot();
+    const disabledWellSnap = makeSnapshot({
+      wells: [{ ...base.wells[0], redemptionEnabled: false }],
+    });
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertStatusPanel variant="explorer" snapshotOverride={disabledWellSnap} />
+        </MemoryRouter>,
+      );
+    });
+    expect(container.textContent).toContain("Fee-Free Exit Disabled");
   });
 
   it("renders Stopped (Reset Pause), About to Start, and Completed (Peg Restored) states clearly", () => {

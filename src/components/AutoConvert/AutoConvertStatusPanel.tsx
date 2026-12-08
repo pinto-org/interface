@@ -332,9 +332,6 @@ export default function AutoConvertStatusPanel({
                         <TableHead className="text-black font-normal text-xs sm:text-sm text-right">
                           Next Candidate
                         </TableHead>
-                        <TableHead className="text-black font-normal text-xs sm:text-sm text-right">
-                          Fee-Free Exit
-                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -373,13 +370,20 @@ export default function AutoConvertStatusPanel({
                         return (
                           <TableRow key={w.well} className="bg-white hover:bg-pinto-green-1/30">
                             <TableCell className="py-3">
-                              <Link
-                                to={`/silo/${w.well}`}
-                                className="inline-flex items-center gap-2 hover:underline font-medium text-pinto-primary text-xs sm:text-sm"
-                              >
-                                {token?.logoURI && <IconImage src={token.logoURI} size={5} alt={label} />}
-                                <span>{label}</span>
-                              </Link>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Link
+                                  to={`/silo/${w.well}`}
+                                  className="inline-flex items-center gap-2 hover:underline font-medium text-pinto-primary text-xs sm:text-sm"
+                                >
+                                  {token?.logoURI && <IconImage src={token.logoURI} size={5} alt={label} />}
+                                  <span>{label}</span>
+                                </Link>
+                                {!w.redemptionEnabled && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border border-amber-300 bg-amber-50 text-amber-900">
+                                    Fee-Free Exit Disabled
+                                  </span>
+                                )}
+                              </div>
                               <div className="text-[11px] text-pinto-gray-4">
                                 Min {minLpNum > 0 ? minLpNum.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "0"}{" "}
                                 LP · {w.priority.indexedCount.toString()} crates
@@ -429,13 +433,6 @@ export default function AutoConvertStatusPanel({
                                 <span className="text-pinto-gray-4">None eligible</span>
                               ) : (
                                 <span className="text-pinto-gray-4">Scanning</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-xs sm:text-sm text-right">
-                              {w.redemptionEnabled ? (
-                                <span className="text-pinto-green-4 font-medium">Enabled</span>
-                              ) : (
-                                <span className="text-pinto-gray-4">Disabled</span>
                               )}
                             </TableCell>
                           </TableRow>
