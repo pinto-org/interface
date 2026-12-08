@@ -8,6 +8,7 @@ import { configureQaMining, fixtureConfig, fixturePriceSource } from "./fixture-
 import { keccak256 } from "viem";
 import { checkReleaseInputs } from "./release-input-preflight.mjs";
 import { createGaugeHistoryMiddleware } from "./gauge-history.mjs";
+import { createAutoConvertScenariosMiddleware } from "./auto-convert-scenarios.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 // Proprietary AMM price curves stop updating on a fork. Opt in explicitly when
@@ -54,10 +55,12 @@ process.env.VITE_PINTO_STABLE2_ADDRESS = "";
 process.env.VITE_PINTO_STABLE2_RUNTIME_HASH = "";
 process.env.VITE_PINTO_DEWHITELIST_WSTETH = "false";
 let qaPriceAddress;
+let qaAnchorSnapshot;
 if (process.argv[2]) {
   const fixture = JSON.parse(readFileSync(process.argv[2], "utf8"));
   assert.equal(fixture.chainId, 1337);
   assert.equal(fixture.noLiveWrites, true);
+  qaAnchorSnapshot = fixture.anchorSnapshot;
   if (fixture.wstethDewhitelisted !== undefined) {
     assert.equal(typeof fixture.wstethDewhitelisted, "boolean");
     // This is release configuration, not a source transform. The fixture's release
@@ -105,6 +108,7 @@ const server = await createServer({
       });
       vite.middlewares.use(qaMarketMiddleware);
       vite.middlewares.use(createGaugeHistoryMiddleware({ rpc, startBlock }));
+      vite.middlewares.use(createAutoConvertScenariosMiddleware({ rpc, anchorSnapshot: qaAnchorSnapshot, fixturePath: process.argv[2] }));
     },
     transform(code, id) {
       if (qaExcludedSwapSources && id === resolve(root, "src/lib/redemption/route.ts")) {
