@@ -78,7 +78,7 @@ type HistoryCacheEntry = {
 
 const historyLogCache = new Map<string, HistoryCacheEntry>();
 
-async function getAnvilForkFloorBlock(client: Client): Promise<bigint | null> {
+export async function getAnvilForkFloorBlock(client: Client): Promise<bigint | null> {
   try {
     const info = (await client.request({
       method: "anvil_nodeInfo" as never,

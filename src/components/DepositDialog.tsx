@@ -7,9 +7,10 @@ import { Card } from "@/components/ui/Card";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Separator } from "@/components/ui/Separator";
 import { useDenomination } from "@/hooks/useAppSettings";
+import type { AutoConvertedDepositOrigin } from "@/hooks/useAutoConvertedPintoDeposits";
 import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
-import { formatGrownStalkPerBdv } from "@/utils/autoConvertStatus";
+import { formatGrownStalkPerBdv, formatPriceWad } from "@/utils/autoConvertStatus";
 import { formatter, truncateHex } from "@/utils/format";
 import { getSiloDepositUsdValue } from "@/utils/silo";
 import { DepositData, Token } from "@/utils/types";
@@ -24,6 +25,8 @@ interface DepositDialogProps {
   token: Token;
   price: TokenValue;
   tokenUsdPrice?: TokenValue;
+  autoConvertOrigin?: AutoConvertedDepositOrigin;
+  sourceWellLabel?: string;
 }
 
 export default function DepositDialog({
@@ -33,6 +36,8 @@ export default function DepositDialog({
   token,
   price,
   tokenUsdPrice,
+  autoConvertOrigin,
+  sourceWellLabel,
 }: Readonly<DepositDialogProps>) {
   const denomination = useDenomination();
   const { address } = useAccount();
@@ -141,6 +146,25 @@ export default function DepositDialog({
                     {`${truncateHex(address ?? "0x0")}`} <span className="text-pinto-gray-4">{`${"(me)"}`}</span>
                   </span>
                 </div>
+                {autoConvertOrigin && (
+                  <div className="flex justify-between min-h-6 items-start gap-4">
+                    <span className="text-pinto-gray-4">Origin</span>
+                    <div className="flex flex-col items-end text-right">
+                      <span className="text-pinto-green-4 font-medium">
+                        AutoConverted
+                        {autoConvertOrigin.averagePriceWad > 0n
+                          ? ` at ${formatPriceWad(autoConvertOrigin.averagePriceWad)}`
+                          : ""}
+                      </span>
+                      {autoConvertOrigin.latestSeason > 0 && (
+                        <span className="text-xs text-pinto-gray-4">
+                          Season {autoConvertOrigin.latestSeason}
+                          {sourceWellLabel ? ` · from ${sourceWellLabel}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="flex justify-between min-h-6 items-center">
                   <span className="text-pinto-gray-4 flex flex-row gap-1 items-center">
                     {" "}

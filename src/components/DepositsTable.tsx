@@ -3,13 +3,20 @@ import seedIcon from "@/assets/protocol/Seed.png";
 import stalkIcon from "@/assets/protocol/Stalk.png";
 import { TokenValue } from "@/classes/TokenValue";
 import DepositDialog from "@/components/DepositDialog";
+import TooltipSimple from "@/components/TooltipSimple";
 import { TableBody, TableCell, TableFixed, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { ToggleGroupItem } from "@/components/ui/ToggleGroup";
 import { useDenomination } from "@/hooks/useAppSettings";
+import {
+  type AutoConvertedDepositOrigin,
+  useAutoConvertedPintoDeposits,
+} from "@/hooks/useAutoConvertedPintoDeposits";
 import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { usePriceData } from "@/state/usePriceData";
+import useTokenData from "@/state/useTokenData";
+import { formatPriceWad } from "@/utils/autoConvertStatus";
 import { formatter, truncateHex } from "@/utils/format";
 import { getSiloDepositUsdValue } from "@/utils/silo";
 import { stringEq } from "@/utils/string";
@@ -45,6 +52,8 @@ interface DepositRowProps {
   isLoading: boolean;
   isNextForAutoConvert?: boolean;
   isFeeFreeEligible?: boolean;
+  autoConvertOrigin?: AutoConvertedDepositOrigin;
+  sourceWellLabel?: string;
   onRowClick: (deposit: DepositData) => void;
 }
 
@@ -66,6 +75,8 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
       isLoading,
       isNextForAutoConvert,
       isFeeFreeEligible,
+      autoConvertOrigin,
+      sourceWellLabel,
       onRowClick,
       ...props
     },
@@ -126,6 +137,41 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
             >
               {truncateHex(deposit.idHex)}
             </span>
+            {autoConvertOrigin && (
+              <span
+                className="inline-flex items-center gap-1 text-xs text-pinto-green-4 whitespace-nowrap"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span>(AutoConverted)</span>
+                <TooltipSimple
+                  variant="green"
+                  showOnMobile
+                  content={
+                    <div className="flex flex-col gap-1 text-xs max-w-[260px]">
+                      <div className="font-medium text-pinto-primary">AutoConverted Deposit</div>
+                      <div>
+                        Converted at{" "}
+                        <span className="font-medium">
+                          {autoConvertOrigin.averagePriceWad > 0n
+                            ? formatPriceWad(autoConvertOrigin.averagePriceWad)
+                            : "—"}
+                        </span>{" "}
+                        per PINTO
+                        {autoConvertOrigin.events.length > 1
+                          ? ` (weighted avg across ${autoConvertOrigin.events.length} conversions)`
+                          : ""}
+                      </div>
+                      {autoConvertOrigin.latestSeason > 0 && (
+                        <div className="text-pinto-gray-5">
+                          Season {autoConvertOrigin.latestSeason}
+                          {sourceWellLabel ? ` · from ${sourceWellLabel}` : ""}
+                        </div>
+                      )}
+                    </div>
+                  }
+                />
+              </span>
+            )}
             {groupId && (
               <span className="ml-2 text-xs px-2 py-0.5 text-pinto-green-4 whitespace-nowrap">Group {groupId}</span>
             )}
@@ -266,10 +312,21 @@ export default function DepositsTable({
   const tokenData = farmerDeposits.get(token);
   const priceData = usePriceData();
   const { address } = useAccount();
+  const { lpTokens } = useTokenData();
   const { well: autoConvertWell } = useAutoConvertWellData(token.address);
   const redemptionEligibility = useTokenRedemptionEligibility(token, Boolean(tokenData?.deposits.length));
+  const { originsByStem: autoConvertOrigins } = useAutoConvertedPintoDeposits(
+    token,
+    Boolean(token.isMain && tokenData?.deposits.length),
+  );
   const [selectedDeposit, setSelectedDeposit] = useState<DepositData | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const getWellLabel = (wellAddr?: string) => {
+    if (!wellAddr) return undefined;
+    const found = lpTokens.find((t) => stringEq(t.address, wellAddr));
+    return found?.name ?? truncateHex(wellAddr);
+  };
 
   const pool = priceData.pools.find((poolData) => stringEq(poolData.pool.address, token.address));
   const poolPrice = pool?.price ?? TokenValue.ZERO;
@@ -296,25 +353,25 @@ export default function DepositsTable({
         <TableFixed>
           <TableHeader className="bg-pinto-gray-1">
             <TableRow className="hover:bg-pinto-gray-1 h-14">
-              <TableHead className="text-black font-[400] text-[1rem] w-[15%] p-4 hidden md:table-cell">
+              <TableHead className="text-black font-[400] text-[1rem] w-[22%] p-4 hidden md:table-cell">
                 Deposit ID
               </TableHead>
-              <TableHead className="text-black text-left md:text-right font-[400] text-[1rem] w-[33.333%] md:w-[25%] px-4 md:px-2">
+              <TableHead className="text-black text-left md:text-right font-[400] text-[1rem] w-[33.333%] md:w-[23%] px-4 md:px-2">
                 Amount Deposited
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[25%]">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[23%]">
                 Stalk
               </TableHead>
               <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[15%]">
                 Stalk/PDV
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[20%] p-4">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[17%] p-4">
                 Seeds
               </TableHead>
             </TableRow>
           </TableHeader>
         </TableFixed>
-        <div className="max-h-[min(400px,35vh)] overflow-auto">
+        <div className="max-h-[min(400px,35vh)] overflow-auto overscroll-y-auto">
           <TableFixed>
             <TableBody>
               {!tokenData || tokenData.deposits.length === 0 ? (
@@ -347,6 +404,8 @@ export default function DepositsTable({
                     const isFeeFreeEligible =
                       redemptionEligibility.enabled &&
                       redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
+                    const autoConvertOrigin = autoConvertOrigins.get(deposit.stem.toBigInt().toString());
+                    const sourceWellLabel = getWellLabel(autoConvertOrigin?.latestSourceWell);
 
                     if (useToggle) {
                       return (
@@ -371,6 +430,8 @@ export default function DepositsTable({
                             isLoading={isLoading}
                             isNextForAutoConvert={isNextForAutoConvert}
                             isFeeFreeEligible={isFeeFreeEligible}
+                            autoConvertOrigin={autoConvertOrigin}
+                            sourceWellLabel={sourceWellLabel}
                             onRowClick={handleRowClick}
                           />
                         </ToggleGroupItem>
@@ -389,6 +450,8 @@ export default function DepositsTable({
                         isLoading={isLoading}
                         isNextForAutoConvert={isNextForAutoConvert}
                         isFeeFreeEligible={isFeeFreeEligible}
+                        autoConvertOrigin={autoConvertOrigin}
+                        sourceWellLabel={sourceWellLabel}
                         onRowClick={handleRowClick}
                         className="table w-full"
                       />
@@ -407,6 +470,10 @@ export default function DepositsTable({
           token={token}
           price={token.isMain ? priceData.price : poolPrice}
           tokenUsdPrice={tokenUsdPrice}
+          autoConvertOrigin={autoConvertOrigins.get(selectedDeposit.stem.toBigInt().toString())}
+          sourceWellLabel={getWellLabel(
+            autoConvertOrigins.get(selectedDeposit.stem.toBigInt().toString())?.latestSourceWell,
+          )}
         />
       )}
     </div>
