@@ -872,7 +872,10 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     };
   }, [facetQuery.data, snapshotQuery.data, historyQuery.data?.latestFlowTransition, historyQuery.data?.latestDecision]);
 
-  const snapshotConfirmedAbsent = snapshotQuery.data === null && !snapshotQuery.isError;
+  const snapshotConfirmedAbsent =
+    snapshotQuery.data === null &&
+    !snapshotQuery.isError &&
+    snapshotQuery.dataUpdatedAt >= facetQuery.errorUpdatedAt;
 
   return {
     data: mergedData,
