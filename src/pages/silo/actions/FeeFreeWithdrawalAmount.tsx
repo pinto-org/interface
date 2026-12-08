@@ -4,10 +4,16 @@ import SiloOutputDisplay from "@/components/SiloOutputDisplay";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { useSiloData } from "@/state/useSiloData";
 import { redemptionLosses } from "@/utils/redemptionLosses";
-import { type RedemptionDeposit, parseRedemptionAmount, selectRedemptionDeposits } from "@/utils/siloRedemption";
+import {
+  type RedemptionDeposit,
+  parseRedemptionAmount,
+  selectMixedWithdrawalDeposits,
+  selectRedemptionDeposits,
+} from "@/utils/siloRedemption";
 import type { Token } from "@/utils/types";
 import { noop } from "@/utils/utils";
 import { useMemo } from "react";
+import { formatUnits } from "viem";
 
 export default function FeeFreeWithdrawalAmount({
   token,
@@ -16,6 +22,7 @@ export default function FeeFreeWithdrawalAmount({
   deposits,
   disabled,
   loading,
+  allowMixed = false,
 }: {
   token: Token;
   amount: string;
@@ -23,21 +30,26 @@ export default function FeeFreeWithdrawalAmount({
   deposits: readonly RedemptionDeposit[];
   disabled: boolean;
   loading: boolean;
+  allowMixed?: boolean;
 }) {
   const farmer = useFarmerSilo();
   const silo = useSiloData();
-  const available = deposits.reduce((sum, deposit) => sum + (deposit.eligible ? deposit.available : 0n), 0n);
+  const feeFreeAvailable = deposits.reduce((sum, deposit) => sum + (deposit.eligible ? deposit.available : 0n), 0n);
+  const totalAvailable = deposits.reduce((sum, deposit) => sum + (deposit.available > 0n ? deposit.available : 0n), 0n);
+  const maxAvailable = allowMixed ? totalAvailable : feeFreeAvailable;
   const balanceMap = useMemo(
-    () => new Map([[token, TokenValue.fromBlockchain(available, token.decimals)]]),
-    [token, available],
+    () => new Map([[token, TokenValue.fromBlockchain(maxAvailable, token.decimals)]]),
+    [token, maxAvailable],
   );
   let exceedsAvailable = false;
   let losses: ReturnType<typeof redemptionLosses>;
   try {
     const parsed = parseRedemptionAmount(amount, token.decimals);
-    exceedsAvailable = parsed > available;
-    if (parsed > 0n && !loading && !farmer.depositsError) {
-      const selection = selectRedemptionDeposits(deposits, parsed);
+    exceedsAvailable = parsed > maxAvailable;
+    if (parsed > 0n && !exceedsAvailable && !loading && !farmer.depositsError) {
+      const selection = allowMixed
+        ? selectMixedWithdrawalDeposits(deposits, parsed).combined
+        : selectRedemptionDeposits(deposits, parsed);
       const crates = farmer.deposits.get(token)?.deposits ?? [];
       // A balance refresh must not combine new eligibility with stale reward amounts.
       const consistent = selection.stems.every((stem) => {
@@ -58,8 +70,28 @@ export default function FeeFreeWithdrawalAmount({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <div className="h-10 flex items-center pinto-sm sm:pinto-body-light text-pinto-light sm:text-pinto-light">
-          Amount to Withdraw
+        <div className="min-h-10 flex flex-wrap items-center justify-between gap-2 pb-1">
+          <span className="pinto-sm sm:pinto-body-light text-pinto-light sm:text-pinto-light">Amount to Withdraw</span>
+          {allowMixed && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={disabled || loading || feeFreeAvailable === 0n}
+                onClick={() => setAmount(formatUnits(feeFreeAvailable, token.decimals))}
+                className="inline-flex items-center h-7 px-2.5 rounded-full border border-pinto-green-2 bg-pinto-green-1 text-xs font-medium text-pinto-green-4 hover:bg-pinto-green-2/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+              >
+                Max Fee-Free
+              </button>
+              <button
+                type="button"
+                disabled={disabled || loading || totalAvailable === 0n}
+                onClick={() => setAmount(formatUnits(totalAvailable, token.decimals))}
+                className="inline-flex items-center h-7 px-2.5 rounded-full border border-pinto-gray-2 bg-pinto-gray-1 text-xs font-medium text-pinto-secondary hover:bg-pinto-gray-2/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+              >
+                Max Overall
+              </button>
+            </div>
+          )}
         </div>
         <ComboInputField
           amount={amount}
@@ -74,7 +106,7 @@ export default function FeeFreeWithdrawalAmount({
           disableInput={disabled || loading}
           isLoading={loading}
           error={exceedsAvailable}
-          altText="Eligible balance:"
+          altText={allowMixed ? "Total balance:" : "Eligible balance:"}
           balanceTextClassName={exceedsAvailable ? "text-red-500" : undefined}
         />
       </div>

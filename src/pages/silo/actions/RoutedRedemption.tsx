@@ -186,17 +186,44 @@ export default function RoutedRedemption({
   const quoteAction = useRef(getQuote);
   quoteAction.current = getQuote;
   let eligibleAmount = false;
-  const available =
-    pools.data?.pools[0]?.snapshot.deposits.reduce(
-      (sum, deposit) => sum + (deposit.eligible ? deposit.available : 0n),
-      0n,
-    ) ?? 0n;
+  let parsedAmount = 0n;
+  const snapshotDeposits = pools.data?.pools[0]?.snapshot.deposits ?? [];
+  const feeFreeAvailable = snapshotDeposits.reduce(
+    (sum, deposit) => sum + (deposit.eligible ? deposit.available : 0n),
+    0n,
+  );
+  const totalAvailable = snapshotDeposits.reduce(
+    (sum, deposit) => sum + (deposit.available > 0n ? deposit.available : 0n),
+    0n,
+  );
   try {
-    const parsed = parseRedemptionAmount(amount, siloToken.decimals);
-    eligibleAmount = parsed > 0n && parsed <= available;
+    parsedAmount = parseRedemptionAmount(amount, siloToken.decimals);
+    eligibleAmount = parsedAmount > 0n && parsedAmount <= totalAvailable;
   } catch {
     /* Wait for valid input. */
   }
+  const feeFreePortion = parsedAmount < feeFreeAvailable ? parsedAmount : feeFreeAvailable;
+  const feeBearingPortion = parsedAmount > feeFreeAvailable ? parsedAmount - feeFreeAvailable : 0n;
+  const totalPoolWeight = (pools.data?.pools ?? []).reduce((sum, p) => sum + (p.weight ?? 0n), 0n);
+  const weightedFeeBps =
+    totalPoolWeight > 0n
+      ? Number(
+          (pools.data?.pools ?? []).reduce((sum, p) => sum + BigInt(p.swapFeeBps ?? 0) * (p.weight ?? 0n), 0n) /
+            totalPoolWeight,
+        )
+      : (pools.data?.pools[0]?.swapFeeBps ?? 0);
+  const estimatedInputFee =
+    route && !expired && route.totalWellFeeInInput !== undefined
+      ? route.totalWellFeeInInput
+      : (feeBearingPortion * BigInt(weightedFeeBps)) / 10_000n;
+  const formatDisplayAmount = (val: bigint, decimals: number) => {
+    const num = Number(formatUnits(val, decimals));
+    if (!Number.isFinite(num)) return formatUnits(val, decimals);
+    return num.toLocaleString("en-US", {
+      minimumFractionDigits: num > 0 && num < 1 ? 4 : 2,
+      maximumFractionDigits: num > 0 && num < 1 ? 4 : 2,
+    });
+  };
   useEffect(() => {
     // Preserve a failed preparation's error and reviewed quote until the user
     // explicitly refreshes. Finishing preparation must not silently re-quote.
@@ -322,9 +349,10 @@ export default function RoutedRedemption({
           token={siloToken}
           amount={amount}
           setAmount={setAmount}
-          deposits={pools.data?.pools[0]?.snapshot.deposits ?? []}
+          deposits={snapshotDeposits}
           disabled={busy}
           loading={pools.isPending || pools.isError}
+          allowMixed
         />
         {unified && outputToken ? (
           <WithdrawAs
@@ -384,9 +412,54 @@ export default function RoutedRedemption({
           </Select>
         </div>
       </fieldset>
+      {eligibleAmount && !pools.isPending && !pools.isError && Boolean(pools.data?.pools.length) && (
+        <div
+          data-testid="withdrawal-fee-breakdown"
+          className="rounded-xl border border-pinto-gray-2 bg-pinto-off-white/70 px-3.5 py-3 flex flex-col gap-1.5 text-xs sm:text-sm"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-pinto-gray-5">Withdrawn fee-free</span>
+            <span className="font-medium text-pinto-green-4">
+              {formatDisplayAmount(feeFreePortion, siloToken.decimals)} {siloToken.symbol}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-pinto-gray-5">Withdrawn with fee</span>
+            <span className={feeBearingPortion > 0n ? "font-medium text-amber-800" : "text-pinto-gray-4"}>
+              {formatDisplayAmount(feeBearingPortion, siloToken.decimals)} {siloToken.symbol}
+            </span>
+          </div>
+          {outputToken && !outputToken.isMain && (
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-pinto-gray-2/80">
+              <span className="text-pinto-gray-5">
+                Well fee taken out{weightedFeeBps > 0 ? ` (${(weightedFeeBps / 100).toFixed(2)}%)` : ""}
+              </span>
+              <span className={feeBearingPortion > 0n ? "font-medium text-pinto-primary text-right" : "text-pinto-green-4 font-medium"}>
+                {feeBearingPortion === 0n ? (
+                  `0 ${outputToken.symbol} (fee-free)`
+                ) : route && !expired && route.totalWellFeeInBuyToken !== undefined ? (
+                  <span>
+                    ~{formatDisplayAmount(route.totalWellFeeInBuyToken, outputToken.decimals)} {outputToken.symbol}
+                    <span className="text-pinto-gray-4 font-normal ml-1">
+                      ({formatDisplayAmount(estimatedInputFee, siloToken.decimals)} {siloToken.symbol})
+                    </span>
+                  </span>
+                ) : (
+                  <span>
+                    ~{formatDisplayAmount(estimatedInputFee, siloToken.decimals)} {siloToken.symbol}
+                    {quoting ? ` (quoting ${outputToken.symbol}…)` : ""}
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
       {unified && !eligibleAmount && !pools.data?.warmingUp && (
         <p className="text-sm text-pinto-gray-5">
-          {`Up to ${formatUnits(available, siloToken.decimals)} ${siloToken.symbol} qualifies. Deposits must be non-germinating and meet the grown Stalk requirement.`}
+          {parsedAmount > totalAvailable
+            ? `Amount exceeds your unlocked Silo balance (${formatUnits(totalAvailable, siloToken.decimals)} ${siloToken.symbol}).`
+            : `Up to ${formatUnits(feeFreeAvailable, siloToken.decimals)} ${siloToken.symbol} qualifies for fee-free exit; up to ${formatUnits(totalAvailable, siloToken.decimals)} ${siloToken.symbol} total can be withdrawn.`}
         </p>
       )}
       {!account.address ? (

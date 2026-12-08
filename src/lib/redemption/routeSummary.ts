@@ -23,22 +23,43 @@ export function redemptionRouteSummary(
   for (const [index, leg] of route.legs.entries()) {
     const paired = lookup(leg.snapshot.outputToken);
     if (!paired) return undefined;
-    const amountIn = TV.fromBlockchain(leg.selection.amount, input.decimals);
-    const amountOut = TV.fromBlockchain(leg.output, paired.decimals);
-    totalIn = totalIn.add(amountIn);
-    const exitUsd = usd(paired, amountOut);
-    afterExit = afterExit && exitUsd ? afterExit.add(exitUsd) : undefined;
-    routes.push({
-      sellToken: input,
-      buyToken: paired,
-      amountIn,
-      amountOut,
-      usdOut: usd(paired, amountOut),
-      exchange: "pinto-exchange",
-      exchangeFeePct: 0,
-      description: `${formatter.xDec(amountIn, input.displayDecimals ?? 6)} ${input.symbol} · Fee-free exit`,
-      step: `Pool ${index + 1} · Fee-free exit`,
-    });
+    if (leg.selection.amount > 0n) {
+      const amountIn = TV.fromBlockchain(leg.selection.amount, input.decimals);
+      const amountOut = TV.fromBlockchain(leg.output, paired.decimals);
+      totalIn = totalIn.add(amountIn);
+      const exitUsd = usd(paired, amountOut);
+      afterExit = afterExit && exitUsd ? afterExit.add(exitUsd) : undefined;
+      routes.push({
+        sellToken: input,
+        buyToken: paired,
+        amountIn,
+        amountOut,
+        usdOut: usd(paired, amountOut),
+        exchange: "pinto-exchange",
+        exchangeFeePct: 0,
+        description: `${formatter.xDec(amountIn, input.displayDecimals ?? 6)} ${input.symbol} · Fee-free exit`,
+        step: `Pool ${index + 1} · Fee-free exit`,
+      });
+    }
+    if (leg.feeBearingAmount && leg.feeBearingAmount > 0n) {
+      const amountIn = TV.fromBlockchain(leg.feeBearingAmount, input.decimals);
+      const amountOut = TV.fromBlockchain(leg.feeBearingOutput ?? 0n, paired.decimals);
+      totalIn = totalIn.add(amountIn);
+      const exitUsd = usd(paired, amountOut);
+      afterExit = afterExit && exitUsd ? afterExit.add(exitUsd) : undefined;
+      const feePct = (leg.feeBps ?? 0) / 100;
+      routes.push({
+        sellToken: input,
+        buyToken: paired,
+        amountIn,
+        amountOut,
+        usdOut: usd(paired, amountOut),
+        exchange: "pinto-exchange",
+        exchangeFeePct: feePct,
+        description: `${formatter.xDec(amountIn, input.displayDecimals ?? 6)} ${input.symbol} · Standard exit (${feePct.toFixed(2)}% fee)`,
+        step: `Pool ${index + 1} · Standard exit`,
+      });
+    }
     if (leg.swap) {
       const swapped = TV.fromBlockchain(leg.swap.buyAmount, output.decimals);
       routes.push({

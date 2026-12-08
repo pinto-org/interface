@@ -249,4 +249,32 @@ describe("atomic withdrawal encoding", () => {
       "redeemDepositsToPairedToken",
     );
   });
+  it("encodes withdrawDeposits + Well swapFrom for mixed fee-free and fee-bearing withdrawals", () => {
+    const route = routeFixture();
+    route.feeFreeAmount = 300n;
+    route.feeBearingToken = route.legs[0].snapshot.pinto;
+    route.feeBearingTotalAmount = 200n;
+    route.feeBearingSelection = { stems: [99n], amounts: [200n], amount: 200n };
+    route.legs[0].feeBearingAmount = 120n;
+    route.legs[0].feeBearingOutput = 115n;
+    route.legs[0].feeBearingMinimum = 114n;
+    route.legs[0].feeBps = 25;
+    route.legs[1].feeBearingAmount = 80n;
+    route.legs[1].feeBearingOutput = 75n;
+    route.legs[1].feeBearingMinimum = 74n;
+    route.legs[1].feeBps = 25;
+
+    const calls = buildRoute(route);
+    const withdrawAbi = parseAbi(["function withdrawDeposits(address,int96[],uint256[],uint8)"]);
+    // Call 0: cleanup pipe; Call 1: withdrawDeposits; Call 2: transferToken to Pipeline
+    expect(decodeFunctionData({ abi: withdrawAbi, data: calls[1].callData }).functionName).toBe("withdrawDeposits");
+    expect(decodeFunctionData({ abi: routeABI, data: calls[2].callData }).functionName).toBe("transferToken");
+    // Leg 0 has fee-free swapPintoDeposits (call 3), transferToken (call 4), and fee-bearing Well pipe (call 5)
+    expect(decodeFunctionData({ abi: autoConvertABI, data: calls[3].callData }).functionName).toBe("swapPintoDeposits");
+    const wellPipe = decodeFunctionData({ abi: routeABI, data: calls[5].callData });
+    expect(wellPipe.functionName).toBe("advancedPipe");
+    if (wellPipe.functionName === "advancedPipe") {
+      expect(wellPipe.args[0][2].target).toBe(route.legs[0].snapshot.well);
+    }
+  });
 });

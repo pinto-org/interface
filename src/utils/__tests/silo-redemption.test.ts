@@ -22,6 +22,7 @@ import {
   redemptionViews,
   redemptionWriteFunction,
   revalidateRedemption,
+  selectMixedWithdrawalDeposits,
   selectRedemptionDeposits,
 } from "../../utils/siloRedemption";
 
@@ -461,4 +462,35 @@ test("current release is spendable immediately and stays open across gauge-skipp
     assert.equal(await quoteRedemption(chain.client, snapshot, selection), 900n);
     assert.equal(chain.calls.includes("eligibleGrownStalkForDeposit"), true);
   }
+});
+
+test("selectMixedWithdrawalDeposits prioritizes fee-free crates first and uses fee-bearing crates for the remainder", () => {
+  const deposits: RedemptionDeposit[] = [
+    { stem: 10n, amount: 100n, bdv: 100n, available: 100n, eligible: true },
+    { stem: 20n, amount: 200n, bdv: 200n, available: 200n, eligible: true },
+    { stem: 30n, amount: 150n, bdv: 150n, available: 150n, eligible: false },
+    { stem: 40n, amount: 250n, bdv: 250n, available: 250n, eligible: false },
+  ];
+
+  // Within fee-free limit -> no fee-bearing portion
+  const pureFree = selectMixedWithdrawalDeposits(deposits, 250n);
+  assert.equal(pureFree.feeFreeAmount, 250n);
+  assert.equal(pureFree.feeBearingAmount, 0n);
+  assert.equal(pureFree.feeBearing, undefined);
+  assert.deepEqual(pureFree.feeFree?.stems, [10n, 20n]);
+  assert.deepEqual(pureFree.feeFree?.amounts, [50n, 200n]);
+
+  // Exceeds fee-free (300) -> takes all 300 fee-free + youngest 300 fee-bearing (250 from stem 40, 50 from stem 30)
+  const mixed = selectMixedWithdrawalDeposits(deposits, 600n);
+  assert.equal(mixed.feeFreeAmount, 300n);
+  assert.equal(mixed.feeBearingAmount, 300n);
+  assert.deepEqual(mixed.feeFree?.stems, [10n, 20n]);
+  assert.deepEqual(mixed.feeFree?.amounts, [100n, 200n]);
+  assert.deepEqual(mixed.feeBearing?.stems, [30n, 40n]);
+  assert.deepEqual(mixed.feeBearing?.amounts, [50n, 250n]);
+  assert.deepEqual(mixed.combined.stems, [10n, 20n, 30n, 40n]);
+  assert.equal(mixed.combined.amount, 600n);
+
+  // Exceeds total unlocked (700) -> throws
+  assert.throws(() => selectMixedWithdrawalDeposits(deposits, 701n), /unlocked deposits/);
 });

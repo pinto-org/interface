@@ -35,6 +35,13 @@ export type RedemptionSnapshot = RedemptionRequest & {
   deposits: RedemptionDeposit[];
 };
 export type RedemptionSelection = { stems: bigint[]; amounts: bigint[]; amount: bigint };
+export type MixedWithdrawalSelection = {
+  feeFree?: RedemptionSelection;
+  feeBearing?: RedemptionSelection;
+  feeFreeAmount: bigint;
+  feeBearingAmount: bigint;
+  combined: RedemptionSelection;
+};
 
 /** All eligibility, balances and curve discovery come from one block. */
 export async function readRedemptionSnapshot(
@@ -180,6 +187,63 @@ export function selectRedemptionDeposits(
   if (selected.length > 32) throw new Error("Choose a smaller amount: this exit would need more than 32 deposits");
   selected.reverse();
   return { stems: selected.map((d) => d.stem), amounts: selected.map((d) => d.amount), amount: requested };
+}
+
+/**
+ * Select youngest fee-free eligible deposits first, then youngest non-eligible deposits
+ * for any remainder up to the user's total unlocked balance.
+ */
+export function selectMixedWithdrawalDeposits(
+  deposits: readonly RedemptionDeposit[],
+  requested: bigint,
+): MixedWithdrawalSelection {
+  if (requested <= 0n) throw new Error("Enter a positive amount");
+  const feeFreeAvailable = deposits.reduce((sum, d) => sum + (d.eligible && d.available > 0n ? d.available : 0n), 0n);
+  const feeFreeAmount = requested < feeFreeAvailable ? requested : feeFreeAvailable;
+  const feeBearingAmount = requested - feeFreeAmount;
+
+  const feeFree = feeFreeAmount > 0n ? selectRedemptionDeposits(deposits, feeFreeAmount) : undefined;
+
+  let feeBearing: RedemptionSelection | undefined;
+  if (feeBearingAmount > 0n) {
+    let remaining = feeBearingAmount;
+    const selected: { stem: bigint; amount: bigint }[] = [];
+    const seen = new Set<string>();
+    for (const deposit of [...deposits].sort((a, b) => (a.stem > b.stem ? -1 : a.stem < b.stem ? 1 : 0))) {
+      if (seen.has(deposit.stem.toString())) throw new Error("Duplicate deposit stem");
+      seen.add(deposit.stem.toString());
+      if (deposit.eligible || deposit.available <= 0n || remaining === 0n) continue;
+      if (deposit.available > deposit.amount) throw new Error("Invalid unlocked balance");
+      const take = remaining < deposit.available ? remaining : deposit.available;
+      selected.push({ stem: deposit.stem, amount: take });
+      remaining -= take;
+    }
+    if (remaining > 0n) throw new Error("Amount exceeds your unlocked deposits");
+    if (selected.length > 32) throw new Error("Choose a smaller amount: this exit would need more than 32 deposits");
+    selected.reverse();
+    feeBearing = { stems: selected.map((d) => d.stem), amounts: selected.map((d) => d.amount), amount: feeBearingAmount };
+  }
+
+  const combinedEntries: { stem: bigint; amount: bigint }[] = [];
+  if (feeFree) {
+    feeFree.stems.forEach((stem, i) => combinedEntries.push({ stem, amount: feeFree.amounts[i] }));
+  }
+  if (feeBearing) {
+    feeBearing.stems.forEach((stem, i) => combinedEntries.push({ stem, amount: feeBearing.amounts[i] }));
+  }
+  combinedEntries.sort((a, b) => (a.stem < b.stem ? -1 : a.stem > b.stem ? 1 : 0));
+
+  return {
+    feeFree,
+    feeBearing,
+    feeFreeAmount,
+    feeBearingAmount,
+    combined: {
+      stems: combinedEntries.map((e) => e.stem),
+      amounts: combinedEntries.map((e) => e.amount),
+      amount: requested,
+    },
+  };
 }
 
 export function redemptionSelectionKey(selection: RedemptionSelection) {

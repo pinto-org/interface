@@ -10,6 +10,7 @@ import {
   redemptionMinimum,
   redemptionSelectionKey,
   redemptionWriteFunction,
+  selectMixedWithdrawalDeposits,
   selectRedemptionDeposits,
 } from "@/utils/siloRedemption";
 import {
@@ -37,6 +38,17 @@ export const routeABI = parseAbi([
 const holderABI = parseAbi([
   "function exec(address operator,address token,uint256 amount,address target,bytes data) payable returns(bytes)",
 ]);
+const feeWellABI = parseAbi([
+  "function swapFeeBps() view returns(uint256)",
+  "function getSwapPintoFromProtocolOut(uint256 pintoAmountIn) view returns(uint256)",
+  "function getRemovePairedLiquidityFromProtocolOut(uint256 lpAmountIn) view returns(uint256)",
+  "function getRemovePintoLiquidityFromProtocolOut(uint256 lpAmountIn) view returns(uint256)",
+  "function swapFrom(address fromToken,address toToken,uint256 amountIn,uint256 minAmountOut,address recipient,uint256 deadline) returns(uint256)",
+  "function removeLiquidityOneToken(uint256 lpAmountIn,address tokenOut,uint256 minTokenAmountOut,address recipient,uint256 deadline) returns(uint256)",
+]);
+const withdrawDepositsABI = parseAbi([
+  "function withdrawDeposits(address token,int96[] stems,uint256[] amounts,uint8 mode) payable",
+]);
 const eq = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const uint = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9]\d*)$/.test(v) && BigInt(v) < 2n ** 256n;
 export type RoutedSwap = {
@@ -61,6 +73,13 @@ export type RouteLeg = {
   selection: RedemptionSelection;
   output: bigint;
   minimum: bigint;
+  /** Non-exempt portion routed through standard withdrawDeposits + Well swap/remove on this pool. */
+  feeBearingAmount?: bigint;
+  feeBearingOutput?: bigint;
+  feeBearingMinimum?: bigint;
+  feeBps?: number;
+  feeInPairedToken?: bigint;
+  feeInBuyToken?: bigint;
   swap?: RoutedSwap;
 };
 export type RedemptionRoute = {
@@ -73,6 +92,12 @@ export type RedemptionRoute = {
   legs: RouteLeg[];
   expected: bigint;
   minimum: bigint;
+  feeFreeAmount?: bigint;
+  feeBearingSelection?: RedemptionSelection;
+  feeBearingToken?: Address;
+  feeBearingTotalAmount?: bigint;
+  totalWellFeeInBuyToken?: bigint;
+  totalWellFeeInInput?: bigint;
 };
 
 /** Integer reserve weighting, with exact conservation and no zero-sized legs. */
@@ -250,15 +275,24 @@ export async function readRoutePoolState(
     snapshots
       .filter((snapshot) => snapshot.enabled)
       .map(async (snapshot) => {
-        const reserves = await readContract(client, {
-          address: snapshot.well,
-          abi: routeABI,
-          functionName: "getReserves",
-          blockNumber: block.number,
-        });
+        const [reserves, rawFeeBps] = await Promise.all([
+          readContract(client, {
+            address: snapshot.well,
+            abi: routeABI,
+            functionName: "getReserves",
+            blockNumber: block.number,
+          }),
+          readContract(client, {
+            address: snapshot.well,
+            abi: feeWellABI,
+            functionName: "swapFeeBps",
+            blockNumber: block.number,
+          }).catch(() => 0n),
+        ]);
         if (reserves.length !== 2 || reserves[0] <= 0n || reserves[1] <= 0n)
           throw new Error("An enabled pool has no liquidity");
-        return { snapshot, weight: reserves[0] };
+        const swapFeeBps = typeof rawFeeBps === "bigint" ? Number(rawFeeBps) : undefined;
+        return { snapshot, weight: reserves[0], ...(swapFeeBps !== undefined ? { swapFeeBps } : {}) };
       }),
   );
   return { pools, warmingUp: pools.length === 0 && snapshots.some((snapshot) => snapshot.warmingUp) };
@@ -266,6 +300,61 @@ export async function readRoutePoolState(
 
 export async function readRoutePools(client: Client, request: Parameters<typeof readRoutePoolState>[1]) {
   return (await readRoutePoolState(client, request)).pools;
+}
+
+function amountAfterFeeBps(amount: bigint, feeBps: bigint): bigint {
+  if (feeBps <= 0n) return amount;
+  return (amount * (10_000n - feeBps)) / 10_000n;
+}
+
+/**
+ * Exact sequential Well quote for a fee-bearing leg executing immediately after
+ * a fee-exempt `feeFreeIn` leg on the same PintoFeeWell, plus the exact fee
+ * deducted in the Well's output token.
+ */
+async function quoteSequentialFeeBearingWellLeg(
+  client: Client,
+  snapshot: RedemptionSnapshot,
+  feeFreeIn: bigint,
+  feeFreeOut: bigint,
+  feeBearingIn: bigint,
+  feeBps: number,
+): Promise<{ output: bigint; feeInPairedToken: bigint }> {
+  const feeBpsBig = BigInt(Math.max(0, Math.min(9999, feeBps)));
+  const fnName =
+    snapshot.kind === "pinto"
+      ? "getSwapPintoFromProtocolOut"
+      : snapshot.kind === "lp"
+        ? "getRemovePintoLiquidityFromProtocolOut"
+        : "getRemovePairedLiquidityFromProtocolOut";
+  const readNoFeeOut = (amt: bigint) =>
+    amt <= 0n
+      ? Promise.resolve(0n)
+      : readContract(client, {
+          address: snapshot.well,
+          abi: feeWellABI,
+          functionName: fnName,
+          args: [amt],
+          blockNumber: snapshot.blockNumber,
+        });
+
+  if (snapshot.kind === "pinto") {
+    // PintoFeeWell.swapFrom prices against `R0' + amountAfterFee(B, feeBps)` where `R0' = R0 + F`.
+    const [noFeeCombinedOut, actualCombinedOut] = await Promise.all([
+      readNoFeeOut(feeFreeIn + feeBearingIn),
+      readNoFeeOut(feeFreeIn + amountAfterFeeBps(feeBearingIn, feeBpsBig)),
+    ]);
+    const output = actualCombinedOut > feeFreeOut ? actualCombinedOut - feeFreeOut : 0n;
+    const feeInPairedToken = noFeeCombinedOut > actualCombinedOut ? noFeeCombinedOut - actualCombinedOut : 0n;
+    return { output, feeInPairedToken };
+  }
+
+  // PintoFeeWell.removeLiquidityOneToken applies `amountAfterFee` to the marginal output after F.
+  const noFeeCombinedOut = await readNoFeeOut(feeFreeIn + feeBearingIn);
+  const marginalNoFee = noFeeCombinedOut > feeFreeOut ? noFeeCombinedOut - feeFreeOut : 0n;
+  const output = amountAfterFeeBps(marginalNoFee, feeBpsBig);
+  const feeInPairedToken = marginalNoFee > output ? marginalNoFee - output : 0n;
+  return { output, feeInPairedToken };
 }
 
 export async function quoteRoute(
@@ -283,37 +372,99 @@ export async function quoteRoute(
   if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps > 100) throw new Error("Invalid slippage");
   const first = pools[0].snapshot;
   if (first.kind !== "lp" && eq(first.pinto, buyToken)) throw new Error("Choose a non-Pinto final token");
-  const selection = selectRedemptionDeposits(first.deposits, amount);
+
+  const mixed = selectMixedWithdrawalDeposits(first.deposits, amount);
+  const feeFreeKey = mixed.feeFree ? redemptionSelectionKey(mixed.feeFree) : "";
+  const feeBearingKey = mixed.feeBearing ? redemptionSelectionKey(mixed.feeBearing) : "";
+
   for (const { snapshot } of pools) {
+    const peer = selectMixedWithdrawalDeposits(snapshot.deposits, amount);
     if (
       snapshot.blockNumber !== first.blockNumber ||
       !eq(snapshot.account, first.account) ||
       !eq(snapshot.diamond, first.diamond) ||
-      redemptionSelectionKey(selectRedemptionDeposits(snapshot.deposits, amount)) !== redemptionSelectionKey(selection)
+      (peer.feeFree ? redemptionSelectionKey(peer.feeFree) : "") !== feeFreeKey ||
+      (peer.feeBearing ? redemptionSelectionKey(peer.feeBearing) : "") !== feeBearingKey
     )
       throw new Error("Pool eligibility changed. Refresh the route.");
   }
-  const allocations = partitionSelection(
-    selection,
-    splitByReserves(
-      amount,
-      pools.map((p) => p.weight),
-    ),
-  );
+
+  const weights = pools.map((p) => p.weight);
+  const feeFreeAllocations = mixed.feeFree
+    ? partitionSelection(mixed.feeFree, splitByReserves(mixed.feeFreeAmount, weights))
+    : undefined;
+  const feeBearingAmounts = mixed.feeBearing ? splitByReserves(mixed.feeBearingAmount, weights) : undefined;
+
   const legBps = Math.floor(slippageBps / 2);
   const legs: RouteLeg[] = [];
+  let totalWellFeeInBuyToken = 0n;
+  let totalWellFeeInInput = 0n;
   // Sequential requests respect the proxy's rate limits. Any missing leg fails the whole route.
   const fetchedAt = Date.now();
   for (let i = 0; i < pools.length; i++) {
     signal?.throwIfAborted();
-    const snapshot = pools[i].snapshot;
-    const output = await quoteRedemption(client, snapshot, allocations[i]);
-    const minimum = redemptionMinimum(output, legBps);
+    const pool = pools[i];
+    const snapshot = pool.snapshot;
+    const feeFreeSel = feeFreeAllocations?.[i] ?? { stems: [], amounts: [], amount: 0n };
+    const feeFreeOutput = feeFreeSel.amount > 0n ? await quoteRedemption(client, snapshot, feeFreeSel) : 0n;
+    const feeFreeMinimum = feeFreeOutput > 0n ? redemptionMinimum(feeFreeOutput, legBps) : 0n;
+
+    const feeBearingAmt = feeBearingAmounts?.[i] ?? 0n;
+    let feeBearingOutput = 0n;
+    let feeBearingMinimum = 0n;
+    let feeInPairedToken = 0n;
+    const feeBps = pool.swapFeeBps ?? 0;
+
+    if (feeBearingAmt > 0n) {
+      const quotedFeeLeg = await quoteSequentialFeeBearingWellLeg(
+        client,
+        snapshot,
+        feeFreeSel.amount,
+        feeFreeOutput,
+        feeBearingAmt,
+        feeBps,
+      );
+      feeBearingOutput = quotedFeeLeg.output;
+      feeInPairedToken = quotedFeeLeg.feeInPairedToken;
+      if (feeBearingOutput <= 0n) throw new Error("Output is too small for the fee-bearing portion");
+      feeBearingMinimum = redemptionMinimum(feeBearingOutput, legBps);
+      totalWellFeeInInput += (feeBearingAmt * BigInt(feeBps)) / 10_000n;
+    }
+
+    const totalLegPairedOut = feeFreeOutput + feeBearingOutput;
     const swap = eq(snapshot.outputToken, buyToken)
       ? undefined
-      : await fetchSwap(first.account, snapshot.outputToken, buyToken, output, legBps, signal);
-    legs.push({ snapshot, selection: allocations[i], output, minimum, swap });
+      : await fetchSwap(first.account, snapshot.outputToken, buyToken, totalLegPairedOut, legBps, signal);
+
+    let feeInBuyToken = 0n;
+    if (feeInPairedToken > 0n) {
+      if (swap && totalLegPairedOut > 0n) {
+        feeInBuyToken = (feeInPairedToken * swap.buyAmount) / totalLegPairedOut;
+      } else {
+        feeInBuyToken = feeInPairedToken;
+      }
+      totalWellFeeInBuyToken += feeInBuyToken;
+    }
+
+    legs.push({
+      snapshot,
+      selection: feeFreeSel,
+      output: feeFreeOutput,
+      minimum: feeFreeMinimum,
+      ...(feeBearingAmt > 0n
+        ? {
+            feeBearingAmount: feeBearingAmt,
+            feeBearingOutput,
+            feeBearingMinimum,
+            feeBps,
+            feeInPairedToken,
+            feeInBuyToken,
+          }
+        : {}),
+      swap,
+    });
   }
+
   return {
     chainId,
     account: first.account,
@@ -322,8 +473,14 @@ export async function quoteRoute(
     fetchedAt,
     deadline: first.timestamp + 120n,
     legs,
-    expected: legs.reduce((sum, leg) => sum + (leg.swap?.buyAmount ?? leg.output), 0n),
-    minimum: legs.reduce((sum, leg) => sum + (leg.swap?.minimum ?? leg.minimum), 0n),
+    expected: legs.reduce((sum, leg) => sum + (leg.swap?.buyAmount ?? leg.output + (leg.feeBearingOutput ?? 0n)), 0n),
+    minimum: legs.reduce((sum, leg) => sum + (leg.swap?.minimum ?? leg.minimum + (leg.feeBearingMinimum ?? 0n)), 0n),
+    feeFreeAmount: mixed.feeFreeAmount,
+    feeBearingSelection: mixed.feeBearing,
+    feeBearingToken: mixed.feeBearing ? (first.kind === "pinto" ? first.pinto : first.well) : undefined,
+    feeBearingTotalAmount: mixed.feeBearingAmount,
+    totalWellFeeInBuyToken,
+    totalWellFeeInInput,
   };
 }
 
@@ -376,18 +533,23 @@ export function buildRoute(route: RedemptionRoute): FarmCall[] {
   const farm: FarmCall[] = [];
   const cleanup: PipeCall[] = [];
   const assets = new Map<string, Address>();
-  for (const token of [route.buyToken, ...route.legs.map((leg) => leg.snapshot.outputToken)])
+  for (const token of [
+    route.buyToken,
+    ...(route.feeBearingToken ? [route.feeBearingToken] : []),
+    ...route.legs.map((leg) => leg.snapshot.outputToken),
+  ])
     assets.set(token.toLowerCase(), token);
   // Pipeline is public. Clear donations first so neither swaps nor minimum checks include an old balance.
   for (const token of assets.values()) sweep(cleanup, token, route.account);
   farm.push(pipe(cleanup));
-  for (const leg of route.legs) {
-    const index = farm.length;
+
+  // If the withdrawal includes non-exempt deposits, withdraw them to INTERNAL and transfer exact principal to Pipeline.
+  if (route.feeBearingSelection && route.feeBearingToken && (route.feeBearingTotalAmount ?? 0n) > 0n) {
     farm.push({
       callData: encodeFunctionData({
-        abi: autoConvertABI,
-        functionName: redemptionWriteFunction(leg.snapshot.kind),
-        args: [leg.snapshot.well, leg.selection.stems, leg.selection.amounts, leg.minimum, route.deadline, 1],
+        abi: withdrawDepositsABI,
+        functionName: "withdrawDeposits",
+        args: [route.feeBearingToken, route.feeBearingSelection.stems, route.feeBearingSelection.amounts, 1],
       }),
       clipboard: empty,
     });
@@ -395,10 +557,76 @@ export function buildRoute(route: RedemptionRoute): FarmCall[] {
       callData: encodeFunctionData({
         abi: routeABI,
         functionName: "transferToken",
-        args: [leg.snapshot.outputToken, PIPELINE_ADDRESS, 0n, 1, 0],
+        args: [route.feeBearingToken, PIPELINE_ADDRESS, route.feeBearingSelection.amount, 1, 0],
       }),
-      clipboard: Clipboard.encodeSlot(index, 0, 2),
+      clipboard: empty,
     });
+  }
+
+  for (const leg of route.legs) {
+    if (leg.selection.amount > 0n) {
+      const index = farm.length;
+      farm.push({
+        callData: encodeFunctionData({
+          abi: autoConvertABI,
+          functionName: redemptionWriteFunction(leg.snapshot.kind),
+          args: [leg.snapshot.well, leg.selection.stems, leg.selection.amounts, leg.minimum, route.deadline, 1],
+        }),
+        clipboard: empty,
+      });
+      farm.push({
+        callData: encodeFunctionData({
+          abi: routeABI,
+          functionName: "transferToken",
+          args: [leg.snapshot.outputToken, PIPELINE_ADDRESS, 0n, 1, 0],
+        }),
+        clipboard: Clipboard.encodeSlot(index, 0, 2),
+      });
+    }
+    if (leg.feeBearingAmount && leg.feeBearingAmount > 0n && route.feeBearingToken) {
+      const sellToken = route.feeBearingToken;
+      const wellCall: PipeCall =
+        leg.snapshot.kind === "pinto"
+          ? {
+              target: leg.snapshot.well,
+              callData: encodeFunctionData({
+                abi: feeWellABI,
+                functionName: "swapFrom",
+                args: [
+                  leg.snapshot.pinto,
+                  leg.snapshot.outputToken,
+                  leg.feeBearingAmount,
+                  leg.feeBearingMinimum ?? 1n,
+                  PIPELINE_ADDRESS,
+                  route.deadline,
+                ],
+              }),
+              clipboard: empty,
+            }
+          : {
+              target: leg.snapshot.well,
+              callData: encodeFunctionData({
+                abi: feeWellABI,
+                functionName: "removeLiquidityOneToken",
+                args: [
+                  leg.feeBearingAmount,
+                  leg.snapshot.outputToken,
+                  leg.feeBearingMinimum ?? 1n,
+                  PIPELINE_ADDRESS,
+                  route.deadline,
+                ],
+              }),
+              clipboard: empty,
+            };
+      farm.push(
+        pipe([
+          erc(sellToken, "approve", [leg.snapshot.well, 0n]),
+          erc(sellToken, "approve", [leg.snapshot.well, leg.feeBearingAmount]),
+          wellCall,
+          erc(sellToken, "approve", [leg.snapshot.well, 0n]),
+        ]),
+      );
+    }
     if (leg.swap) {
       const swap = leg.swap;
       const calls: PipeCall[] = [
@@ -434,20 +662,49 @@ export async function revalidateRoute(client: Client, route: RedemptionRoute) {
     kind: first.kind,
   });
   if (pools.length !== route.legs.length) throw new Error("An exit pool is no longer enabled. Refresh the route.");
-  const totals = new Map<bigint, bigint>();
-  for (const leg of route.legs)
-    leg.selection.stems.forEach((stem, i) => totals.set(stem, (totals.get(stem) ?? 0n) + leg.selection.amounts[i]));
+  const feeFreeTotals = new Map<bigint, bigint>();
+  for (const leg of route.legs) {
+    leg.selection.stems.forEach((stem, i) =>
+      feeFreeTotals.set(stem, (feeFreeTotals.get(stem) ?? 0n) + leg.selection.amounts[i]),
+    );
+  }
+  const feeBearingTotals = new Map<bigint, bigint>();
+  if (route.feeBearingSelection) {
+    route.feeBearingSelection.stems.forEach((stem, i) =>
+      feeBearingTotals.set(stem, (feeBearingTotals.get(stem) ?? 0n) + route.feeBearingSelection!.amounts[i]),
+    );
+  }
   for (let i = 0; i < pools.length; i++) {
     const snapshot = pools[i].snapshot;
-    if (snapshot.timestamp >= route.deadline || !eq(snapshot.outputToken, route.legs[i].snapshot.outputToken))
+    const leg = route.legs[i];
+    if (snapshot.timestamp >= route.deadline || !eq(snapshot.outputToken, leg.snapshot.outputToken))
       throw new Error("Route expired or output changed. Refresh the route.");
-    for (const [stem, amount] of totals) {
+    for (const [stem, amount] of feeFreeTotals) {
       const deposit = snapshot.deposits.find((d) => d.stem === stem);
       if (!deposit?.eligible || deposit.available < amount)
         throw new Error("Selected deposits changed. Refresh the route.");
     }
-    if ((await quoteRedemption(client, snapshot, route.legs[i].selection)) < route.legs[i].minimum)
+    for (const [stem, amount] of feeBearingTotals) {
+      const deposit = snapshot.deposits.find((d) => d.stem === stem);
+      if (!deposit || deposit.available < amount)
+        throw new Error("Selected deposits changed. Refresh the route.");
+    }
+    const freshFeeFreeOut =
+      leg.selection.amount > 0n ? await quoteRedemption(client, snapshot, leg.selection) : 0n;
+    if (leg.selection.amount > 0n && freshFeeFreeOut < leg.minimum)
       throw new Error("Pool price moved beyond your minimum. Refresh the route.");
+    if (leg.feeBearingAmount && leg.feeBearingAmount > 0n) {
+      const { output: freshFeeBearingOut } = await quoteSequentialFeeBearingWellLeg(
+        client,
+        snapshot,
+        leg.selection.amount,
+        freshFeeFreeOut,
+        leg.feeBearingAmount,
+        pools[i].swapFeeBps ?? leg.feeBps ?? 0,
+      );
+      if (freshFeeBearingOut < (leg.feeBearingMinimum ?? 1n))
+        throw new Error("Pool price moved beyond your minimum. Refresh the route.");
+    }
   }
   assertRouteFresh(route);
 }
