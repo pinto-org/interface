@@ -6,6 +6,7 @@ import {
   type AutoConvertSeasonHistoryRow,
   formatPdv6,
   formatPriceUsd6,
+  formatSignedPct,
   formatUsd6,
   getAutoConvertFlowStatusLabel,
   getAutoConvertOutcomeLabel,
@@ -15,7 +16,7 @@ import { cn } from "@/utils/utils";
 import { useMemo, useState } from "react";
 
 type HistoryFilter = "all" | "executed" | "stopped" | "qualifying" | "completed" | "other";
-type ChartMetric = "seasonalBdv" | "cumulativeBdv" | "chillFactor" | "price";
+type ChartMetric = "seasonalBdv" | "cumulativeBdv" | "price";
 
 const PAGE_SIZE = 25;
 
@@ -81,8 +82,6 @@ function AutoConvertHistoryChart({
         y = Number(r.bdvConverted) / 1e6;
       } else if (metric === "cumulativeBdv") {
         y = Number(r.cumulativeBdvConverted ?? 0n) / 1e6;
-      } else if (metric === "chillFactor") {
-        y = r.chillFactor !== undefined ? Number(r.chillFactor) : null;
       } else if (metric === "price") {
         y = r.pintoPriceUsd && r.pintoPriceUsd > 0n ? Number(r.pintoPriceUsd) / 1e6 : null;
       }
@@ -126,7 +125,6 @@ function AutoConvertHistoryChart({
 
   const formatAxis = (val: number) => {
     if (metric === "price") return `$${val.toFixed(3)}`;
-    if (metric === "chillFactor") return Math.round(val).toString();
     if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
     if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k`;
     return val.toFixed(0);
@@ -148,7 +146,6 @@ function AutoConvertHistoryChart({
             [
               ["seasonalBdv", "Seasonal PDV"],
               ["cumulativeBdv", "Cumulative PDV"],
-              ["chillFactor", "Chill Factor"],
               ["price", "Opening Price"],
             ] as const
           ).map(([key, label]) => (
@@ -170,7 +167,7 @@ function AutoConvertHistoryChart({
       </div>
 
       {points.length > 0 && observedValues.length > 0 ? (
-        <div className="w-full overflow-x-auto">
+        <div className="w-full overflow-x-auto overscroll-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-[220px] min-w-[540px]"
@@ -242,7 +239,7 @@ function AutoConvertHistoryChart({
                   <path
                     d={linePath}
                     fill="none"
-                    stroke={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
+                    stroke={metric === "price" ? "#0284C7" : "#246645"}
                     strokeWidth="2.25"
                   />
                 )}
@@ -253,9 +250,13 @@ function AutoConvertHistoryChart({
                       cx={toX(i)}
                       cy={toY(p.y)}
                       r={points.length > 60 ? 2 : 3}
-                      fill={metric === "chillFactor" ? "#D97706" : metric === "price" ? "#0284C7" : "#246645"}
+                      fill={metric === "price" ? "#0284C7" : "#246645"}
                     >
-                      <title>{`Season ${p.season}: ${formatAxis(p.y)}`}</title>
+                      <title>
+                        {metric === "price" && p.row.priceDeltaPct !== undefined
+                          ? `Season ${p.season}: ${formatPriceUsd6(p.row.pintoPriceUsd ?? 0n)} (${formatSignedPct(p.row.priceDeltaPct)} after convert)`
+                          : `Season ${p.season}: ${formatAxis(p.y)}`}
+                      </title>
                     </circle>
                   ),
                 )}
@@ -275,6 +276,157 @@ function AutoConvertHistoryChart({
       ) : (
         <div className="py-10 text-center pinto-sm text-pinto-gray-4">
           No observations recorded for this metric in the scanned block window yet.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
+  const ascending = useMemo(
+    () =>
+      [...rows].sort(
+        (a, b) => a.season - b.season || (a.autoConvertCycleId ?? 0) - (b.autoConvertCycleId ?? 0),
+      ),
+    [rows],
+  );
+
+  const points = useMemo(
+    () =>
+      ascending.map((r) => ({
+        season: r.season,
+        chill: r.chillFactor !== undefined ? Number(r.chillFactor) : null,
+        required: r.requiredChillFactor !== undefined && r.requiredChillFactor > 0n ? Number(r.requiredChillFactor) : null,
+        qualified: Boolean(r.qualified),
+        row: r,
+      })),
+    [ascending],
+  );
+
+  const observedChill = points.map((p) => p.chill).filter((v): v is number => v !== null && Number.isFinite(v));
+  const observedReq = points.map((p) => p.required).filter((v): v is number => v !== null && Number.isFinite(v));
+  const latestWithChill = [...points].reverse().find((p) => p.chill !== null);
+
+  const width = 920;
+  const height = 210;
+  const padX = 52;
+  const padY = 20;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+
+  const maxY = Math.max(...observedChill, ...observedReq, 1);
+  const toX = (i: number) =>
+    points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW;
+  const toY = (y: number) => padY + innerH - (y / maxY) * innerH;
+
+  const buildPath = (getter: (p: (typeof points)[number]) => number | null) => {
+    const parts: string[] = [];
+    let drawing = false;
+    points.forEach((p, i) => {
+      const v = getter(p);
+      if (v === null || !Number.isFinite(v)) {
+        drawing = false;
+        return;
+      }
+      parts.push(`${drawing ? "L" : "M"}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`);
+      drawing = true;
+    });
+    return parts.join(" ");
+  };
+
+  const chillPath = useMemo(() => buildPath((p) => p.chill), [points, maxY]);
+  const reqPath = useMemo(() => buildPath((p) => p.required), [points, maxY]);
+
+  return (
+    <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Chill Factor Over Time</div>
+          <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
+            {latestWithChill
+              ? `Latest (Season ${latestWithChill.season}): ${latestWithChill.chill}${
+                  latestWithChill.required !== null ? ` / ${latestWithChill.required}` : ""
+                }${latestWithChill.qualified ? " · Qualified" : ""}`
+              : "No Chill Factor observations recorded in recent blocks"}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-xs text-pinto-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3 h-0.5 bg-amber-600 rounded" />
+            <span>Chill Factor</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-3 border-t-2 border-dashed border-pinto-green-4" />
+            <span>Required Threshold</span>
+          </span>
+        </div>
+      </div>
+
+      {points.length > 0 && observedChill.length > 0 ? (
+        <div className="w-full overflow-x-auto overscroll-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="w-full h-[210px] min-w-[540px]"
+            role="img"
+            aria-label="Chill Factor Over Time Chart"
+          >
+            {[0, 0.5, 1].map((frac) => {
+              const val = maxY * frac;
+              const y = toY(val);
+              return (
+                <g key={frac}>
+                  <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
+                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
+                    {Math.round(val)}
+                  </text>
+                </g>
+              );
+            })}
+
+            {reqPath && (
+              <path
+                d={reqPath}
+                fill="none"
+                stroke="#246645"
+                strokeWidth="1.75"
+                strokeDasharray="5 4"
+              />
+            )}
+
+            {chillPath && (
+              <path d={chillPath} fill="none" stroke="#D97706" strokeWidth="2.25" />
+            )}
+
+            {points.map((p, i) =>
+              p.chill === null ? null : (
+                <circle
+                  key={`cf:${p.row.autoConvertCycleId ?? 0}:${p.season}`}
+                  cx={toX(i)}
+                  cy={toY(p.chill)}
+                  r={points.length > 60 ? 2 : 3}
+                  fill={p.qualified ? "#246645" : "#D97706"}
+                >
+                  <title>
+                    {`Season ${p.season}: Chill Factor ${p.chill}${p.required !== null ? ` / ${p.required}` : ""}${
+                      p.qualified ? " (Qualified)" : ""
+                    }`}
+                  </title>
+                </circle>
+              ),
+            )}
+
+            {[0, Math.floor((points.length - 1) / 2), points.length - 1]
+              .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
+              .map((idx) => (
+                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
+                  S{points[idx].season}
+                </text>
+              ))}
+          </svg>
+        </div>
+      ) : (
+        <div className="py-8 text-center pinto-sm text-pinto-gray-4">
+          No Chill Factor observations recorded in the scanned block window yet.
         </div>
       )}
     </div>
@@ -370,6 +522,9 @@ export default function AutoConvertExplorer() {
       {/* Season timeline chart */}
       <AutoConvertHistoryChart rows={history} metric={metric} onMetricChange={setMetric} />
 
+      {/* Dedicated Chill Factor chart */}
+      <ChillFactorChart rows={history} />
+
       {/* Season-by-season table */}
       <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white overflow-hidden">
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-pinto-gray-2">
@@ -410,8 +565,8 @@ export default function AutoConvertExplorer() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <Table className="w-full">
+        <div className="overflow-x-auto overscroll-auto">
+          <Table noOverflow className="w-full">
             <TableHeader className="bg-pinto-gray-1">
               <TableRow className="hover:bg-pinto-gray-1">
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Season</TableHead>
@@ -481,11 +636,24 @@ export default function AutoConvertExplorer() {
                       )}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                      {row.qualified
-                        ? "Qualified"
-                        : row.chillFactor !== undefined && row.requiredChillFactor !== undefined
-                          ? `${row.chillFactor.toString()} / ${row.requiredChillFactor.toString()}`
-                          : "—"}
+                      {row.chillFactor !== undefined && row.requiredChillFactor !== undefined ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="font-medium text-pinto-primary">
+                            {row.chillFactor.toString()} / {row.requiredChillFactor.toString()}
+                          </span>
+                          {row.qualified && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-pinto-green-1 text-pinto-green-4 border border-pinto-green-2">
+                              Qualified
+                            </span>
+                          )}
+                        </span>
+                      ) : row.chillFactor !== undefined ? (
+                        <span className="font-medium text-pinto-primary">{row.chillFactor.toString()}</span>
+                      ) : row.qualified ? (
+                        "Qualified"
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
                       {row.adverseUsd !== undefined ? (
@@ -502,7 +670,27 @@ export default function AutoConvertExplorer() {
                       )}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
-                      {row.pintoPriceUsd ? formatPriceUsd6(row.pintoPriceUsd) : "—"}
+                      {row.pintoPriceUsd ? (
+                        <span>
+                          <span>{formatPriceUsd6(row.pintoPriceUsd)}</span>
+                          {row.priceDeltaPct !== undefined && (
+                            <span
+                              className={cn(
+                                "ml-1 text-xs",
+                                row.priceDeltaPct > 0.005
+                                  ? "text-pinto-green-4"
+                                  : row.priceDeltaPct < -0.005
+                                    ? "text-red-700"
+                                    : "text-pinto-gray-4",
+                              )}
+                            >
+                              ({formatSignedPct(row.priceDeltaPct)})
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-right font-medium whitespace-nowrap">
                       {row.bdvConverted > 0n ? (

@@ -211,13 +211,14 @@ export default function AutoConvertStatusPanel({
               <TooltipSimple content="Required consecutive below-peg observations with acceptable outflow before AutoConvert activates conversions. Resets to 0 when Pinto returns to $1." />
             </div>
             <div className="pinto-body font-medium text-pinto-primary">
-              {flow.counter.activated
-                ? "Qualified"
-                : flow.requiredChillFactor > 0n
-                  ? `${flow.counter.eligibility.toString()} / ${flow.requiredChillFactor.toString()}`
+              {flow.requiredChillFactor > 0n
+                ? `${flow.counter.eligibility.toString()} / ${flow.requiredChillFactor.toString()}`
+                : flow.counter.activated
+                  ? "Qualified"
                   : "Initializing"}
             </div>
             <div className="pinto-xs text-pinto-gray-4">
+              {flow.counter.activated ? "Qualified · " : ""}
               {flowWindow.ready
                 ? `24h window ready (${flowWindow.samples} samples)`
                 : `24h window: ${flowWindow.samples} samples`}
@@ -323,8 +324,8 @@ export default function AutoConvertStatusPanel({
             {wells.length > 0 && (
               <div className="flex flex-col gap-2">
                 <div className="pinto-sm font-medium text-pinto-secondary">Tracked Liquidity Wells</div>
-                <div className="w-full border border-pinto-gray-2 rounded-xl overflow-x-auto bg-white">
-                  <Table className="w-full">
+                <div className="w-full border border-pinto-gray-2 rounded-xl overflow-x-auto overscroll-auto bg-white">
+                  <Table noOverflow className="w-full">
                     <TableHeader className="bg-pinto-gray-1">
                       <TableRow className="hover:bg-pinto-gray-1">
                         <TableHead className="text-black font-normal text-xs sm:text-sm">Well</TableHead>

@@ -261,6 +261,8 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Your deposit is next in queue");
     expect(container.textContent).toContain("PINTOUSDC LP");
     expect(container.textContent).toContain("Newest First");
+    expect(container.textContent).toContain("24 / 24");
+    expect(container.textContent).toContain("Qualified");
     expect(container.textContent).not.toContain("Fee-Free Exit Disabled");
   });
 

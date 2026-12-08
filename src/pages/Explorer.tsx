@@ -104,7 +104,7 @@ const Explorer = () => {
                 </div>
               )}
             </div>
-            <div className="flex gap-6 sm:gap-10 mt-4 sm:mt-8 overflow-x-auto scrollbar-none  ml-[-1px]">
+            <div className="flex gap-6 sm:gap-10 mt-4 sm:mt-8 overflow-x-auto overscroll-auto scrollbar-none  ml-[-1px]">
               {TABS.map(({ tabName, urlSlug }, idx) => (
                 <div
                   key={tabName}

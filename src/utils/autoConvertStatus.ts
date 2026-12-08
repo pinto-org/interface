@@ -257,6 +257,8 @@ export interface AutoConvertSeasonHistoryRow {
   outflowPaused?: boolean;
   qualified?: boolean;
   pintoPriceUsd?: bigint;
+  postConvertPriceWad?: bigint;
+  priceDeltaPct?: number;
   gasUsed?: bigint;
   eventLabel?: string;
 }
@@ -366,6 +368,12 @@ export function formatPdv6(value: bigint): string {
 
 export function formatBps(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
+}
+
+export function formatSignedPct(pct: number): string {
+  const rounded = Math.abs(pct) < 0.005 ? 0 : pct;
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+  return `${sign}${Math.abs(rounded).toFixed(2)}%`;
 }
 
 /**

@@ -44,6 +44,7 @@ const WELL_TRADING_FLOW_ABI = parseAbi([
 const AUTO_CONVERT_EVENT_NAMES = new Set([
   "AutoConvertDecision",
   "AutoConvertBatch",
+  "AutoConvertWell",
   "AutoConvertFlowState",
   "AutoConvertActivated",
   "AutoConvertEnded",
@@ -172,6 +173,10 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
   );
 
   const byKey = new Map<string, AutoConvertSeasonHistoryRow>();
+  const wellPriceAccum = new Map<
+    string,
+    { preWeighted: bigint; postWeighted: bigint; totalWeight: bigint }
+  >();
   let latestFlowTransition: AutoConvertFlowTransitionMeta | undefined;
   let latestDecision: { cycleId: number; season: number; outcome: number; reason: number } | undefined;
   let lastSeenSeason = 0;
@@ -247,6 +252,26 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
           row.inventoryLimited = Boolean(details.inventoryLimited);
         }
         row.eventLabel = "Converted";
+        break;
+      }
+      case "AutoConvertWell": {
+        const season = Number(args.observationSeason ?? 0);
+        if (season <= 0) break;
+        const plan = args.plan as Record<string, unknown> | undefined;
+        if (!plan) break;
+        const preWad = BigInt((plan.currentPriceWad as bigint | number | undefined) ?? 0n);
+        const postWad = BigInt((plan.postPriceWad as bigint | number | undefined) ?? 0n);
+        if (preWad <= 0n || postWad <= 0n) break;
+        getOrCreate(season, cycleId, blockNumber, txHash);
+        const valueUsd = BigInt((plan.valueUsd as bigint | number | undefined) ?? 0n);
+        const bdvConverted = BigInt((args.bdvConverted as bigint | number | undefined) ?? 0n);
+        const weight = valueUsd > 0n ? valueUsd : bdvConverted > 0n ? bdvConverted : 1n;
+        const key = `${cycleId}:${season}`;
+        const acc = wellPriceAccum.get(key) ?? { preWeighted: 0n, postWeighted: 0n, totalWeight: 0n };
+        acc.preWeighted += preWad * weight;
+        acc.postWeighted += postWad * weight;
+        acc.totalWeight += weight;
+        wellPriceAccum.set(key, acc);
         break;
       }
       case "AutoConvertFlowState": {
@@ -341,6 +366,20 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
       }
       default:
         break;
+    }
+  }
+
+  // Attach value-weighted post-convert price and exact percentage delta from AutoConvertWell logs.
+  for (const [key, acc] of wellPriceAccum.entries()) {
+    if (acc.totalWeight <= 0n) continue;
+    const row = byKey.get(key);
+    if (!row) continue;
+    const avgPreWad = acc.preWeighted / acc.totalWeight;
+    const avgPostWad = acc.postWeighted / acc.totalWeight;
+    if (avgPreWad > 0n && avgPostWad > 0n) {
+      row.postConvertPriceWad = avgPostWad;
+      const scaledBps = ((avgPostWad - avgPreWad) * 1_000_000n) / avgPreWad;
+      row.priceDeltaPct = Number(scaledBps) / 10_000;
     }
   }
 
