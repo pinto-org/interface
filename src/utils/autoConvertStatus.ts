@@ -1,0 +1,769 @@
+import type { Address } from "viem";
+
+export const AUTO_CONVERT_OUTCOME = {
+  0: "Skipped",
+  1: "Precheck Failed",
+  2: "Execution Failed",
+  3: "Executed",
+} as const;
+
+export const AUTO_CONVERT_REASON = {
+  0: "None",
+  1: "Inactive",
+  2: "Policy Missing",
+  3: "Governance Pause",
+  4: "Reset Pause",
+  5: "Outflow Pause",
+  6: "Qualifying (Chill Factor)",
+  7: "Invalid Basket",
+  8: "Already Ran This Season",
+  9: "Awaiting Schedule",
+  10: "Well Unconfigured",
+  11: "Incomplete Index",
+  12: "Invalid Oracle",
+  13: "Flow Window Unavailable",
+  14: "No Well Below Peg",
+  15: "No Positions Selected",
+} as const;
+
+export const AUTO_CONVERT_FLOW_STATUS = {
+  0: "Already Qualified",
+  1: "Missing Data",
+  2: "Invalid Interval",
+  3: "Acceptable Flow",
+  4: "Excessive Outflow",
+  5: "Qualified",
+  6: "At or Above Peg",
+  7: "Cycle Completed",
+} as const;
+
+export const AUTO_CONVERT_PRICE_AGGREGATION = {
+  0: "Unselected",
+  1: "Quote Liquidity Weighted",
+  2: "Highest Price",
+} as const;
+
+export type AutoConvertPhase =
+  | "not_configured"
+  | "ready_to_activate"
+  | "ended"
+  | "protocol_paused"
+  | "governance_paused"
+  | "reset_paused"
+  | "outflow_paused"
+  | "backfill_pending"
+  | "warming_up"
+  | "completed"
+  | "qualifying"
+  | "about_to_start"
+  | "active";
+
+export type AutoConvertTone = "green" | "amber" | "red" | "blue" | "neutral";
+export type AutoConvertCategory = "active" | "about_to_start" | "stopped" | "completed" | "inactive";
+
+export interface AutoConvertStateData {
+  configured: boolean;
+  active: boolean;
+  paused: boolean;
+  autoConvertCycleId: number;
+  configVersion: number;
+  activationSeason: number;
+  lastUsedObservationSeason: number;
+  totalBdvConverted: bigint;
+  wells: readonly Address[];
+}
+
+export interface AutoConvertFlowCounterData {
+  eligibility: bigint;
+  lastConsumedSeason: bigint;
+  lastClosedAt: number;
+  initialized: boolean;
+  activated: boolean;
+}
+
+export interface AutoConvertOpeningWellRef {
+  well: Address;
+  configuration: `0x${string}`;
+  cumulative: bigint;
+  invalidity: bigint;
+  quotePriceUsd: bigint;
+  tokenUnit: bigint;
+  completedQuoteReserve: bigint;
+}
+
+export interface AutoConvertFlowStateData {
+  enabled: boolean;
+  priceAggregation: number;
+  counter: AutoConvertFlowCounterData;
+  opening: {
+    valid: boolean;
+    season: number;
+    configVersion: number;
+    timestamp: number;
+    pintoPriceUsd: bigint;
+    wells: readonly AutoConvertOpeningWellRef[];
+  };
+  values: {
+    status: number;
+    liquidityUsd: bigint;
+    supplyUsd: bigint;
+    minimumUsd: bigint;
+    allowanceUsd: bigint;
+  };
+  pintoSupply: bigint;
+  unharvestablePods: bigint;
+  requiredChillFactor: bigint;
+  outflowPaused: boolean;
+  outflowMeasurementValid: boolean;
+  outflowObservedAt: number;
+  outflowAverageUsd: bigint;
+  outflowAllowanceUsd: bigint;
+  launchCreditPending: boolean;
+}
+
+export interface AutoConvertFlowWindowData {
+  ready: boolean;
+  samples: number;
+  openedAt: number;
+  closedAt: number;
+  netFlowUsd: bigint;
+  averageHourlyFlowUsd: bigint;
+}
+
+export interface AutoConvertScheduleData {
+  referenceSeason: number;
+  referencePriceUsd: bigint;
+  durationSeasons: bigint;
+  hourlyPriceFactor: bigint;
+}
+
+export interface AutoConvertLimitsData {
+  maxWells: number;
+  maxPositions: number;
+  maxPositionsPerWell: number;
+  maxPriceImpactBps: number;
+  observationIntervalTolerance: number;
+  maxObservationAge: number;
+  hourlyPriceFactor: bigint;
+}
+
+export interface AutoConvertResetPauseData {
+  paused: boolean;
+  pauseUntilSeason: number;
+  durationSunrises: number;
+  durationConfigured: boolean;
+}
+
+export interface AutoConvertResetPolicyData {
+  configured: boolean;
+  bufferBps: number;
+  cycleResetEnabled: boolean;
+  cycleBufferBps: number;
+}
+
+export interface AutoConvertWellPlanData {
+  well: Address;
+  lpAmount: bigint;
+  beanAmount: bigint;
+  valueUsd: bigint;
+  lossUsd: bigint;
+  currentPriceWad: bigint;
+  postPriceWad: bigint;
+  targetAlreadyMet: boolean;
+  sourceExhausted: boolean;
+}
+
+export interface AutoConvertWellSnapshot {
+  well: Address;
+  priority: {
+    newestFirst: boolean;
+    pintoRate: number;
+    lpRate: number;
+    minPositionLp: bigint;
+    indexedCount: bigint;
+    complete: boolean;
+  };
+  nextCandidate: {
+    account: Address;
+    well: Address;
+    stem: bigint;
+    amount: bigint;
+    ready: boolean;
+  };
+  observation: {
+    valid: boolean;
+    season: number;
+    configVersion: number;
+    timestamp: number;
+    reserve0: bigint;
+    reserve1: bigint;
+    twaDeltaB: bigint;
+    beanUsdPrice: bigint;
+  };
+  orderedDeposits: {
+    enabled: boolean;
+    complete: boolean;
+    count: bigint;
+    indexedAmount: bigint;
+    depositedAmount: bigint;
+  };
+  migration: {
+    operator: Address;
+    configured: boolean;
+    verified: boolean;
+  };
+  plan?: AutoConvertWellPlanData;
+  redemptionEnabled: boolean;
+  flowInvalidated?: boolean;
+}
+
+export interface SiloRedemptionSummary {
+  minGrownStalkPerBdv: bigint;
+  initializedSeason: number;
+  meanScaled: bigint;
+  activeSeasons: number;
+  configuredSeasons: number;
+  lastSeason: number;
+  warmingUp: boolean;
+}
+
+export interface AutoConvertSeasonHistoryRow {
+  season: number;
+  blockNumber: bigint;
+  txHash?: string;
+  autoConvertCycleId?: number;
+  outcome?: number;
+  reason?: number;
+  bdvConverted: bigint;
+  cumulativeBdvConverted?: bigint;
+  wellCount?: number;
+  targetPriceWad?: bigint;
+  marketTargetWad?: bigint;
+  inventoryLimited?: boolean;
+  flowStatus?: number;
+  chillFactor?: bigint;
+  requiredChillFactor?: bigint;
+  adverseUsd?: bigint;
+  allowanceUsd?: bigint;
+  outflowPaused?: boolean;
+  qualified?: boolean;
+  windowReady?: boolean;
+  windowSamples?: number;
+  pintoPriceUsd?: bigint;
+  gasUsed?: bigint;
+  eventLabel?: string;
+}
+
+export interface AutoConvertDerivedStatus {
+  phase: AutoConvertPhase;
+  category: AutoConvertCategory;
+  tone: AutoConvertTone;
+  badgeLabel: string;
+  shortLabel: string;
+  headline: string;
+  detail: string;
+  remainingChillFactor: bigint;
+  chillFactorProgressPct: number;
+  windowElapsedHours: number;
+  remainingResetPauseSeasons: number;
+  outflowPauseThresholdUsd: bigint;
+  effectiveOutflowPaused: boolean;
+  anyWellFlowInvalidated: boolean;
+  incompleteIndexWells: Address[];
+  allTargetsMet: boolean;
+  anySourceExhausted: boolean;
+  plannedTotalValueUsd: bigint;
+  plannedTotalBeanAmount: bigint;
+  isActive: boolean;
+  isStopped: boolean;
+  isAboutToStart: boolean;
+  isCompleted: boolean;
+}
+
+export interface AutoConvertSnapshot {
+  supported: boolean;
+  blockNumber: bigint;
+  timestamp: bigint;
+  currentSeason: number;
+  protocolPaused: boolean;
+  state: AutoConvertStateData;
+  flow: AutoConvertFlowStateData;
+  window: AutoConvertFlowWindowData;
+  schedule: AutoConvertScheduleData;
+  limits: AutoConvertLimitsData;
+  resetPause: AutoConvertResetPauseData;
+  resetPolicy: AutoConvertResetPolicyData;
+  minPositionValueUsd: bigint;
+  minPositionValueConfigured: boolean;
+  outflowMultiplierBps: number;
+  pricePolicy: { maxStepBps: number; minimumFeeBps: number };
+  basketPlan?: {
+    targetPriceWad: bigint;
+    wells: AutoConvertWellPlanData[];
+  };
+  wells: AutoConvertWellSnapshot[];
+  redemption: SiloRedemptionSummary;
+  latestFlowStatus?: number;
+  latestDecision?: { season: number; outcome: number; reason: number };
+  status: AutoConvertDerivedStatus;
+}
+
+export interface DeriveAutoConvertStatusInput {
+  currentSeason: number;
+  protocolPaused: boolean;
+  state: AutoConvertStateData;
+  flow: AutoConvertFlowStateData;
+  window: AutoConvertFlowWindowData;
+  schedule: AutoConvertScheduleData;
+  limits: AutoConvertLimitsData;
+  resetPause: AutoConvertResetPauseData;
+  outflowMultiplierBps: number;
+  wells: readonly AutoConvertWellSnapshot[];
+  basketPlan?: {
+    targetPriceWad: bigint;
+    wells: readonly AutoConvertWellPlanData[];
+  };
+  latestFlowStatus?: number;
+  latestDecision?: { season: number; outcome: number; reason: number };
+}
+
+export function formatUsd6(value: bigint, decimals = 2): string {
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
+  const num = Number(abs) / 1e6;
+  const formatted = num.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+  return `${negative ? "-" : ""}$${formatted}`;
+}
+
+export function formatPriceUsd6(value: bigint): string {
+  const num = Number(value) / 1e6;
+  return `$${num.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+}
+
+export function formatPriceWad(value: bigint): string {
+  const num = Number(value) / 1e18;
+  return `$${num.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+}
+
+export function formatPdv6(value: bigint): string {
+  const num = Number(value) / 1e6;
+  return num.toLocaleString("en-US", {
+    minimumFractionDigits: num >= 1000 ? 0 : 2,
+    maximumFractionDigits: num >= 1000 ? 0 : 2,
+  });
+}
+
+export function formatBps(bps: number): string {
+  return `${(bps / 100).toFixed(2)}%`;
+}
+
+export function formatGrownStalkPerBdv(threshold: bigint): string {
+  // threshold is in 10-dec stalk per 6-dec bdv -> 1e4 == 1.0000 grown stalk per PDV
+  const num = Number(threshold) / 1e4;
+  return num.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+}
+
+export function getAutoConvertOutcomeLabel(outcome: number | undefined): string {
+  if (outcome === undefined) return "—";
+  return AUTO_CONVERT_OUTCOME[outcome as keyof typeof AUTO_CONVERT_OUTCOME] ?? `Outcome ${outcome}`;
+}
+
+export function getAutoConvertReasonLabel(reason: number | undefined): string {
+  if (reason === undefined) return "—";
+  return AUTO_CONVERT_REASON[reason as keyof typeof AUTO_CONVERT_REASON] ?? `Reason ${reason}`;
+}
+
+export function getAutoConvertFlowStatusLabel(status: number | undefined): string {
+  if (status === undefined) return "—";
+  return AUTO_CONVERT_FLOW_STATUS[status as keyof typeof AUTO_CONVERT_FLOW_STATUS] ?? `Status ${status}`;
+}
+
+/**
+ * Derives the canonical UI lifecycle status for AutoConvert from live on-chain state,
+ * strictly respecting the protocol's `_skipReason()` priority order and audit fixes
+ * (including live Well flow-meter invalidation from audit #95).
+ */
+export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): AutoConvertDerivedStatus {
+  const {
+    currentSeason,
+    protocolPaused,
+    state,
+    flow,
+    window: flowWindow,
+    schedule,
+    limits,
+    resetPause,
+    outflowMultiplierBps,
+    wells,
+    basketPlan,
+    latestFlowStatus,
+  } = input;
+
+  const required = flow.requiredChillFactor;
+  const eligibility = flow.counter.eligibility;
+  const remainingChillFactor = required > eligibility ? required - eligibility : 0n;
+  const chillFactorProgressPct =
+    flow.counter.activated
+      ? 100
+      : required > 0n
+        ? Math.min(100, Math.round((Number(eligibility) / Number(required)) * 100))
+        : 0;
+
+  const windowElapsedSeconds =
+    flowWindow.closedAt > flowWindow.openedAt ? flowWindow.closedAt - flowWindow.openedAt : 0;
+  const windowElapsedHours = Math.min(24, Math.round((windowElapsedSeconds / 3600) * 10) / 10);
+
+  const effectiveResetPaused =
+    state.active && (resetPause.paused || (resetPause.pauseUntilSeason > 0 && currentSeason < resetPause.pauseUntilSeason));
+  const remainingResetPauseSeasons =
+    effectiveResetPaused && resetPause.pauseUntilSeason > currentSeason
+      ? resetPause.pauseUntilSeason - currentSeason
+      : 0;
+
+  const multiplier = BigInt(outflowMultiplierBps || 30_000);
+  const effectiveAllowance = flow.outflowAllowanceUsd > 0n ? flow.outflowAllowanceUsd : flow.values.allowanceUsd;
+  const outflowPauseThresholdUsd = (effectiveAllowance * multiplier) / 10_000n;
+
+  const anyWellFlowInvalidated = wells.some((w) => w.flowInvalidated === true);
+  const effectiveOutflowPaused = flow.enabled && (flow.outflowPaused || anyWellFlowInvalidated);
+
+  const incompleteIndexWells = wells.filter((w) => !w.priority.complete).map((w) => w.well);
+
+  const planWells = basketPlan?.wells ?? [];
+  const plannedTotalValueUsd = planWells.reduce((acc, w) => acc + w.valueUsd, 0n);
+  const plannedTotalBeanAmount = planWells.reduce((acc, w) => acc + w.beanAmount, 0n);
+  const allTargetsMet = planWells.length > 0 && planWells.every((w) => w.targetAlreadyMet);
+  const anySourceExhausted = planWells.some((w) => w.sourceExhausted);
+
+  const base = {
+    remainingChillFactor,
+    chillFactorProgressPct,
+    windowElapsedHours,
+    remainingResetPauseSeasons,
+    outflowPauseThresholdUsd,
+    effectiveOutflowPaused,
+    anyWellFlowInvalidated,
+    incompleteIndexWells,
+    allTargetsMet,
+    anySourceExhausted,
+    plannedTotalValueUsd,
+    plannedTotalBeanAmount,
+  };
+
+  // 1. Not configured
+  if (!state.configured) {
+    return {
+      ...base,
+      phase: "not_configured",
+      category: "inactive",
+      tone: "neutral",
+      badgeLabel: "Not Configured",
+      shortLabel: "Not Configured",
+      headline: "AutoConvert is not configured",
+      detail: "AutoConvert has not been initialized on this deployment yet.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 2. Ended (administratively stopped via endAutoConvert)
+  if (!state.active && state.activationSeason > 0) {
+    return {
+      ...base,
+      phase: "ended",
+      category: "stopped",
+      tone: "red",
+      badgeLabel: "Stopped — Ended",
+      shortLabel: "Stopped (Ended)",
+      headline: `AutoConvert Cycle #${state.autoConvertCycleId} has ended`,
+      detail:
+        state.totalBdvConverted > 0n
+          ? `Administratively stopped after converting ${formatPdv6(state.totalBdvConverted)} PDV. A new cycle configuration is required to restart.`
+          : "Administratively stopped via endAutoConvert. A new cycle configuration is required to restart.",
+      isActive: false,
+      isStopped: true,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 3. Configured, inactive (never activated yet)
+  if (!state.active) {
+    return {
+      ...base,
+      phase: "ready_to_activate",
+      category: "inactive",
+      tone: "neutral",
+      badgeLabel: flow.enabled ? "Ready to Activate" : "Configured (Inactive)",
+      shortLabel: "Inactive",
+      headline: flow.enabled
+        ? `AutoConvert Cycle #${state.autoConvertCycleId} is ready to activate`
+        : `AutoConvert Cycle #${state.autoConvertCycleId} is configured but inactive`,
+      detail: flow.enabled
+        ? "Flow activation is enabled. Awaiting governance activation to begin monitoring."
+        : "Flow activation must be enabled before this AutoConvert cycle can be activated.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 4. Protocol paused
+  if (protocolPaused) {
+    return {
+      ...base,
+      phase: "protocol_paused",
+      category: "stopped",
+      tone: "red",
+      badgeLabel: "Stopped — Protocol Paused",
+      shortLabel: "Protocol Paused",
+      headline: "AutoConvert is stopped while the protocol is paused",
+      detail: "Sunrise and automatic conversions are halted until the global protocol pause is lifted.",
+      isActive: false,
+      isStopped: true,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 5. Governance paused
+  if (state.paused) {
+    return {
+      ...base,
+      phase: "governance_paused",
+      category: "stopped",
+      tone: "red",
+      badgeLabel: "Stopped — Governance Paused",
+      shortLabel: "Governance Paused",
+      headline: "AutoConvert is paused by governance",
+      detail:
+        "Automatic conversions, oracle capture, and Chill Factor progression are frozen until governance unpauses AutoConvert.",
+      isActive: false,
+      isStopped: true,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 6. Reset pause (checked before OutflowPause in LibAutoConvertSunrise._skipReason)
+  if (effectiveResetPaused) {
+    return {
+      ...base,
+      phase: "reset_paused",
+      category: "stopped",
+      tone: "red",
+      badgeLabel: "Stopped — Reset Pause",
+      shortLabel: `Reset Pause (${remainingResetPauseSeasons}s)`,
+      headline: `AutoConvert is paused for ${remainingResetPauseSeasons} more ${remainingResetPauseSeasons === 1 ? "Season" : "Seasons"}`,
+      detail: `A price drop triggered a schedule reset. AutoConvert is paused until Season ${resetPause.pauseUntilSeason} (or earlier if Pinto returns to peg).`,
+      isActive: false,
+      isStopped: true,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 7. Outflow pause (stored flag OR live Well flow-meter invalidation from audit #95)
+  if (effectiveOutflowPaused) {
+    const detail = anyWellFlowInvalidated
+      ? "A tracked Well's flow meter was invalidated this Season (drain/reseed guard). AutoConvert fails closed until the next valid 24-hour flow observation clears the pause."
+      : flow.outflowMeasurementValid
+        ? `Rolling 24-hour adverse outflow (${formatUsd6(flow.outflowAverageUsd)}/hr) exceeded the pause threshold (${formatUsd6(outflowPauseThresholdUsd)}/hr). Clears automatically on the next healthy Sunrise.`
+        : "Outflow pause is active and waiting for a valid 24-hour flow measurement to clear automatically at Sunrise.";
+    return {
+      ...base,
+      phase: "outflow_paused",
+      category: "stopped",
+      tone: "red",
+      badgeLabel: "Stopped — Outflow Pause",
+      shortLabel: "Outflow Paused",
+      headline: anyWellFlowInvalidated
+        ? "AutoConvert paused by Well flow-meter guard"
+        : "AutoConvert paused due to excessive outflow",
+      detail,
+      isActive: false,
+      isStopped: true,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 8. Backfill / ordered deposit index incomplete
+  if (incompleteIndexWells.length > 0) {
+    return {
+      ...base,
+      phase: "backfill_pending",
+      category: "about_to_start",
+      tone: "amber",
+      badgeLabel: "Indexing Deposits",
+      shortLabel: "Indexing",
+      headline: `Ordered deposit indexing in progress (${incompleteIndexWells.length} ${incompleteIndexWells.length === 1 ? "Well" : "Wells"} pending)`,
+      detail:
+        "Flow monitoring is active, but automatic conversions cannot execute until ordered deposit backfill is completed and verified.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: true,
+      isCompleted: false,
+    };
+  }
+
+  // 9. Peg-cycle recently completed (CycleCompleted status=7, OR cycle has prior conversions and was reset to 0 eligibility with no schedule)
+  const isRecentlyCompleted =
+    !flow.counter.activated &&
+    schedule.hourlyPriceFactor === 0n &&
+    eligibility === 0n &&
+    (latestFlowStatus === 7 ||
+      (state.totalBdvConverted > 0n &&
+        state.lastUsedObservationSeason > 0 &&
+        (flowWindow.ready || flowWindow.samples <= 1)));
+
+  if (isRecentlyCompleted) {
+    return {
+      ...base,
+      phase: "completed",
+      category: "completed",
+      tone: "blue",
+      badgeLabel: "Completed — Peg Restored",
+      shortLabel: "Completed",
+      headline: "AutoConvert completed its peg-recovery cycle",
+      detail:
+        state.totalBdvConverted > 0n
+          ? `Pinto returned to peg after ${formatPdv6(state.totalBdvConverted)} PDV converted in Cycle #${state.autoConvertCycleId} (last executed Season ${state.lastUsedObservationSeason}). Chill Factor reset to 0 and will automatically requalify if Pinto trades below $1.`
+          : "Pinto returned to peg and cleared the active AutoConvert schedule. AutoConvert remains armed and will automatically requalify if Pinto trades below $1.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: false,
+      isCompleted: true,
+    };
+  }
+
+  // 10. Flow not enabled (defensive check)
+  if (!flow.enabled) {
+    return {
+      ...base,
+      phase: "ready_to_activate",
+      category: "inactive",
+      tone: "neutral",
+      badgeLabel: "Flow Disabled",
+      shortLabel: "Flow Disabled",
+      headline: "AutoConvert flow qualification is not enabled",
+      detail: "AutoConvert requires flow activation to be enabled before qualifying.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: false,
+      isCompleted: false,
+    };
+  }
+
+  // 11. Flow warming up (baseline not initialized or 24-hour rolling window not yet ready)
+  if (!flow.counter.activated && (!flow.counter.initialized || !flowWindow.ready)) {
+    const detail = !flow.counter.initialized
+      ? flow.launchCreditPending
+        ? "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline (launch credit pending)."
+        : "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline."
+      : `Accumulating the 24-hour rolling flow window (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours.toFixed(1)}h / 24h elapsed). Chill Factor begins counting once the 24-hour window is ready.`;
+    return {
+      ...base,
+      phase: "warming_up",
+      category: "about_to_start",
+      tone: "amber",
+      badgeLabel: "Warming Up",
+      shortLabel: `Warming Up (${flowWindow.samples}/24)`,
+      headline: !flow.counter.initialized
+        ? "AutoConvert is initializing its flow baseline"
+        : `AutoConvert flow window warming up (${windowElapsedHours.toFixed(1)}h / 24h)`,
+      detail,
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: true,
+      isCompleted: false,
+    };
+  }
+
+  // 12. Qualifying / About to start (counting Chill Factor below peg)
+  if (!flow.counter.activated) {
+    const atOrAbovePeg = latestFlowStatus === 6 || flow.opening.pintoPriceUsd >= 1_000_000n;
+    const closeToStarting = required > 0n && (remainingChillFactor <= 6n || chillFactorProgressPct >= 75);
+    const phase: AutoConvertPhase = closeToStarting ? "about_to_start" : "qualifying";
+    const remainingText = `${remainingChillFactor.toString()} ${remainingChillFactor === 1n ? "Season" : "Seasons"} remaining`;
+
+    return {
+      ...base,
+      phase,
+      category: "about_to_start",
+      tone: "amber",
+      badgeLabel: closeToStarting ? "About to Start" : "Qualifying",
+      shortLabel: closeToStarting
+        ? `Starting Soon (${remainingChillFactor.toString()}s)`
+        : `Qualifying (${eligibility.toString()}/${required.toString()})`,
+      headline: closeToStarting
+        ? `AutoConvert is about to start (${eligibility.toString()} / ${required.toString()} Chill Factor)`
+        : `Qualifying below peg: ${eligibility.toString()} / ${required.toString()} Chill Factor`,
+      detail: atOrAbovePeg
+        ? `Chill Factor is currently frozen while Pinto is at or above $1 (${remainingText} once below peg with acceptable outflow).`
+        : `${remainingText} below $1 with rolling outflow within ${formatUsd6(effectiveAllowance)}/hr allowance before automatic conversions begin.`,
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: true,
+      isCompleted: false,
+    };
+  }
+
+  // 13. Qualified, waiting for schedule capture on next below-peg Sunrise
+  if (schedule.hourlyPriceFactor === 0n) {
+    return {
+      ...base,
+      phase: "about_to_start",
+      category: "about_to_start",
+      tone: "amber",
+      badgeLabel: "About to Start — Qualified",
+      shortLabel: "Qualified (Next Sunrise)",
+      headline: "AutoConvert is qualified and ready to initialize its schedule",
+      detail:
+        "Chill Factor qualification is complete. AutoConvert will capture its target price schedule and begin converting on the next eligible below-peg Sunrise.",
+      isActive: false,
+      isStopped: false,
+      isAboutToStart: true,
+      isCompleted: false,
+    };
+  }
+
+  // 14. Active & Running!
+  const targetPriceLabel = basketPlan?.targetPriceWad
+    ? formatPriceWad(basketPlan.targetPriceWad)
+    : formatPriceUsd6(schedule.referencePriceUsd);
+  const stepLabel = limits.maxPriceImpactBps > 0 ? formatBps(limits.maxPriceImpactBps) : "0.00%";
+
+  let headline = `AutoConvert is active — targeting ${targetPriceLabel} next Sunrise`;
+  let detail = `Max step ${stepLabel}/Season over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+
+  if (allTargetsMet) {
+    headline = `AutoConvert is active — current Well prices meet target (${targetPriceLabel})`;
+    detail = `No conversion is needed at current pool prices. ${formatPdv6(state.totalBdvConverted)} PDV converted so far in Cycle #${state.autoConvertCycleId}.`;
+  } else if (plannedTotalValueUsd > 0n) {
+    detail = `Next Sunrise plan: ~${formatUsd6(plannedTotalValueUsd)} across ${planWells.filter((w) => w.lpAmount > 0n).length} ${planWells.filter((w) => w.lpAmount > 0n).length === 1 ? "Well" : "Wells"} (max step ${stepLabel}/Season). Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+  } else if (anySourceExhausted) {
+    detail = `Eligible LP inventory above the minimum position floor is currently exhausted. Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+  }
+
+  return {
+    ...base,
+    phase: "active",
+    category: "active",
+    tone: "green",
+    badgeLabel: "Active",
+    shortLabel: "Active",
+    headline,
+    detail,
+    isActive: true,
+    isStopped: false,
+    isAboutToStart: false,
+    isCompleted: false,
+  };
+}

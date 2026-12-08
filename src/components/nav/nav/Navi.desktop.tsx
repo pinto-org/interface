@@ -177,6 +177,9 @@ const DataNavi = ({ setNaviTab }) => {
             </Link>
           </NavigationMenuItem>
           <NavigationMenuItem>
+            <Link href={navLinks.explorer_auto_convert}>AutoConvert</Link>
+          </NavigationMenuItem>
+          <NavigationMenuItem>
             <Link
               href={navLinks.explorer_farmer}
               onClick={trackClick(ANALYTICS_EVENTS.NAVIGATION.EXPLORER_FARMER_CLICK)}

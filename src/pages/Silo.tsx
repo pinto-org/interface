@@ -1,4 +1,5 @@
 import ActionsMenu from "@/components/ActionsMenu";
+import AutoConvertStatusPanel from "@/components/AutoConvert/AutoConvertStatusPanel";
 import GerminationNotice from "@/components/GerminationNotice";
 import HelperLink from "@/components/HelperLink";
 import ReadMoreAccordion from "@/components/ReadMoreAccordion";
@@ -150,6 +151,7 @@ function Silo() {
               </motion.div>
             )}
           </AnimatePresence>
+          <AutoConvertStatusPanel variant="silo" />
           <div className="flex flex-col gap-4 sm">
             <div className="pinto-body-light sm:pinto-h3">Deposit Whitelist</div>
             <div className="pinto-sm-light sm:pinto-body-light text-pinto-light sm:text-pinto-light">

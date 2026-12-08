@@ -15,6 +15,7 @@ import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import { PINTO } from "@/constants/tokens";
 import { useDenomination } from "@/hooks/useAppSettings";
 import useFarmerActions from "@/hooks/useFarmerActions";
+import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useFarmerBalances } from "@/state/useFarmerBalances";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { usePriceData } from "@/state/usePriceData";
@@ -44,6 +45,16 @@ function SiloTable({ hovering }: { hovering: boolean }) {
   const priceData = usePriceData();
   const farmerActions = useFarmerActions();
   const { data: apys } = useSiloTableAPYs();
+  const { data: autoConvert } = useAutoConvertData();
+
+  const autoConvertWellMap = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof autoConvert>["wells"][number]>();
+    if (!autoConvert?.supported) return map;
+    for (const w of autoConvert.wells) {
+      map.set(w.well.toLowerCase(), w);
+    }
+    return map;
+  }, [autoConvert]);
 
   // Sort tokens with PINTO first, then by Seeds
   const sortedTokens = useMemo(() => {
@@ -176,6 +187,9 @@ function SiloTable({ hovering }: { hovering: boolean }) {
                   depositedPDV={userData?.currentBDV}
                   earnedPinto={earnedPinto}
                   claimableValue={farmerActions.claimRewards.outputs.beanGain.mul(priceData.price)}
+                  autoConvertWell={autoConvertWellMap.get(token.address.toLowerCase())}
+                  autoConvertShortLabel={autoConvert?.status.shortLabel}
+                  autoConvertTone={autoConvert?.status.tone}
                 />
                 <TableCell className="pl-1 pr-2 py-2.5 sm:p-auto">
                   <div className="flex flex-col-reverse place-self-end items-center gap-3 sm:place-self-start sm:flex-row">
@@ -395,6 +409,9 @@ const TokenCell = ({
   depositedPDV,
   earnedPinto,
   claimableValue,
+  autoConvertWell,
+  autoConvertShortLabel,
+  autoConvertTone,
 }: {
   token: Token;
   isLoading?: boolean;
@@ -402,7 +419,25 @@ const TokenCell = ({
   depositedPDV?: TokenValue;
   earnedPinto?: boolean;
   claimableValue?: TokenValue;
+  autoConvertWell?: {
+    priority: { newestFirst: boolean; complete: boolean };
+    redemptionEnabled: boolean;
+    flowInvalidated?: boolean;
+  };
+  autoConvertShortLabel?: string;
+  autoConvertTone?: "green" | "amber" | "red" | "blue" | "neutral";
 }) => {
+  const pillColor =
+    autoConvertWell?.flowInvalidated || autoConvertTone === "red"
+      ? "bg-red-50 text-red-700 border-red-200"
+      : autoConvertTone === "green"
+        ? "bg-pinto-green-1 text-pinto-green-4 border-pinto-green-2"
+        : autoConvertTone === "blue"
+          ? "bg-sky-50 text-sky-800 border-sky-200"
+          : autoConvertTone === "amber"
+            ? "bg-amber-50 text-amber-800 border-amber-200"
+            : "bg-pinto-gray-1 text-pinto-gray-5 border-pinto-gray-2";
+
   return (
     <TableCell className="text-left pl-2 sm:pl-4 table-cell items-center">
       <div className="flex flex-col gap-2">
@@ -415,6 +450,22 @@ const TokenCell = ({
                 <div className="bg-pinto-gray-2/70 text-pinto-secondary px-[0.1875rem] py-[0.1875rem] rounded-[0.25rem] pinto-xs w-fit leading-none">
                   Dewhitelisted
                 </div>
+              )}
+              {token.isWhitelisted && autoConvertWell && (
+                <TooltipSimple
+                  content={`Tracked by AutoConvert (${autoConvertShortLabel ?? "Configured"} · ${autoConvertWell.priority.newestFirst ? "Newest First" : "Oldest First"}${autoConvertWell.redemptionEnabled ? " · Fee-Free Exit Enabled" : ""}).`}
+                >
+                  <div
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-[0.25rem] border text-[10px] font-medium w-fit leading-none",
+                      pillColor,
+                    )}
+                  >
+                    {autoConvertWell.flowInvalidated
+                      ? "AC Flow Guard"
+                      : `AutoConvert${autoConvertShortLabel ? ` · ${autoConvertShortLabel}` : ""}`}
+                  </div>
+                </TooltipSimple>
               )}
             </Col>
           </div>

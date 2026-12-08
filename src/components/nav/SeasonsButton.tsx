@@ -6,6 +6,7 @@ import Panel from "@/components/ui/Panel";
 import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import useIsExtraSmall from "@/hooks/display/useIsExtraSmall";
 import useSafeTokenValue from "@/hooks/useSafeTokenValue";
+import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useDiamondEvalulationParameters } from "@/state/useDiamondEvaluationParameters";
 import useFieldSnapshots from "@/state/useFieldSnapshots";
 import { useSeedGauge } from "@/state/useSeedGauge";
@@ -18,7 +19,9 @@ import { textConfig } from "@/utils/theme";
 import { cn, isDev } from "@/utils/utils";
 import clsx from "clsx";
 import React, { HTMLAttributes, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { renderAnnouncement } from "../AnnouncementBanner";
+import AutoConvertStatusBadge from "../AutoConvert/AutoConvertStatusBadge";
 import TooltipSimple from "../TooltipSimple";
 import { Button } from "../ui/Button";
 import { CardContent, CardHeader } from "../ui/Card";
@@ -53,6 +56,7 @@ const PanelContent = ({
   const { getEvaluationParametersWithSeason } = evaluationParams;
 
   const { data } = useDiamondEvalulationParameters();
+  const { data: autoConvert } = useAutoConvertData();
 
   const maxBeanMaxLpGpPerBdvRatio = data?.maxBeanMaxLpGpPerBdvRatio
     ? data.maxBeanMaxLpGpPerBdvRatio / BigInt(1e18)
@@ -133,6 +137,19 @@ const PanelContent = ({
             <div className="pinto-sm text-pinto-light hidden sm:block">
               Pinto adjusts the supply and various incentives every Season to facilitate low volatility.
             </div>
+            {autoConvert?.supported && autoConvert.state.configured && (
+              <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-pinto-gray-2 bg-pinto-off-white/70 px-3 py-2">
+                <span className="pinto-xs font-medium text-pinto-primary">AutoConvert</span>
+                <AutoConvertStatusBadge status={autoConvert.status} compact />
+                <span className="pinto-xs text-pinto-secondary">{autoConvert.status.headline}</span>
+                <Link
+                  to="/explorer/auto-convert"
+                  className="pinto-xs text-pinto-green-4 hover:underline ml-auto whitespace-nowrap"
+                >
+                  Details →
+                </Link>
+              </div>
+            )}
           </div>
           {/*
            <Button asChild variant={"outline"} rounded="full" className="self-center bg-white" size="md">

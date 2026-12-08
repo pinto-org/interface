@@ -7,6 +7,7 @@ import { useSharedTimeTab } from "@/hooks/useSharedTimeTab";
 import { withTracking } from "@/utils/analytics";
 import { useCallback } from "react";
 import AllExplorer from "./explorer/AllExplorer";
+import AutoConvertExplorer from "./explorer/AutoConvertExplorer";
 import FarmerExplorer from "./explorer/FarmerExplorer";
 import FieldExplorer from "./explorer/FieldExplorer";
 import PintoExplorer from "./explorer/PintoExplorer";
@@ -36,6 +37,10 @@ const TABS = [
   {
     urlSlug: "tractor",
     tabName: "Tractor",
+  },
+  {
+    urlSlug: "auto-convert",
+    tabName: "AutoConvert",
   },
   {
     urlSlug: "farmer",
@@ -84,8 +89,8 @@ const Explorer = () => {
           <div className="flex flex-col gap-2 sm:ml-4">
             <div className="flex justify-between items-center">
               <div className="pinto-h2 sm:pinto-h1 ml-[-3px]">Data</div>
-              {/* Only show time selector when not on "All" tab */}
-              {selectedIdx !== 6 && (
+              {/* Only show time selector when not on "All" or "AutoConvert" tab */}
+              {tab !== "all" && tab !== "auto-convert" && (
                 <div className="scale-110 sm:mr-4">
                   <TimeTabsSelector
                     tab={globalTimeTab}
@@ -124,8 +129,9 @@ const Explorer = () => {
           {selectedIdx === 2 && <FieldExplorer />}
           {selectedIdx === 3 && <SeasonsExplorer />}
           {selectedIdx === 4 && <TractorExplorer />}
-          {selectedIdx === 5 && <FarmerExplorer />}
-          {selectedIdx === 6 && <AllExplorer />}
+          {selectedIdx === 5 && <AutoConvertExplorer />}
+          {selectedIdx === 6 && <FarmerExplorer />}
+          {selectedIdx === 7 && <AllExplorer />}
         </div>
       </div>
     </PageContainer>

@@ -1,5 +1,6 @@
 import { TokenValue } from "@/classes/TokenValue";
 import ActionsMenu from "@/components/ActionsMenu";
+import AutoConvertOverviewBanner from "@/components/AutoConvert/AutoConvertOverviewBanner";
 import EmptyTable from "@/components/EmptyTable";
 import FarmerDepositsTable from "@/components/FarmerDepositsTable";
 import GerminationNotice from "@/components/GerminationNotice";
@@ -393,6 +394,7 @@ const Overview = () => {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      <AutoConvertOverviewBanner />
       <div className="flex flex-col items-center">
         <Tabs defaultValue="deposits" className="w-full" value={currentTab} onValueChange={handleTabChange}>
           <TabsList className="h-0 bg-transparent p-0 border-0 -ml-3 flex flex-row justify-start">

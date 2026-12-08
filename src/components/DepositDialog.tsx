@@ -7,9 +7,12 @@ import { Card } from "@/components/ui/Card";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Separator } from "@/components/ui/Separator";
 import { useDenomination } from "@/hooks/useAppSettings";
+import { useAutoConvertWellData } from "@/state/useAutoConvertData";
+import { formatGrownStalkPerBdv } from "@/utils/autoConvertStatus";
 import { formatter, truncateHex } from "@/utils/format";
 import { getSiloDepositUsdValue } from "@/utils/silo";
 import { DepositData, Token } from "@/utils/types";
+import { zeroAddress } from "viem";
 import { useAccount } from "wagmi";
 import IconImage from "./ui/IconImage";
 
@@ -32,6 +35,29 @@ export default function DepositDialog({
 }: Readonly<DepositDialogProps>) {
   const denomination = useDenomination();
   const { address } = useAccount();
+  const { snapshot: autoConvert, well: autoConvertWell } = useAutoConvertWellData(token.address);
+
+  const redemptionThreshold = autoConvert?.redemption.minGrownStalkPerBdv ?? 0n;
+  const grownPerBdv = deposit.depositBdv.gt(0)
+    ? deposit.stalk.grownSinceDeposit.toBigInt() / deposit.depositBdv.toBigInt()
+    : 0n;
+  const feeFreeEligible = Boolean(
+    autoConvert?.supported &&
+      !deposit.isGerminating &&
+      (token.isMain || autoConvertWell?.redemptionEnabled) &&
+      redemptionThreshold > 0n &&
+      grownPerBdv >= redemptionThreshold,
+  );
+  const isNextForAutoConvert = Boolean(
+    autoConvertWell?.nextCandidate.ready &&
+      address &&
+      autoConvertWell.nextCandidate.account !== zeroAddress &&
+      autoConvertWell.nextCandidate.account.toLowerCase() === address.toLowerCase() &&
+      autoConvertWell.nextCandidate.stem === deposit.stem.toBigInt(),
+  );
+  const meetsAutoConvertFloor = Boolean(
+    autoConvertWell && deposit.amount.toBigInt() >= autoConvertWell.priority.minPositionLp,
+  );
 
   const depositIdHex = truncateHex(deposit.idHex);
   const depositBdv = formatter.twoDec(deposit.depositBdv);
@@ -205,6 +231,32 @@ export default function DepositDialog({
                     {formatter.twoDec(deposit.seeds)}
                   </span>
                 </div>
+                {autoConvert?.supported && (token.isMain || autoConvertWell?.redemptionEnabled) && (
+                  <div className="flex justify-between min-h-6 items-center">
+                    <span className="text-pinto-gray-4">Fee-Free Exit</span>
+                    <span className={feeFreeEligible ? "text-pinto-green-4 font-medium" : "text-pinto-gray-5"}>
+                      {deposit.isGerminating
+                        ? "Germinating"
+                        : feeFreeEligible
+                          ? "Eligible"
+                          : redemptionThreshold > 0n
+                            ? `Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`
+                            : "Warming up"}
+                    </span>
+                  </div>
+                )}
+                {autoConvertWell && (
+                  <div className="flex justify-between min-h-6 items-center">
+                    <span className="text-pinto-gray-4">AutoConvert Queue</span>
+                    <span className={isNextForAutoConvert ? "text-amber-700 font-medium" : "text-primary"}>
+                      {isNextForAutoConvert
+                        ? "Next in Queue"
+                        : meetsAutoConvertFloor
+                          ? `Eligible (${autoConvertWell.priority.newestFirst ? "Newest First" : "Oldest First"})`
+                          : "Below Min Position Floor"}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
