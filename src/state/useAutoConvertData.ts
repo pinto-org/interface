@@ -811,10 +811,9 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
       return facet !== zeroAddress;
     },
     staleTime: 60_000,
-    refetchOnWindowFocus: false,
+    refetchInterval: (query) => (query.state.data === true ? false : 15_000),
+    refetchOnWindowFocus: true,
   });
-
-  const facetSupported = facetQuery.data === true;
 
   const snapshotQuery = useQuery({
     queryKey: ["autoConvert", chainId, diamond, season],
@@ -828,15 +827,16 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     refetchOnWindowFocus: true,
   });
 
-  // Gate explicit includeHistory on the lightweight facet probe (not full snapshot success)
-  // so Explorer history still loads even if a secondary snapshot view fails.
+  // Accept either the lightweight facet probe or a successful snapshot as proof of deployment
+  // so Explorer history loads even if one of the two queries fails transiently.
+  const confirmedSupported = facetQuery.data === true || Boolean(snapshotQuery.data?.supported);
   const needsTransitionCheck = Boolean(
     snapshotQuery.data?.supported &&
       snapshotQuery.data.state.active &&
       !snapshotQuery.data.flow.counter.activated,
   );
   const historyEnabled = Boolean(
-    (options.includeHistory && facetSupported) || needsTransitionCheck,
+    (options.includeHistory && confirmedSupported) || needsTransitionCheck,
   );
 
   const historyQuery = useAutoConvertHistory(historyEnabled);
@@ -875,7 +875,9 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     isLoading: snapshotQuery.isLoading,
     isHistoryLoading: historyEnabled && historyQuery.isLoading,
     isError: snapshotQuery.isError,
-    isHistoryError: historyEnabled && historyQuery.isError,
+    isHistoryError:
+      (historyEnabled && historyQuery.isError) ||
+      Boolean(options.includeHistory && !confirmedSupported && facetQuery.isError),
     refetch: snapshotQuery.refetch,
   };
 }

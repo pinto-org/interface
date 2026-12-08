@@ -65,7 +65,14 @@ function AutoConvertHistoryChart({
   metric: ChartMetric;
   onMetricChange: (m: ChartMetric) => void;
 }) {
-  const ascending = useMemo(() => [...rows].sort((a, b) => a.season - b.season), [rows]);
+  const ascending = useMemo(
+    () =>
+      [...rows].sort(
+        (a, b) => a.season - b.season || (a.autoConvertCycleId ?? 0) - (b.autoConvertCycleId ?? 0),
+      ),
+    [rows],
+  );
+  const distinctSeasonCount = useMemo(() => new Set(rows.map((r) => r.season)).size, [rows]);
 
   const points = useMemo(() => {
     return ascending.map((r) => {
@@ -132,7 +139,7 @@ function AutoConvertHistoryChart({
           <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">AutoConvert Season Timeline</div>
           <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
             {points.length > 0
-              ? `Seasons ${points[0].season} – ${points[points.length - 1].season} (${points.length} observed Seasons)`
+              ? `Seasons ${points[0].season} – ${points[points.length - 1].season} (${distinctSeasonCount} observed ${distinctSeasonCount === 1 ? "Season" : "Seasons"})`
               : "No on-chain AutoConvert Season logs found in recent blocks"}
           </div>
         </div>
@@ -217,7 +224,7 @@ function AutoConvertHistoryChart({
                           : "#9CA3AF";
                 return (
                   <rect
-                    key={p.season}
+                    key={`${p.row.autoConvertCycleId ?? 0}:${p.season}`}
                     x={x}
                     y={y}
                     width={barWidth}
@@ -242,7 +249,7 @@ function AutoConvertHistoryChart({
                 {points.map((p, i) =>
                   p.y === null ? null : (
                     <circle
-                      key={p.season}
+                      key={`${p.row.autoConvertCycleId ?? 0}:${p.season}`}
                       cx={toX(i)}
                       cy={toY(p.y)}
                       r={points.length > 60 ? 2 : 3}
@@ -287,7 +294,9 @@ export default function AutoConvertExplorer() {
     let completedCount = 0;
     let otherCount = 0;
     let totalBdv = 0n;
+    const distinctSeasons = new Set<number>();
     for (const row of history) {
+      distinctSeasons.add(row.season);
       const cat = classifyAutoConvertHistoryRow(row);
       if (cat === "executed") executedCount += 1;
       else if (cat === "stopped") stoppedCount += 1;
@@ -297,7 +306,7 @@ export default function AutoConvertExplorer() {
       totalBdv += row.bdvConverted;
     }
     return {
-      totalSeasons: history.length,
+      totalSeasons: distinctSeasons.size,
       executedCount,
       stoppedCount,
       qualifyingCount,
