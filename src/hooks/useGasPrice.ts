@@ -1,12 +1,12 @@
 import { defaultQuerySettingsMedium } from "@/constants/query";
-import { BASE_RPC_URL, baseNetwork } from "@/utils/wagmi/chains";
+import { baseNetwork, baseRpcTransport } from "@/utils/wagmi/chains";
 import { useQuery } from "@tanstack/react-query";
-import { http, createPublicClient } from "viem";
+import { createPublicClient } from "viem";
 
 // Create a client specifically for fetching Base network gas price
 const baseGasClient = createPublicClient({
   chain: baseNetwork,
-  transport: http(BASE_RPC_URL),
+  transport: baseRpcTransport,
 });
 
 export const useGasPrice = (refetchInterval: number = 30_000) => {
