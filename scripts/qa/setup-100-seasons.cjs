@@ -163,45 +163,59 @@ async function main() {
   } catch {
     alreadyCut = false;
   }
-  if (!alreadyCut) {
-    const executeOwnerTx = async (label, txReq) => {
-      const from = txReq.from || owner;
-      await provider.send("anvil_impersonateAccount", [from]);
-      await provider.send("anvil_setBalance", [from, ethers.utils.hexValue(ethers.utils.parseEther("5"))]);
-      try {
-        const hash = await provider.send("eth_sendTransaction", [
-          {
-            from,
-            to: txReq.to,
-            data: txReq.data,
-            value: ethers.utils.hexValue(ethers.BigNumber.from(txReq.value || 0)),
-            gas: ethers.utils.hexValue(UPGRADE_GAS),
-          },
-        ]);
-        const receipt = await provider.waitForTransaction(hash);
-        assert.equal(receipt.status, 1, `${label} reverted`);
-        console.log(`      ${label} executed at block ${receipt.blockNumber} (${receipt.transactionHash})`);
-        return receipt;
-      } finally {
-        await provider.send("anvil_stopImpersonatingAccount", [from]);
-      }
-    };
+  const executeOwnerTx = async (label, txReq) => {
+    const from = txReq.from || owner;
+    await provider.send("anvil_impersonateAccount", [from]);
+    await provider.send("anvil_setBalance", [from, ethers.utils.hexValue(ethers.utils.parseEther("5"))]);
+    try {
+      const hash = await provider.send("eth_sendTransaction", [
+        {
+          from,
+          to: txReq.to,
+          data: txReq.data,
+          value: ethers.utils.hexValue(ethers.BigNumber.from(txReq.value || 0)),
+          gas: ethers.utils.hexValue(UPGRADE_GAS),
+        },
+      ]);
+      const receipt = await provider.waitForTransaction(hash);
+      assert.equal(receipt.status, 1, `${label} reverted`);
+      console.log(`      ${label} executed at block ${receipt.blockNumber} (${receipt.transactionHash})`);
+      return receipt;
+    } finally {
+      await provider.send("anvil_stopImpersonatingAccount", [from]);
+    }
+  };
 
+  if (!alreadyCut) {
     if (plan.core.preUpgrade) {
       await executeOwnerTx("Stage-1 pre-upgrade cut", plan.core.preUpgrade);
     }
     const cut = await executeOwnerTx("PCM-1 upgrade cut", plan.core.upgrade);
     cutBlock = cut.blockNumber;
-    if (plan.helper.tractorPipeCut?.transaction) {
-      const pipeCut = await executeOwnerTx("Tractor Pipe policy cut", plan.helper.tractorPipeCut.transaction);
-      cutBlock = pipeCut.blockNumber;
-    }
-    prepChain.release = plan.core;
-    await prepChain.assertRelease(plan.core.digest, await prepChain.topology(cutBlock), cutBlock);
-    console.log(`      Verified installed diamond topology at block ${cutBlock}.`);
   } else {
     console.log("      PCM-1 cut already applied on this Anvil instance.");
   }
+
+  // Verify & apply helper.tractorPipeCut independently of core configuration so partial reruns resume cleanly.
+  if (plan.helper.tractorPipeCut?.transaction) {
+    const pipeTx = plan.helper.tractorPipeCut.transaction;
+    let pipeAlreadyApplied = false;
+    try {
+      const sim = await provider.call({ from: pipeTx.from || owner, to: pipeTx.to, data: pipeTx.data });
+      pipeAlreadyApplied = sim === undefined;
+    } catch {
+      pipeAlreadyApplied = true;
+    }
+    if (!pipeAlreadyApplied) {
+      const pipeCut = await executeOwnerTx("Tractor Pipe policy cut", pipeTx);
+      cutBlock = pipeCut.blockNumber;
+    } else {
+      console.log("      Tractor Pipe policy cut already applied.");
+    }
+  }
+  prepChain.release = plan.core;
+  await prepChain.assertRelease(plan.core.digest, await prepChain.topology(cutBlock), cutBlock);
+  console.log(`      Verified installed diamond topology at block ${cutBlock}.`);
 
   console.log("[5/6] Running OrderedDeposits backfill & PCM-2 finalization...");
   const orderedAbi = (await artifacts.readArtifact("OrderedDepositsFacet")).abi;

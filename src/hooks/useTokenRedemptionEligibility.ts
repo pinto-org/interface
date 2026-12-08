@@ -1,7 +1,7 @@
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
-import { readRedemptionSnapshot } from "@/utils/siloRedemption";
+import { type RedemptionSnapshot, readRedemptionSnapshot } from "@/utils/siloRedemption";
 import type { Token } from "@/utils/types";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -32,34 +32,52 @@ export function useTokenRedemptionEligibility(token: Token, hasDeposits: boolean
   const tokens = useTokenData();
 
   const isPinto = token.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
-  const well = isPinto
-    ? tokens.lpTokens.find((lp) => lp.isWhitelisted)?.address
+  const candidateWells = isPinto
+    ? tokens.lpTokens.filter((lp) => lp.isWhitelisted).map((lp) => lp.address)
     : token.isLP
-      ? token.address
-      : undefined;
+      ? [token.address]
+      : [];
 
   const queryEnabled = Boolean(
-    address && hasDeposits && !token.isSiloWrapped && well && [8453, 1337, 31337, 41337].includes(chainId),
+    address && hasDeposits && !token.isSiloWrapped && candidateWells.length > 0 && [8453, 1337, 31337, 41337].includes(chainId),
   );
 
   const query = useQuery({
-    queryKey: ["siloRedemption", chainId, diamond, "eligibility", address, token.address, well, season],
+    queryKey: [
+      "siloRedemption",
+      chainId,
+      diamond,
+      "eligibility",
+      address,
+      token.address,
+      candidateWells.join(","),
+      season,
+    ],
     enabled: queryEnabled,
     queryFn: async () => {
-      if (!address || !well) return null;
+      if (!address || candidateWells.length === 0) return null;
       const client = config.getClient({ chainId });
       const block = await getBlock(client, { blockTag: "latest" });
-      return readRedemptionSnapshot(
-        client,
-        {
-          account: address,
-          diamond,
-          pinto: tokens.mainToken.address,
-          well,
-          kind: isPinto ? "pinto" : "lp",
-        },
-        block.number,
-      );
+      let fallbackSnapshot: RedemptionSnapshot | null = null;
+      // For Pinto, scan whitelisted Wells until finding an enabled redemption route
+      // (matching useSiloRedemptionAvailability) so a disabled first LP doesn't hide eligibility.
+      for (const well of candidateWells) {
+        const snap = await readRedemptionSnapshot(
+          client,
+          {
+            account: address,
+            diamond,
+            pinto: tokens.mainToken.address,
+            well,
+            kind: isPinto ? "pinto" : "lp",
+          },
+          block.number,
+        );
+        if (snap.enabled) return snap;
+        if (!fallbackSnapshot || snap.warmingUp) fallbackSnapshot = snap;
+        if (!snap.supported) return snap;
+      }
+      return fallbackSnapshot;
     },
     staleTime: 5_000,
     refetchInterval: 15_000,

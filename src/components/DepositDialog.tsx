@@ -250,9 +250,11 @@ export default function DepositDialog({
                               ? "Eligible"
                               : redemptionEligibility.warmingUp
                                 ? "Warming up"
-                                : redemptionThreshold > 0n
-                                  ? `Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`
-                                  : "Unavailable"}
+                                : redemptionEligibility.supported && !redemptionEligibility.enabled
+                                  ? "Disabled for this Well"
+                                  : redemptionThreshold > 0n
+                                    ? `Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`
+                                    : "Unavailable"}
                     </span>
                   </div>
                 )}

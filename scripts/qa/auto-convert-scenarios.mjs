@@ -556,8 +556,15 @@ export function createAutoConvertScenariosMiddleware({ rpc, anchorSnapshot, fixt
       await assertScenarioPostcondition(scenarioId);
       currentScenario = scenarioId;
     } catch (error) {
-      await resetToAnchor().catch(() => {});
-      currentScenario = "active_100";
+      try {
+        await resetToAnchor();
+        currentScenario = "active_100";
+      } catch (rollbackError) {
+        currentScenario = "unknown";
+        const msg = error instanceof Error ? error.message : String(error);
+        const rbMsg = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
+        throw new Error(`${msg} (rollback to anchor also failed: ${rbMsg})`);
+      }
       throw error;
     }
   }

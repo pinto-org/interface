@@ -427,9 +427,15 @@ export default function AutoConvertExplorer() {
                 </TableRow>
               ) : (
                 pageRows.map((row) => (
-                  <TableRow key={row.season} className="bg-white hover:bg-pinto-gray-1/60">
+                  <TableRow
+                    key={`${row.autoConvertCycleId ?? 0}:${row.season}`}
+                    className="bg-white hover:bg-pinto-gray-1/60"
+                  >
                     <TableCell className="font-medium text-xs sm:text-sm whitespace-nowrap">
                       Season {row.season}
+                      {row.autoConvertCycleId ? (
+                        <span className="ml-1.5 text-[11px] text-pinto-gray-4">C{row.autoConvertCycleId}</span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm">
                       <span
