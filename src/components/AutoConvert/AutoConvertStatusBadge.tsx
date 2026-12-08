@@ -38,7 +38,7 @@ export default function AutoConvertStatusBadge({ status, compact = false, classN
       data-phase={status.phase}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap",
-        compact ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-xs sm:text-sm",
+        compact ? "px-2 py-0.5 text-xs" : "h-7 px-3 text-xs sm:text-sm leading-none",
         styles.pill,
         className,
       )}

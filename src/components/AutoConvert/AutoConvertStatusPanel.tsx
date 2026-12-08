@@ -122,13 +122,13 @@ export default function AutoConvertStatusPanel({
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">AutoConvert</div>
             {state.autoConvertCycleId > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-pinto-gray-1 border border-pinto-gray-2 text-xs text-pinto-gray-5">
+              <span className="inline-flex items-center h-7 px-3 rounded-full bg-pinto-gray-1 border border-pinto-gray-2 text-xs sm:text-sm leading-none text-pinto-gray-5 whitespace-nowrap">
                 Cycle #{state.autoConvertCycleId}
               </span>
             )}
             <AutoConvertStatusBadge status={status} />
             {userIsNextSomewhere && (
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-xs font-medium text-amber-900">
+              <span className="inline-flex items-center h-7 px-3 rounded-full bg-amber-100 border border-amber-300 text-xs sm:text-sm leading-none font-medium text-amber-900 whitespace-nowrap">
                 Your deposit is next in queue
               </span>
             )}
@@ -146,10 +146,14 @@ export default function AutoConvertStatusPanel({
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-pinto-gray-2 bg-pinto-gray-1 hover:bg-pinto-gray-2/50 text-xs sm:text-sm text-pinto-secondary transition-colors"
+                className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full border border-pinto-gray-2 bg-pinto-gray-1 hover:bg-pinto-gray-2/50 text-xs sm:text-sm leading-none text-pinto-secondary transition-colors whitespace-nowrap"
               >
                 <span>{expanded ? "Hide details" : "Details & Wells"}</span>
-                {expanded ? <ChevronUpIcon className="w-4 h-4" /> : <ChevronDownIcon className="w-4 h-4" />}
+                {expanded ? (
+                  <ChevronUpIcon className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <ChevronDownIcon className="w-3.5 h-3.5 shrink-0" />
+                )}
               </button>
             )}
           </div>
