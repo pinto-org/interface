@@ -29,7 +29,7 @@ describe("current Auto Convert release ABI", () => {
       data,
     });
     expect(decoded.args).toEqual({
-      programId: 1,
+      autoConvertCycleId: 1,
       season: 100,
       triggeredAt: 1700000000,
       previousPauseUntilSeason: 0,

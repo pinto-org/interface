@@ -667,7 +667,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -686,7 +686,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -767,7 +767,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -786,7 +786,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -811,7 +811,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -891,7 +891,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -990,7 +990,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1131,7 +1131,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1150,7 +1150,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1169,7 +1169,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1218,7 +1218,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1273,7 +1273,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1292,7 +1292,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1317,7 +1317,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1336,7 +1336,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1361,7 +1361,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -1508,7 +1508,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -2653,7 +2653,7 @@ export const autoConvertABI = [
           },
           {
             "internalType": "uint32",
-            "name": "programId",
+            "name": "autoConvertCycleId",
             "type": "uint32"
           },
           {
@@ -2970,49 +2970,6 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "address",
-        "name": "token",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "int96[]",
-        "name": "stems",
-        "type": "int96[]"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "amounts",
-        "type": "uint256[]"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "amount",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "bdvs",
-        "type": "uint256[]"
-      }
-    ],
-    "name": "RemoveDeposits",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
         "name": "well",
         "type": "address"
       },
@@ -3191,31 +3148,6 @@ export const autoConvertABI = [
     "anonymous": false,
     "inputs": [
       {
-        "indexed": true,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "int256",
-        "name": "delta",
-        "type": "int256"
-      },
-      {
-        "indexed": false,
-        "internalType": "int256",
-        "name": "deltaRoots",
-        "type": "int256"
-      }
-    ],
-    "name": "StalkBalanceChanged",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
         "indexed": false,
         "internalType": "uint256",
         "name": "germinationSeason",
@@ -3241,43 +3173,6 @@ export const autoConvertABI = [
       }
     ],
     "name": "TotalGerminatingBalanceChanged",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "operator",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "from",
-        "type": "address"
-      },
-      {
-        "indexed": true,
-        "internalType": "address",
-        "name": "to",
-        "type": "address"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "ids",
-        "type": "uint256[]"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "values",
-        "type": "uint256[]"
-      }
-    ],
-    "name": "TransferBatch",
     "type": "event"
   },
   {
@@ -3862,11 +3757,6 @@ export const autoConvertABI = [
     "type": "error"
   },
   {
-    "inputs": [],
-    "name": "T",
-    "type": "error"
-  },
-  {
     "anonymous": false,
     "inputs": [
       {
@@ -3891,7 +3781,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -3934,7 +3824,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -3953,7 +3843,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -3972,7 +3862,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -4009,7 +3899,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -4058,7 +3948,7 @@ export const autoConvertABI = [
       {
         "indexed": true,
         "internalType": "uint32",
-        "name": "programId",
+        "name": "autoConvertCycleId",
         "type": "uint32"
       },
       {
@@ -4097,6 +3987,11 @@ export const autoConvertABI = [
   {
     "inputs": [],
     "name": "Stable2OutsideDomain",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "T",
     "type": "error"
   },
   {

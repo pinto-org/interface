@@ -47,6 +47,8 @@ function mockChain(
     meanScaled?: bigint;
     emaSeason?: number;
     grownAdjustment?: bigint;
+    eligibleGrownAdjustment?: bigint;
+    missingEligibleGrownSelector?: boolean;
   } = {},
 ) {
   const abi = [...autoConvertABI, ...redemptionViews];
@@ -68,6 +70,9 @@ function mockChain(
             case "facetAddress":
               output = [
                 options.legacy ||
+                (options.missingEligibleGrownSelector &&
+                  decoded.args?.[0] ===
+                    toFunctionSelector("eligibleGrownStalkForDeposit(address,address,int96)")) ||
                 (options.missingPairedSelector &&
                   decoded.args?.[0] ===
                     toFunctionSelector(
@@ -90,6 +95,12 @@ function mockChain(
               break;
             case "getSiloRedemptionEmaState":
               output = [options.meanScaled ?? 1_000_000_000_000_000_000n, 24, 36, options.emaSeason ?? 200];
+              break;
+            case "eligibleGrownStalkForDeposit":
+              output = [
+                (100n - (decoded.args![2] as bigint)) * 100n +
+                  (options.eligibleGrownAdjustment ?? options.grownAdjustment ?? 0n),
+              ];
               break;
             case "grownStalkForDeposit":
               output = [(100n - (decoded.args![2] as bigint)) * 100n + (options.grownAdjustment ?? 0n)];
@@ -392,6 +403,7 @@ test("legacy deferred initialization stays closed across gauge-skipped Seasons, 
     assert.equal(waiting.enabled, false);
     assert.equal(waiting.deposits.length, 0);
     assert.equal(waiting.ema?.lastSeason, emaSeason);
+    assert.equal(chain.calls.includes("eligibleGrownStalkForDeposit"), false);
     assert.equal(chain.calls.includes("grownStalkForDeposit"), false);
     await assert.rejects(
       quoteRedemption(chain.client, waiting, { stems: [-7n], amounts: [1n], amount: 1n }),
@@ -412,6 +424,31 @@ test("legacy deferred initialization stays closed across gauge-skipped Seasons, 
   assert.equal(disabled.warmingUp, false, "a disabled Well is not a warming-up Well");
 });
 
+test("audit #13: uses eligibleGrownStalkForDeposit when deployed and falls back cleanly on legacy builds", async () => {
+  // When eligibleGrownStalkForDeposit is lower than grownStalkForDeposit (excluding split-rounding surplus),
+  // stem 76 (raw grown 2400 / bdv 100 == 24) drops below threshold 24 and must be marked ineligible.
+  const modern = mockChain({ eligibleGrownAdjustment: -100n, grownAdjustment: 0n });
+  const snap = await readRedemptionSnapshot(modern.client, request);
+  assert.ok(modern.calls.includes("eligibleGrownStalkForDeposit"));
+  assert.ok(!modern.calls.includes("grownStalkForDeposit"));
+  assert.deepEqual(
+    snap.deposits.map((d) => [d.stem, d.eligible]),
+    [
+      [-7n, true],
+      [76n, false],
+      [77n, false],
+      [99n, false],
+    ],
+  );
+
+  // Older intermediate builds without eligibleGrownStalkForDeposit fall back to grownStalkForDeposit.
+  const fallback = mockChain({ missingEligibleGrownSelector: true });
+  const fallbackSnap = await readRedemptionSnapshot(fallback.client, request);
+  assert.ok(!fallback.calls.includes("eligibleGrownStalkForDeposit"));
+  assert.ok(fallback.calls.includes("grownStalkForDeposit"));
+  assert.equal(fallbackSnap.deposits[1].eligible, true);
+});
+
 test("current release is spendable immediately and stays open across gauge-skipped Seasons", async () => {
   for (const emaSeason of [200, 201, 202, 205]) {
     const chain = mockChain({ threshold: 24n, emaSeason });
@@ -422,6 +459,6 @@ test("current release is spendable immediately and stays open across gauge-skipp
     const selection = selectRedemptionDeposits(snapshot.deposits, 90n);
     assert.equal(selection.amount, 90n);
     assert.equal(await quoteRedemption(chain.client, snapshot, selection), 900n);
-    assert.equal(chain.calls.includes("grownStalkForDeposit"), true);
+    assert.equal(chain.calls.includes("eligibleGrownStalkForDeposit"), true);
   }
 });

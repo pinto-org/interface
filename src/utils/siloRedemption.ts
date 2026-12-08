@@ -5,6 +5,7 @@ import { getBlock, readContract } from "viem/actions";
 export const redemptionViews = parseAbi([
   "function facetAddress(bytes4 selector) view returns(address)",
   "function getTokenDepositsForAccount(address account,address token) view returns((address token,uint256[] depositIds,(uint128 amount,uint128 bdv)[] tokenDeposits))",
+  "function eligibleGrownStalkForDeposit(address account,address token,int96 stem) view returns(uint256)",
   "function grownStalkForDeposit(address account,address token,int96 stem) view returns(uint256)",
   "function getGerminatingStem(address token) view returns(int96)",
   "function tokens() view returns(address[])",
@@ -95,7 +96,7 @@ export async function readRedemptionSnapshot(
       warmingUp: enabled && threshold === 0n && meanScaled === 0n && configuredSeasons > 0,
     };
   const token = request.kind === "pinto" ? request.pinto : request.well;
-  const [crates, germinatingStem, tokens] = await Promise.all([
+  const [crates, germinatingStem, tokens, eligibleGrownFacet] = await Promise.all([
     readContract(client, {
       ...options,
       abi: redemptionViews,
@@ -109,7 +110,15 @@ export async function readRedemptionSnapshot(
       abi: redemptionViews,
       functionName: "tokens",
     }),
+    readContract(client, {
+      ...options,
+      abi: redemptionViews,
+      functionName: "facetAddress",
+      args: [toFunctionSelector("eligibleGrownStalkForDeposit(address,address,int96)")],
+    }),
   ]);
+  const grownStalkFn =
+    eligibleGrownFacet !== zeroAddress ? "eligibleGrownStalkForDeposit" : "grownStalkForDeposit";
   if (tokens.length !== 2 || tokens[0].toLowerCase() !== request.pinto.toLowerCase())
     throw new Error("Unsupported fee-exempt Well");
   if (crates.token.toLowerCase() !== token.toLowerCase() || crates.depositIds.length !== crates.tokenDeposits.length)
@@ -118,14 +127,14 @@ export async function readRedemptionSnapshot(
     crates.depositIds.map(async (id, i) => {
       const stem = BigInt.asIntN(96, id);
       const { amount, bdv } = crates.tokenDeposits[i];
-      // The getter includes exact signed grown-Stalk adjustments. Stem age alone
-      // can incorrectly accept or reject deposits after conversions/transfers.
+      // Use eligibleGrownStalkForDeposit (excludes unearned split-rounding surplus per audit #13)
+      // when deployed; fall back to grownStalkForDeposit on older intermediate builds.
       const grown =
         bdv > 0n && stem < germinatingStem
           ? await readContract(client, {
               ...options,
               abi: redemptionViews,
-              functionName: "grownStalkForDeposit",
+              functionName: grownStalkFn,
               args: [request.account, token, stem],
             })
           : 0n;

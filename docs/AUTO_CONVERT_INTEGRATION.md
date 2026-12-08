@@ -74,3 +74,11 @@ envelope, including failure rollback, rather than executing its inner cuts alone
 Rebuild and rehearse the unsigned release from this revision. Earlier November
 bundles and fork runs are historical evidence for their superseded builds;
 unchanged CREATE addresses do not establish unchanged runtime bytecode.
+
+## Audit Fixes Sync (December 2026)
+
+Synced against `protocol-audit-combined` (`codex/audit-fixes-combined`):
+- Renamed `programId` → `autoConvertCycleId` across `IAutoConvert.State` and all AutoConvert events.
+- Audit #13: `readRedemptionSnapshot` now queries `SiloGettersFacet.eligibleGrownStalkForDeposit` (excluding unearned split-rounding surplus) when deployed, falling back to `grownStalkForDeposit` on older intermediate builds.
+- Audit #95: `useAutoConvertData` checks each tracked Well's live `tradingFlow().invalidity` against the opening snapshot so mid-Season flow-meter invalidation displays fail-closed Outflow Pause immediately before Sunrise.
+- Added live AutoConvert status, Chill Factor/warm-up progress, stopped/paused/reset/outflow/ended diagnostics, peg-restored completion state, per-Well priority/queue/plan inspection, and Season history timeline across Overview, Silo, Silo Token, Seasons panel, Deposits table/dialog, and Data Explorer (`/explorer/auto-convert`).
