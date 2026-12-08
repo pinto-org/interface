@@ -77,6 +77,27 @@ type HistoryCacheEntry = {
 
 const historyLogCache = new Map<string, HistoryCacheEntry>();
 
+async function getAnvilForkFloorBlock(client: Client): Promise<bigint | null> {
+  try {
+    const info = (await client.request({
+      method: "anvil_nodeInfo" as never,
+      params: [] as never,
+    })) as { forkConfig?: { forkBlockNumber?: number | string } } | null;
+    const forkNum = info?.forkConfig?.forkBlockNumber;
+    if (forkNum !== undefined && forkNum !== null) {
+      const parsed = BigInt(forkNum);
+      if (parsed >= 0n) {
+        // Anvil forwards eth_getLogs at/below forkBlockNumber to the upstream fork RPC.
+        // Starting at forkBlockNumber + 1 keeps all local-fork scans in local Anvil state.
+        return parsed + 1n;
+      }
+    }
+  } catch {
+    // Non-Anvil local node — fall back to standard lookback window.
+  }
+  return null;
+}
+
 async function fetchAutoConvertLogsRange(
   client: Client,
   diamond: Address,
@@ -354,7 +375,20 @@ export async function readAutoConvertHistory(
   const isLocal = chainId === 1337 || chainId === 31337 || chainId === 41337;
   const lookback = isLocal ? 100_000n : 20_000n;
   const chunkSize = isLocal ? 50_000n : 2_000n;
-  const targetFrom = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
+  let targetFrom = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
+  if (isLocal) {
+    const forkFloor = await getAnvilForkFloorBlock(client);
+    if (forkFloor !== null && forkFloor > targetFrom) {
+      targetFrom = forkFloor;
+    }
+  }
+  if (targetFrom > latestBlock.number) {
+    return {
+      rows: [],
+      scannedFromBlock: targetFrom,
+      scannedToBlock: latestBlock.number,
+    };
+  }
   const cacheKey = `${chainId}:${diamond.toLowerCase()}`;
 
   const cached = historyLogCache.get(cacheKey);
