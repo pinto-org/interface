@@ -62,6 +62,7 @@ interface SeasonsButtonPanel {
   autoConvert: AutoConvertSnapshot | null;
   autoConvertBySeason: Map<number, SeasonAutoConvertSummary>;
   hasAutoConvert: boolean;
+  onClose: () => void;
 }
 
 const deriveTextStyles = textConfig.methods.variant;
@@ -79,6 +80,7 @@ const PanelContent = ({
   autoConvert,
   autoConvertBySeason,
   hasAutoConvert,
+  onClose,
 }: SeasonsButtonPanel) => {
   const { getEvaluationParametersWithSeason } = evaluationParams;
 
@@ -170,6 +172,11 @@ const PanelContent = ({
                 <span className="pinto-xs text-pinto-secondary">{autoConvert.status.headline}</span>
                 <Link
                   to="/explorer/auto-convert"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      onClose();
+                    }
+                  }}
                   className="pinto-xs text-pinto-green-4 hover:underline ml-auto whitespace-nowrap"
                 >
                   Details →
@@ -521,6 +528,9 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
         autoConvert={autoConvert}
         autoConvertBySeason={autoConvertBySeason}
         hasAutoConvert={hasAutoConvert}
+        onClose={() => {
+          if (isOpen) handleTogglePanel();
+        }}
       />
     </Panel>
   );

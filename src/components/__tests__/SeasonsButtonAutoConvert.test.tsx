@@ -7,11 +7,12 @@ import { type Root, createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+let mockAutoConvertData: unknown = null;
 let mockHistory: AutoConvertSeasonHistoryRow[] = [];
 let mockFieldSeasons: number[] = [17286, 17285, 17284];
 
 vi.mock("@/state/useAutoConvertData", () => ({
-  useAutoConvertData: () => ({ data: null, history: mockHistory, isLoading: false, isError: false }),
+  useAutoConvertData: () => ({ data: mockAutoConvertData, history: mockHistory, isLoading: false, isError: false }),
 }));
 vi.mock("@/state/useSunData", () => ({
   useSeason: () => 17286,
@@ -65,6 +66,7 @@ describe("SeasonsButton AutoConvert column", () => {
   let root: Root;
 
   beforeEach(() => {
+    mockAutoConvertData = null;
     mockHistory = [];
     mockFieldSeasons = [17286, 17285, 17284];
     container = document.createElement("div");
@@ -123,5 +125,33 @@ describe("SeasonsButton AutoConvert column", () => {
     expect(container.textContent).toContain("Converted");
     expect(container.textContent).toContain("0 PDV");
     expect(container.textContent).toContain("Active");
+  });
+
+  it("closes the Seasons dropdown when clicking the AutoConvert Details link", () => {
+    const togglePanel = vi.fn();
+    mockAutoConvertData = {
+      supported: true,
+      state: { configured: true },
+      status: {
+        phase: "active",
+        tone: "green",
+        badgeLabel: "Active",
+        shortLabel: "Active",
+        headline: "AutoConvert is active",
+      },
+    };
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={togglePanel} />
+        </MemoryRouter>,
+      );
+    });
+    const detailsLink = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.includes("Details"));
+    expect(detailsLink).toBeTruthy();
+    act(() => {
+      detailsLink?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+    });
+    expect(togglePanel).toHaveBeenCalledTimes(1);
   });
 });
