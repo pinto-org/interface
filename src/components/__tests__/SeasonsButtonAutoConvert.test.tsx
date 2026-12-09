@@ -166,10 +166,16 @@ describe("SeasonsButton AutoConvert column", () => {
     });
     const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
     expect(headers).toContain("Pinto Price");
+    expect(headers).toContain("Crop Ratio");
     expect(headers).toContain("AutoConvert");
-    expect(headers).not.toContain("Pinto Supply");
+    expect(headers).toContain("Total Soil");
+    expect(headers).toContain("Max Temperature");
+    expect(headers).not.toContain("New Pinto");
     const bodyText = container.querySelector("tbody")?.textContent ?? "";
     expect(bodyText).not.toContain("Pinto Price");
+    expect(bodyText).not.toContain("Crop Ratio");
+    expect(bodyText).not.toContain("Total Soil");
+    expect(bodyText).not.toContain("Max Temperature");
     expect(container.textContent).toContain("1,235 PDV");
     expect(container.textContent).toContain("$48.39");
     expect(container.textContent).toContain("(+0.24%)");
@@ -193,7 +199,7 @@ describe("SeasonsButton AutoConvert column", () => {
     });
     const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
     expect(headers).toContain("Pinto Price");
-    expect(headers).toContain("Pinto Supply");
+    expect(headers).toContain("New Pinto");
     expect(container.textContent).toContain("500");
   });
 

@@ -286,22 +286,84 @@ const PanelContent = ({
       <CardContent className="px-4 overflow-clip min-h-0">
         <ScrollArea className="h-full -mx-4">
           <Table
-            className={`border-separate border-spacing-x-3 border-spacing-y-8 -mt-8 ${tableMinWidthClass} sm:w-full`}
+            className={`border-separate border-spacing-x-3 border-spacing-y-5 -mt-5 ${tableMinWidthClass} sm:w-full`}
           >
             <TableHeader className="[&_tr]:border-0 bg-transparent">
               <TableRow className="border-0 bg-transparent">
-                <TableHead className={cn("w-[9%] p-0", smTextStyles)}>Season</TableHead>
-                <TableHead className={cn("text-right w-[16%] p-0", smTextStyles)}>Pinto Price</TableHead>
+                <TableHead className={cn("w-[9%] p-0 whitespace-nowrap", smTextStyles)}>Season</TableHead>
+                <TableHead className={cn("text-right w-[15%] p-0 whitespace-nowrap", smTextStyles)}>
+                  Pinto Price
+                </TableHead>
                 {hasNewSupply && (
-                  <TableHead className={cn("text-right w-[13%] p-0", smTextStyles)}>Pinto Supply</TableHead>
+                  <TableHead className={cn("text-right w-[12%] p-0 whitespace-nowrap", smTextStyles)}>
+                    New Pinto
+                  </TableHead>
                 )}
-                {hasFloodOrRain && <TableHead className={cn("text-left w-[14%] p-0")}> </TableHead>}
-                <TableHead className={cn("text-right w-[17%] p-0", smTextStyles)}>Silo Adjustments</TableHead>
+                {hasFloodOrRain && <TableHead className={cn("text-left w-[12%] p-0")}> </TableHead>}
+                <TableHead className={cn("text-right w-[16%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Crop Ratio</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="text-left font-normal">
+                          The Crop Ratio represents the comparative Seed reward between Pinto and the LP token with the
+                          most Seeds. <br /> For example, if the Crop Ratio is 50%, the Seed reward for Pinto is half
+                          the reward of the LP token with the most <br /> Seeds. The Crop Ratio can vary between{" "}
+                          {minBeanMaxLpGpPerBdvRatio
+                            ? formatter.pct(minBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
+                            : "--%"}{" "}
+                          and{" "}
+                          {maxBeanMaxLpGpPerBdvRatio
+                            ? formatter.pct(maxBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
+                            : "--%"}
+                          .
+                        </div>
+                      }
+                    />
+                  </span>
+                </TableHead>
                 {hasAutoConvert && (
-                  <TableHead className={cn("text-right w-[17%] p-0", smTextStyles)}>AutoConvert</TableHead>
+                  <TableHead className={cn("text-right w-[18%] p-0 whitespace-nowrap", smTextStyles)}>
+                    AutoConvert
+                  </TableHead>
                 )}
-                <TableHead className={cn("text-right w-[28%] p-0", smTextStyles)} colSpan={2}>
-                  Field Adjustments
+                <TableHead className={cn("text-right w-[14%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Total Soil</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="font-normal">
+                          <div className="pinto-sm text-left">
+                            Soil is the total number of Pinto that can be lent (Sown).
+                          </div>
+                          <div className="pinto-sm text-left text-pinto-light">
+                            When the Pinto price is less than $1, the amount of Soil issued is roughly equal to the
+                            amount of excess Pinto.
+                          </div>
+                        </div>
+                      }
+                    />
+                  </span>
+                </TableHead>
+                <TableHead className={cn("text-right w-[16%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Max Temperature</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="font-normal">
+                          <div className="pinto-sm text-left">
+                            Temperature is the interest rate for lending (Sowing) Pinto.
+                          </div>
+                          <div className="pinto-sm text-pinto-light text-left">
+                            Sown Pinto are burned, reducing the Pinto supply.
+                          </div>
+                        </div>
+                      }
+                    />
+                  </span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -399,19 +461,16 @@ const PanelContent = ({
                       )}
                     </TableCell>
                     {/**
-                     * Pinto Supply (hidden when no new Pinto supply occurred across visible seasons)
+                     * New Pinto (hidden when no new Pinto supply occurred across visible seasons)
                      */}
                     {hasNewSupply && (
-                      <TableCell className="p-0 relative">
-                        <div className="flex flex-col items-end gap-y-0.5">
-                          <div
-                            className={`inline-flex gap-1 items-center pinto-sm ${mints.gt(0) ? "text-pinto-green-4" : ""}`}
-                          >
-                            {mints.gt(0) && <span>+</span>}
-                            <IconImage size={4} src={pintoIcon} />
-                            <span>{formatter.noDec(totalMint)}</span>
-                          </div>
-                          <div className="pinto-xs text-pinto-light">New Pinto</div>
+                      <TableCell className="text-right p-0 relative">
+                        <div
+                          className={`inline-flex gap-1 items-center justify-end pinto-body leading-tight whitespace-nowrap ${mints.gt(0) ? "text-pinto-green-4" : ""}`}
+                        >
+                          {mints.gt(0) && <span>+</span>}
+                          <IconImage size={4} src={pintoIcon} />
+                          <span>{formatter.noDec(totalMint)}</span>
                         </div>
                       </TableCell>
                     )}
@@ -438,42 +497,20 @@ const PanelContent = ({
                       </TableCell>
                     )}
                     {/**
-                     * Silo Adjustments
+                     * Crop Ratio
                      */}
-                    <TableCell className="text-black font-[400] text-[1rem] text-right p-0">
+                    <TableCell className="text-black font-[400] text-right p-0">
                       <div className="flex flex-col items-end gap-y-0.5">
-                        <div className="pinto-sm inline-flex gap-2 justify-end">
+                        <div className="pinto-body leading-tight whitespace-nowrap">
                           {formatter.pct(cropRatios?.[i]?.ratio, { minDecimals: 2, maxDecimals: 2 })}
-                          <span className="text-pinto-gray-4">
-                            {`(${formatter.pct(cropRatios?.[i]?.delta, {
-                              showPositiveSign: true,
-                              showPlusOnZero: true,
-                              minDecimals: 2,
-                              maxDecimals: 2,
-                            })})`}
-                          </span>
                         </div>
-                        <div className="pinto-xs text-pinto-light inline-flex gap-0.5 items-center justify-end">
-                          Crop Ratio
-                          <TooltipSimple
-                            variant="gray"
-                            content={
-                              <div>
-                                The Crop Ratio represents the comparative Seed reward between Pinto and the LP token
-                                with the most Seeds. <br /> For example, if the Crop Ratio is 50%, the Seed reward for
-                                Pinto is half the reward of the LP token with the most <br /> Seeds. The Crop Ratio can
-                                vary between{" "}
-                                {minBeanMaxLpGpPerBdvRatio
-                                  ? formatter.pct(minBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
-                                  : "--%"}{" "}
-                                and{" "}
-                                {maxBeanMaxLpGpPerBdvRatio
-                                  ? formatter.pct(maxBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
-                                  : "--%"}
-                                .
-                              </div>
-                            }
-                          />
+                        <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">
+                          {`(${formatter.pct(cropRatios?.[i]?.delta, {
+                            showPositiveSign: true,
+                            showPlusOnZero: true,
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                          })})`}
                         </div>
                       </div>
                     </TableCell>
@@ -495,10 +532,10 @@ const PanelContent = ({
                             const hasImpact = ac.priceDeltaPct !== undefined;
                             return (
                               <div className="flex flex-col items-end gap-y-0.5">
-                                <div className="pinto-sm text-pinto-green-4 whitespace-nowrap">
+                                <div className="pinto-body leading-tight text-pinto-green-4 whitespace-nowrap">
                                   {formatPdv6(ac.bdvConverted)} PDV
                                 </div>
-                                <div className="pinto-xs text-pinto-light whitespace-nowrap inline-flex items-center gap-1 justify-end">
+                                <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap inline-flex items-center gap-1 justify-end">
                                   {hasUsd || hasImpact ? (
                                     <>
                                       {hasUsd && <span>{formatUsd6(effectiveUsd6)}</span>}
@@ -526,8 +563,10 @@ const PanelContent = ({
                           if (ac?.active) {
                             return (
                               <div className="flex flex-col items-end gap-y-0.5">
-                                <div className="pinto-sm text-pinto-secondary whitespace-nowrap">0 PDV</div>
-                                <div className="pinto-xs text-pinto-light whitespace-nowrap">Active</div>
+                                <div className="pinto-body leading-tight text-pinto-secondary whitespace-nowrap">
+                                  0 PDV
+                                </div>
+                                <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">Active</div>
                               </div>
                             );
                           }
@@ -535,62 +574,32 @@ const PanelContent = ({
                         })()}
                       </TableCell>
                     )}
-                    {/* field adjustments */}
-                    <TableCell className={cn("text-right p-0", smTextStyles)}>
-                      <div className="flex flex-row gap-2 sm:gap-2 justify-end">
-                        <div className="flex flex-col w-[30%] gap-y-0.5">
-                          <div className="pinto-sm flex justify-end">{formatter.noDec(snapshot.issuedSoil)}</div>
-                          <span className="inline-flex gap-0.5 items-center justify-end">
-                            <span className="pinto-xs text-pinto-light">Total Soil</span>
-                            <TooltipSimple
-                              variant="gray"
-                              content={
-                                <>
-                                  <div className="pinto-sm text-left">
-                                    Soil is the total number of Pinto that can be lent (Sown).
-                                  </div>
-                                  <div className="pinto-sm text-left text-pinto-light">
-                                    When the Pinto price is less than $1, the amount of Soil issued is roughly equal to
-                                    the amount of excess Pinto.
-                                  </div>
-                                </>
-                              }
-                            />
-                          </span>
+                    {/**
+                     * Total Soil
+                     */}
+                    <TableCell className="text-right p-0">
+                      <div className="pinto-body leading-tight whitespace-nowrap">
+                        {formatter.noDec(snapshot.issuedSoil)}
+                      </div>
+                    </TableCell>
+                    {/**
+                     * Max Temperature
+                     */}
+                    <TableCell className="text-right p-0">
+                      <div className="flex flex-col items-end gap-y-0.5">
+                        <div className="pinto-body leading-tight whitespace-nowrap">
+                          {formatter.pct(snapshot.temperature, {
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                          })}
                         </div>
-                        <div className="flex flex-col w-[50%] gap-y-0.5 ml-4 sm:ml-2">
-                          <span className="inline-flex gap-2 justify-end">
-                            <div className="pinto-sm flex justify-end">
-                              {formatter.pct(snapshot.temperature, {
-                                minDecimals: 2,
-                                maxDecimals: 2,
-                              })}
-                            </div>
-                            <div className="pinto-sm text-pinto-light">
-                              {`(${formatter.pct(snapshot.deltaTemperature, {
-                                minDecimals: 2,
-                                maxDecimals: 2,
-                                showPositiveSign: true,
-                                showPlusOnZero: true,
-                              })})`}
-                            </div>
-                          </span>
-                          <div className="pinto-xs text-pinto-light inline-flex gap-0.5 items-center justify-end">
-                            Max Temperature
-                            <TooltipSimple
-                              variant="gray"
-                              content={
-                                <>
-                                  <div className="pinto-sm text-left">
-                                    Temperature is the interest rate for lending (Sowing) Pinto .
-                                  </div>
-                                  <div className="pinto-sm text-pinto-light text-left">
-                                    Sown Pinto are burned, reducing the Pinto supply.
-                                  </div>
-                                </>
-                              }
-                            />
-                          </div>
+                        <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">
+                          {`(${formatter.pct(snapshot.deltaTemperature, {
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                            showPositiveSign: true,
+                            showPlusOnZero: true,
+                          })})`}
                         </div>
                       </div>
                     </TableCell>
