@@ -291,7 +291,7 @@ const PanelContent = ({
             <TableHeader className="[&_tr]:border-0 bg-transparent">
               <TableRow className="border-0 bg-transparent">
                 <TableHead className={cn("w-[9%] p-0", smTextStyles)}>Season</TableHead>
-                <TableHead className={cn("text-right w-[18%] p-0", smTextStyles)}>Price</TableHead>
+                <TableHead className={cn("text-right w-[16%] p-0", smTextStyles)}>Pinto Price</TableHead>
                 {hasNewSupply && (
                   <TableHead className={cn("text-right w-[13%] p-0", smTextStyles)}>Pinto Supply</TableHead>
                 )}
@@ -385,15 +385,14 @@ const PanelContent = ({
                     <TableCell className="text-right p-0">
                       {seasonPrice !== undefined ? (
                         <div className="flex flex-col items-end gap-y-0.5">
-                          <div className="pinto-sm inline-flex gap-1.5 justify-end whitespace-nowrap">
-                            <span>{formatSeasonPrice(seasonPrice)}</span>
-                            {priceDeltaPct !== undefined && (
-                              <span className="text-pinto-light" title={priceDeltaTitle}>
-                                ({formatSeasonDeltaPct(priceDeltaPct)})
-                              </span>
-                            )}
+                          <div className="pinto-body leading-tight whitespace-nowrap">
+                            {formatSeasonPrice(seasonPrice)}
                           </div>
-                          <div className="pinto-xs text-pinto-light whitespace-nowrap">Pinto Price</div>
+                          {priceDeltaPct !== undefined && (
+                            <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap" title={priceDeltaTitle}>
+                              ({formatSeasonDeltaPct(priceDeltaPct)})
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <span className="pinto-sm text-pinto-light">—</span>

@@ -165,9 +165,11 @@ describe("SeasonsButton AutoConvert column", () => {
       );
     });
     const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
-    expect(headers).toContain("Price");
+    expect(headers).toContain("Pinto Price");
     expect(headers).toContain("AutoConvert");
     expect(headers).not.toContain("Pinto Supply");
+    const bodyText = container.querySelector("tbody")?.textContent ?? "";
+    expect(bodyText).not.toContain("Pinto Price");
     expect(container.textContent).toContain("1,235 PDV");
     expect(container.textContent).toContain("$48.39");
     expect(container.textContent).toContain("(+0.24%)");
@@ -190,7 +192,7 @@ describe("SeasonsButton AutoConvert column", () => {
       );
     });
     const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
-    expect(headers).toContain("Price");
+    expect(headers).toContain("Pinto Price");
     expect(headers).toContain("Pinto Supply");
     expect(container.textContent).toContain("500");
   });
