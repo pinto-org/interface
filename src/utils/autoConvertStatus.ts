@@ -243,6 +243,7 @@ export interface AutoConvertSeasonHistoryRow {
   outcome?: number;
   reason?: number;
   bdvConverted: bigint;
+  valueUsd?: bigint;
   cumulativeBdvConverted?: bigint;
   wellCount?: number;
   targetPriceWad?: bigint;

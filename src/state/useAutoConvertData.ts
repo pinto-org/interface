@@ -261,9 +261,12 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
         if (!plan) break;
         const preWad = BigInt((plan.currentPriceWad as bigint | number | undefined) ?? 0n);
         const postWad = BigInt((plan.postPriceWad as bigint | number | undefined) ?? 0n);
-        if (preWad <= 0n || postWad <= 0n) break;
-        getOrCreate(season, cycleId, blockNumber, txHash);
         const valueUsd = BigInt((plan.valueUsd as bigint | number | undefined) ?? 0n);
+        const row = getOrCreate(season, cycleId, blockNumber, txHash);
+        if (valueUsd > 0n) {
+          row.valueUsd = (row.valueUsd ?? 0n) + valueUsd;
+        }
+        if (preWad <= 0n || postWad <= 0n) break;
         const bdvConverted = BigInt((args.bdvConverted as bigint | number | undefined) ?? 0n);
         const weight = valueUsd > 0n ? valueUsd : bdvConverted > 0n ? bdvConverted : 1n;
         const key = `${cycleId}:${season}`;

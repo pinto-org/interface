@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { TokenValue } from "@/classes/TokenValue";
-import SeasonsButton, { buildAutoConvertBySeason } from "@/components/nav/SeasonsButton";
+import SeasonsButton, {
+  buildAutoConvertBySeason,
+  formatSeasonDeltaPct,
+  formatSeasonPrice,
+} from "@/components/nav/SeasonsButton";
 import type { AutoConvertSeasonHistoryRow } from "@/utils/autoConvertStatus";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -10,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let mockAutoConvertData: unknown = null;
 let mockHistory: AutoConvertSeasonHistoryRow[] = [];
 let mockFieldSeasons: number[] = [17286, 17285, 17284];
+let mockSupplyPrices: Record<number, number> = {
+  17286: 0.0392,
+  17285: 0.0391,
+  17284: 0.0393,
+};
+let mockRewardBeansBySeason: Record<number, number> = {};
 
 vi.mock("@/state/useAutoConvertData", () => ({
   useAutoConvertData: () => ({ data: mockAutoConvertData, history: mockHistory, isLoading: false, isError: false }),
@@ -41,11 +51,13 @@ vi.mock("@/state/useSupplySnapshots", () => ({
   default: () => ({
     data: mockFieldSeasons.map((season) => ({
       season,
-      rewardBeans: TokenValue.ZERO,
+      price: mockSupplyPrices[season],
+      rewardBeans: TokenValue.fromHuman(mockRewardBeansBySeason[season] ?? 0, 6),
       floodSiloBeans: TokenValue.ZERO,
       floodFieldBeans: TokenValue.ZERO,
       incentiveBeans: TokenValue.ZERO,
     })),
+    isLocalFork: false,
   }),
 }));
 vi.mock("@/state/useDiamondEvaluationParameters", () => ({
@@ -69,6 +81,12 @@ describe("SeasonsButton AutoConvert column", () => {
     mockAutoConvertData = null;
     mockHistory = [];
     mockFieldSeasons = [17286, 17285, 17284];
+    mockSupplyPrices = {
+      17286: 0.0392,
+      17285: 0.0391,
+      17284: 0.0393,
+    };
+    mockRewardBeansBySeason = {};
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -79,14 +97,34 @@ describe("SeasonsButton AutoConvert column", () => {
     container.remove();
   });
 
-  it("aggregates multi-cycle rows for the same season and distinguishes active vs qualifying rows", () => {
+  it("aggregates multi-cycle rows for the same season including USD value and price impact", () => {
     const map = buildAutoConvertBySeason([
-      { season: 17286, blockNumber: 1n, autoConvertCycleId: 1, outcome: 3, bdvConverted: 500_000_000n },
-      { season: 17286, blockNumber: 2n, autoConvertCycleId: 2, outcome: 3, bdvConverted: 250_000_000n },
+      {
+        season: 17286,
+        blockNumber: 1n,
+        autoConvertCycleId: 1,
+        outcome: 3,
+        bdvConverted: 500_000_000n,
+        valueUsd: 20_000_000n,
+        priceDeltaPct: 0.12,
+      },
+      {
+        season: 17286,
+        blockNumber: 2n,
+        autoConvertCycleId: 2,
+        outcome: 3,
+        bdvConverted: 250_000_000n,
+        pintoPriceUsd: 40_000n,
+        priceDeltaPct: 0.1,
+      },
       { season: 17285, blockNumber: 3n, autoConvertCycleId: 1, outcome: 0, flowStatus: 3, bdvConverted: 0n },
     ]);
-    expect(map.get(17286)).toEqual({ bdvConverted: 750_000_000n, active: true });
-    expect(map.get(17285)).toEqual({ bdvConverted: 0n, active: false });
+    const s17286 = map.get(17286);
+    expect(s17286?.bdvConverted).toBe(750_000_000n);
+    expect(s17286?.valueUsd).toBe(30_000_000n); // $20 + (250 * $0.04 = $10)
+    expect(s17286?.priceDeltaPct).toBeCloseTo(0.22012, 4);
+    expect(s17286?.active).toBe(true);
+    expect(map.get(17285)).toMatchObject({ bdvConverted: 0n, valueUsd: 0n, active: false });
   });
 
   it("hides the AutoConvert column when AutoConvert was not active in any visible season", () => {
@@ -107,9 +145,16 @@ describe("SeasonsButton AutoConvert column", () => {
     expect(headers).not.toContain("AutoConvert");
   });
 
-  it("shows the AutoConvert column with converted PDV when active in visible seasons", () => {
+  it("shows the AutoConvert column with PDV, USD value, and price impact %, and hides Pinto Supply when no mints occurred", () => {
     mockHistory = [
-      { season: 17286, blockNumber: 1n, outcome: 3, bdvConverted: 1_234_560_000n },
+      {
+        season: 17286,
+        blockNumber: 1n,
+        outcome: 3,
+        bdvConverted: 1_234_560_000n,
+        valueUsd: 48_390_000n,
+        priceDeltaPct: 0.24,
+      },
       { season: 17285, blockNumber: 2n, outcome: 3, bdvConverted: 0n },
     ];
     act(() => {
@@ -120,11 +165,43 @@ describe("SeasonsButton AutoConvert column", () => {
       );
     });
     const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
+    expect(headers).toContain("Price");
     expect(headers).toContain("AutoConvert");
+    expect(headers).not.toContain("Pinto Supply");
     expect(container.textContent).toContain("1,235 PDV");
-    expect(container.textContent).toContain("Converted");
+    expect(container.textContent).toContain("$48.39");
+    expect(container.textContent).toContain("(+0.24%)");
     expect(container.textContent).toContain("0 PDV");
     expect(container.textContent).toContain("Active");
+    // Price column with multi-decimal value and delta from previous season
+    expect(container.textContent).toContain("$0.03920");
+    expect(container.textContent).toContain("(+0.26%)");
+    expect(container.textContent).toContain("$0.03910");
+    expect(container.textContent).toContain("(-0.51%)");
+  });
+
+  it("shows the Pinto Supply column when new Pinto was minted in a visible season", () => {
+    mockRewardBeansBySeason = { 17286: 500 };
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    const headers = Array.from(container.querySelectorAll("th")).map((el) => el.textContent?.trim());
+    expect(headers).toContain("Price");
+    expect(headers).toContain("Pinto Supply");
+    expect(container.textContent).toContain("500");
+  });
+
+  it("formats season prices and signed delta percentages cleanly", () => {
+    expect(formatSeasonPrice(0.0392)).toBe("$0.03920");
+    expect(formatSeasonPrice(0.9984)).toBe("$0.9984");
+    expect(formatSeasonPrice(1.0123)).toBe("$1.0123");
+    expect(formatSeasonDeltaPct(0)).toBe("+0.00%");
+    expect(formatSeasonDeltaPct(0.256)).toBe("+0.26%");
+    expect(formatSeasonDeltaPct(-0.509)).toBe("-0.51%");
   });
 
   it("closes the Seasons dropdown when clicking the AutoConvert Details link", () => {
