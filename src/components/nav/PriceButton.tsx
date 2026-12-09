@@ -162,7 +162,7 @@ function PriceButtonPanel() {
   return (
     <div
       className="grid grid-rows-[auto_1fr_auto]"
-      style={{ maxHeight: `calc(100vh - ${renderAnnouncement ? 7.5 : 5}rem)` }}
+      style={{ maxHeight: `calc(100vh - ${renderAnnouncement ? 9 : 6.5}rem)` }}
     >
       <CardHeader className="transition-all p-0 space-y-0 sm:space-y-1.5">
         <div className="px-4 py-3 sm:p-6">
@@ -694,7 +694,7 @@ const TokenPriceMarquee = ({ tokenPrices, useTwa }: TokenPriceMarqueeProps) => {
 };
 
 const panelProps = {
-  className: "max-w-panel-price w-panel-price mt-4",
+  className: "max-w-panel-price w-panel-price top-full mt-1",
 } as const;
 
 export default PriceButton;

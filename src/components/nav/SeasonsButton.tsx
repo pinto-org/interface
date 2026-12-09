@@ -231,7 +231,7 @@ const PanelContent = ({
         : "w-[max(680px,calc(100vw-48px))]";
 
   return (
-    <div className="grid grid-rows-[auto_1fr]" style={{ height: `calc(100vh - ${renderAnnouncement ? 7.5 : 5}rem)` }}>
+    <div className="grid grid-rows-[auto_1fr]" style={{ height: `calc(100vh - ${renderAnnouncement ? 9 : 6.5}rem)` }}>
       <CardHeader className="p-0">
         <div className="flex flex-row w-full justify-between p-4 box-border gap-2">
           <div className="flex flex-col gap-2">
@@ -674,7 +674,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
       isOpen={isOpen}
       side="left"
       panelProps={{
-        className: `${hasNewSupply || hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} mt-4`,
+        className: `${hasNewSupply || hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} top-full mt-1`,
       }}
       screenReaderTitle="Seasons Panel"
       trigger={
