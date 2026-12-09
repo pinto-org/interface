@@ -1,3 +1,4 @@
+import SwapFeesBurnedPanel from "@/components/AutoConvert/SwapFeesBurnedPanel";
 import MarketPerformanceChart from "@/components/charts/MarketPerformanceChart";
 import SeasonalChart, { tabToSeasonalLookback } from "@/components/charts/SeasonalChart";
 import { TimeTab } from "@/components/charts/TimeTabs";
@@ -42,6 +43,9 @@ const PintoExplorer = () => {
         <div className="w-full sm:w-1/2">
           <MarketCapChart season={season} />
         </div>
+      </div>
+      <div className="w-full py-4">
+        <SwapFeesBurnedPanel />
       </div>
       <MarketPerformanceChart season={season} size="huge" />
     </>

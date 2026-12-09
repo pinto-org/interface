@@ -1,4 +1,5 @@
 import AutoConvertStatusPanel from "@/components/AutoConvert/AutoConvertStatusPanel";
+import SwapFeesBurnedPanel from "@/components/AutoConvert/SwapFeesBurnedPanel";
 import { Button } from "@/components/ui/Button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
@@ -524,6 +525,9 @@ export default function AutoConvertExplorer() {
 
       {/* Dedicated Chill Factor chart */}
       <ChillFactorChart rows={history} />
+
+      {/* Swap Fees Burned across PintoFeeWells */}
+      <SwapFeesBurnedPanel />
 
       {/* Season-by-season table */}
       <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white overflow-hidden">

@@ -1,0 +1,349 @@
+import TooltipSimple from "@/components/TooltipSimple";
+import IconImage from "@/components/ui/IconImage";
+import { usePriceData } from "@/state/usePriceData";
+import {
+  type FeeBurnTimeframe,
+  summarizeSwapFeesBurned,
+  useSwapFeesBurned,
+} from "@/state/useSwapFeesBurned";
+import useTokenData from "@/state/useTokenData";
+import { truncateHex } from "@/utils/format";
+import { cn } from "@/utils/utils";
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+
+const TIMEFRAME_OPTIONS: { id: FeeBurnTimeframe; label: string }[] = [
+  { id: "1D", label: "24H" },
+  { id: "1W", label: "7D" },
+  { id: "1M", label: "30D" },
+  { id: "1Y", label: "1Y" },
+  { id: "ALL", label: "All" },
+];
+
+function formatPinto6(value: bigint): string {
+  const num = Number(value) / 1e6;
+  return num.toLocaleString("en-US", {
+    minimumFractionDigits: num > 0 && num < 10 ? 2 : 0,
+    maximumFractionDigits: num > 0 && num < 10 ? 2 : 2,
+  });
+}
+
+function formatUsdFromPinto(value: bigint, pintoPriceUsd: number): string {
+  if (!Number.isFinite(pintoPriceUsd) || pintoPriceUsd <= 0) return "";
+  const usd = (Number(value) / 1e6) * pintoPriceUsd;
+  return `$${usd.toLocaleString("en-US", {
+    minimumFractionDigits: usd > 0 && usd < 1 ? 4 : 2,
+    maximumFractionDigits: usd > 0 && usd < 1 ? 4 : 2,
+  })}`;
+}
+
+export default function SwapFeesBurnedPanel() {
+  const { data, isLoading, isError } = useSwapFeesBurned();
+  const { lpTokens } = useTokenData();
+  const { price } = usePriceData();
+  const [timeframe, setTimeframe] = useState<FeeBurnTimeframe>("1M");
+  const [mode, setMode] = useState<"period" | "cumulative">("period");
+
+  const pintoPriceUsd = price ? price.toNumber() : 0;
+
+  const tokenByAddress = useMemo(() => {
+    const map = new Map<string, (typeof lpTokens)[number]>();
+    for (const t of lpTokens) {
+      map.set(t.address.toLowerCase(), t);
+    }
+    return map;
+  }, [lpTokens]);
+
+  const summaries = useMemo(() => {
+    const events = data?.events ?? [];
+    const nowSec = data?.nowSec ?? Math.floor(Date.now() / 1000);
+    return {
+      "1D": summarizeSwapFeesBurned(events, nowSec, "1D"),
+      "1W": summarizeSwapFeesBurned(events, nowSec, "1W"),
+      "1M": summarizeSwapFeesBurned(events, nowSec, "1M"),
+      "1Y": summarizeSwapFeesBurned(events, nowSec, "1Y"),
+      ALL: summarizeSwapFeesBurned(events, nowSec, "ALL"),
+    };
+  }, [data?.events, data?.nowSec]);
+
+  const activeSummary = summaries[timeframe];
+  const hasFeeWells = Boolean(data && Object.keys(data.feeBpsByWell).length > 0);
+
+  // Hide completely on legacy deployments that do not have PintoFeeWell pools.
+  if (!isLoading && !isError && !hasFeeWells) {
+    return null;
+  }
+
+  const buckets = activeSummary.buckets;
+  const values = buckets.map((b) => Number(mode === "cumulative" ? b.cumulativeAmount : b.amount) / 1e6);
+  const maxY = Math.max(...values, 1);
+
+  const width = 920;
+  const height = 200;
+  const padX = 56;
+  const padY = 18;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+
+  const toX = (i: number) =>
+    buckets.length <= 1 ? padX + innerW / 2 : padX + (i / (buckets.length - 1)) * innerW;
+  const toY = (v: number) => padY + innerH - (v / maxY) * innerH;
+  const barWidth =
+    buckets.length > 0 ? Math.max(4, Math.min(28, innerW / Math.max(buckets.length, 1) - 4)) : 12;
+
+  const linePath =
+    mode === "cumulative" && buckets.length > 0
+      ? buckets.map((_, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(values[i]).toFixed(1)}`).join(" ")
+      : "";
+
+  const formatAxis = (val: number) => {
+    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+    if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k`;
+    if (val > 0 && val < 10) return val.toFixed(2);
+    return val.toFixed(0);
+  };
+
+  const wellEntries = Object.entries(data?.feeBpsByWell ?? {}).map(([addr, bps]) => {
+    const burned = activeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
+    const sharePct =
+      activeSummary.totalPinto > 0n ? Number((burned.amount * 10_000n) / activeSummary.totalPinto) / 100 : 0;
+    return {
+      address: addr,
+      token: tokenByAddress.get(addr),
+      bps,
+      amount: burned.amount,
+      count: burned.count,
+      sharePct,
+    };
+  });
+
+  return (
+    <section
+      data-testid="swap-fees-burned-panel"
+      className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-5"
+    >
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Swap Fees Burned</span>
+            <TooltipSimple content="PintoFeeWell pools settle swap and single-sided liquidity fees by permanently burning PINTO from the pool curve. Fee-free Silo Redemptions and AutoConvert batches do not pay this fee." />
+          </div>
+          <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
+            PINTO permanently burned from swap fees across tracked PintoFeeWells
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            {TIMEFRAME_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setTimeframe(opt.id)}
+                className={cn(
+                  "h-7 px-2.5 rounded-full text-xs border transition-colors whitespace-nowrap",
+                  timeframe === opt.id
+                    ? "bg-pinto-green-4 text-white border-pinto-green-4"
+                    : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ["period", "Period"],
+                ["cumulative", "Cumulative"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMode(key)}
+                className={cn(
+                  "h-7 px-2.5 rounded-full text-xs border transition-colors whitespace-nowrap",
+                  mode === key
+                    ? "bg-pinto-primary text-white border-pinto-primary"
+                    : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {isError && (
+        <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
+          Unable to load PintoFeeBurned logs from the RPC.
+        </div>
+      )}
+
+      {/* Multi-timeframe summary strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {(
+          [
+            ["1D", "Past 24 Hours"],
+            ["1W", "Past 7 Days"],
+            ["1M", "Past 30 Days"],
+            ["1Y", "Past Year"],
+            ["ALL", "Total Burned"],
+          ] as [FeeBurnTimeframe, string][]
+        ).map(([tf, label]) => {
+          const item = summaries[tf];
+          const usdStr = formatUsdFromPinto(item.totalPinto, pintoPriceUsd);
+          const isSelected = timeframe === tf;
+          return (
+            <button
+              key={tf}
+              type="button"
+              onClick={() => setTimeframe(tf)}
+              className={cn(
+                "text-left rounded-xl border p-3 transition-colors flex flex-col gap-0.5",
+                isSelected
+                  ? "border-pinto-green-4 bg-pinto-green-1/40"
+                  : "border-pinto-gray-2 bg-pinto-off-white/60 hover:bg-pinto-gray-1/60",
+              )}
+            >
+              <div className="pinto-xs text-pinto-gray-4">{label}</div>
+              <div className="pinto-body font-medium text-pinto-primary">
+                {isLoading ? "…" : `${formatPinto6(item.totalPinto)} PINTO`}
+              </div>
+              <div className="pinto-xs text-pinto-gray-4">
+                {usdStr ? `${usdStr} · ` : ""}
+                {item.eventCount} {item.eventCount === 1 ? "burn" : "burns"}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Chart */}
+      {isLoading ? (
+        <div className="py-8 text-center pinto-sm text-pinto-gray-4">Loading swap fee burn history…</div>
+      ) : buckets.length > 0 && activeSummary.totalPinto > 0n ? (
+        <div className="w-full overflow-x-auto overscroll-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="w-full h-[200px] min-w-[540px]"
+            role="img"
+            aria-label="Swap Fees Burned Chart"
+          >
+            {[0, 0.5, 1].map((frac) => {
+              const val = maxY * frac;
+              const y = toY(val);
+              return (
+                <g key={frac}>
+                  <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
+                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
+                    {formatAxis(val)}
+                  </text>
+                </g>
+              );
+            })}
+
+            {mode === "period" ? (
+              buckets.map((b, i) => {
+                const v = values[i];
+                const x = toX(i) - barWidth / 2;
+                const y = toY(v);
+                const h = Math.max(0, padY + innerH - y);
+                const usd = formatUsdFromPinto(b.amount, pintoPriceUsd);
+                return (
+                  <rect
+                    key={`${b.startSec}:${i}`}
+                    x={x}
+                    y={y}
+                    width={barWidth}
+                    height={Math.max(h, v > 0 ? 2 : 0)}
+                    fill="#246645"
+                    rx={2}
+                  >
+                    <title>
+                      {`${b.label}: ${formatPinto6(b.amount)} PINTO burned${usd ? ` (${usd})` : ""} · ${b.count} ${
+                        b.count === 1 ? "burn" : "burns"
+                      }`}
+                    </title>
+                  </rect>
+                );
+              })
+            ) : (
+              <>
+                {linePath && <path d={linePath} fill="none" stroke="#246645" strokeWidth="2.25" />}
+                {buckets.map((b, i) => {
+                  const usd = formatUsdFromPinto(b.cumulativeAmount, pintoPriceUsd);
+                  return (
+                    <circle
+                      key={`cum:${b.startSec}:${i}`}
+                      cx={toX(i)}
+                      cy={toY(values[i])}
+                      r={buckets.length > 20 ? 2.5 : 3.5}
+                      fill="#246645"
+                    >
+                      <title>{`${b.label}: ${formatPinto6(b.cumulativeAmount)} PINTO cumulative${usd ? ` (${usd})` : ""}`}</title>
+                    </circle>
+                  );
+                })}
+              </>
+            )}
+
+            {[0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
+              .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
+              .map((idx) => (
+                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
+                  {buckets[idx].label}
+                </text>
+              ))}
+          </svg>
+        </div>
+      ) : (
+        <div className="py-8 text-center pinto-sm text-pinto-gray-4">
+          No swap fees burned in this timeframe yet.
+        </div>
+      )}
+
+      {/* Per-Well Breakdown */}
+      {wellEntries.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-pinto-gray-2/70">
+          {wellEntries.map((entry) => {
+            const label = entry.token?.name ?? truncateHex(entry.address);
+            const usd = formatUsdFromPinto(entry.amount, pintoPriceUsd);
+            return (
+              <div
+                key={entry.address}
+                className="rounded-xl border border-pinto-gray-2 bg-pinto-off-white/40 px-3.5 py-2.5 flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
+                  <div className="min-w-0">
+                    <Link
+                      to={`/silo/${entry.address}`}
+                      className="text-xs sm:text-sm font-medium text-pinto-primary hover:underline truncate block"
+                    >
+                      {label}
+                    </Link>
+                    <div className="text-[11px] text-pinto-gray-4">
+                      {(entry.bps / 100).toFixed(2)}% fee · {entry.count} {entry.count === 1 ? "burn" : "burns"}
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-xs sm:text-sm font-medium text-pinto-green-4">
+                    {formatPinto6(entry.amount)} PINTO
+                  </div>
+                  <div className="text-[11px] text-pinto-gray-4">
+                    {usd ? `${usd} · ` : ""}
+                    {entry.sharePct.toFixed(0)}%
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
