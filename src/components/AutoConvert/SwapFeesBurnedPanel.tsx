@@ -265,7 +265,7 @@ export default function SwapFeesBurnedPanel() {
               ))}
             </div>
           )}
-          <div className="w-full overflow-x-auto overscroll-auto">
+          <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
             <svg
               viewBox={`0 0 ${width} ${height}`}
               className="w-full h-[200px] min-w-[540px]"

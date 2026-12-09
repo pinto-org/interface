@@ -168,7 +168,7 @@ function AutoConvertHistoryChart({
       </div>
 
       {points.length > 0 && observedValues.length > 0 ? (
-        <div className="w-full overflow-x-auto overscroll-auto">
+        <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-[220px] min-w-[540px]"
@@ -364,7 +364,7 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
       </div>
 
       {points.length > 0 && observedChill.length > 0 ? (
-        <div className="w-full overflow-x-auto overscroll-auto">
+        <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             className="w-full h-[210px] min-w-[540px]"

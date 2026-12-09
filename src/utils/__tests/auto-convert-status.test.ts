@@ -386,6 +386,26 @@ describe("deriveAutoConvertStatus", () => {
     });
     expect(staleCycle.phase).toBe("qualifying");
   });
+
+  it("distinguishes the cycle scheduled step (e.g. 0.24%) from the protocol policy max step cap (0.25%)", () => {
+    const base = makeInput();
+    const belowCap = deriveAutoConvertStatus({
+      ...base,
+      schedule: { ...base.schedule, hourlyPriceFactor: 1_002_380_902_822_006_087n },
+      limits: { ...base.limits, maxPriceImpactBps: 24, hourlyPriceFactor: 1_002_380_902_822_006_087n },
+      pricePolicy: { maxStepBps: 25, minimumFeeBps: 25 },
+    });
+    expect(belowCap.detail).toContain("schedule 0.24%/Season, max 0.25%/Season");
+    expect(belowCap.detail).not.toContain("max step 0.24%");
+
+    const atCap = deriveAutoConvertStatus({
+      ...base,
+      schedule: { ...base.schedule, hourlyPriceFactor: 1_002_500_000_000_000_000n },
+      limits: { ...base.limits, maxPriceImpactBps: 25, hourlyPriceFactor: 1_002_500_000_000_000_000n },
+      pricePolicy: { maxStepBps: 25, minimumFeeBps: 25 },
+    });
+    expect(atCap.detail).toContain("max step 0.25%/Season");
+  });
 });
 
 describe("AutoConvert history decoding and classification", () => {

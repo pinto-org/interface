@@ -329,6 +329,7 @@ export interface DeriveAutoConvertStatusInput {
   limits: AutoConvertLimitsData;
   resetPause: AutoConvertResetPauseData;
   outflowMultiplierBps: number;
+  pricePolicy?: { maxStepBps: number; minimumFeeBps: number };
   wells: readonly AutoConvertWellSnapshot[];
   basketPlan?: {
     targetPriceWad: bigint;
@@ -448,6 +449,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     limits,
     resetPause,
     outflowMultiplierBps,
+    pricePolicy,
     wells,
     basketPlan,
     latestFlowTransition,
@@ -792,21 +794,37 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   }
 
   // 14. Active & Running!
-  const stepLabel = limits.maxPriceImpactBps > 0 ? formatBps(limits.maxPriceImpactBps) : "0.00%";
+  // `pricePolicy.maxStepBps` is the protocol's per-Season cap (e.g., 25 bps = 0.25%), while
+  // `schedule.hourlyPriceFactor` / `limits.maxPriceImpactBps` is this cycle's scheduled step (e.g., 24 bps = 0.24%).
+  const policyMaxBps = pricePolicy?.maxStepBps && pricePolicy.maxStepBps > 0 ? pricePolicy.maxStepBps : 0;
+  const scheduledStepBps =
+    schedule.hourlyPriceFactor > 1_000_000_000_000_000_000n
+      ? Number(((schedule.hourlyPriceFactor - 1_000_000_000_000_000_000n) * 10_000n + 500_000_000_000_000_000n) / 1_000_000_000_000_000_000n)
+      : limits.maxPriceImpactBps;
+  const effectiveMaxBps = policyMaxBps > 0 ? policyMaxBps : limits.maxPriceImpactBps;
+  const maxStepLabel = effectiveMaxBps > 0 ? formatBps(effectiveMaxBps) : "0.00%";
+  const scheduleStepLabel = scheduledStepBps > 0 ? formatBps(scheduledStepBps) : maxStepLabel;
+  const stepPhrase =
+    policyMaxBps > 0 && scheduledStepBps > 0 && scheduledStepBps < policyMaxBps
+      ? `schedule ${scheduleStepLabel}/Season, max ${maxStepLabel}/Season`
+      : `max step ${maxStepLabel}/Season`;
   const hasBasketPlan = Boolean(basketPlan && basketPlan.targetPriceWad > 0n);
 
   let headline = hasBasketPlan
     ? `AutoConvert is active — targeting ${formatPriceWad(basketPlan!.targetPriceWad)} next Sunrise`
     : `AutoConvert is active — next Sunrise target unavailable (schedule ref ${formatPriceUsd6(schedule.referencePriceUsd)})`;
 
-  let detail = `Max step ${stepLabel}/Season over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+  let detail =
+    policyMaxBps > 0 && scheduledStepBps > 0 && scheduledStepBps < policyMaxBps
+      ? `Scheduled ${scheduleStepLabel}/Season (max ${maxStepLabel}/Season) over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`
+      : `Max step ${maxStepLabel}/Season over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`;
 
   if (hasBasketPlan && allTargetsMet) {
     headline = `AutoConvert is active — current Well prices meet target (${formatPriceWad(basketPlan!.targetPriceWad)})`;
     detail = `No conversion is needed at current pool prices. ${formatPdv6(state.totalBdvConverted)} PDV converted so far in Cycle #${state.autoConvertCycleId}.`;
   } else if (hasBasketPlan && plannedTotalValueUsd > 0n) {
     const activeWellCount = planWells.filter((w) => w.lpAmount > 0n).length;
-    detail = `Next Sunrise plan: ~${formatUsd6(plannedTotalValueUsd)} across ${activeWellCount} ${activeWellCount === 1 ? "Well" : "Wells"} (max step ${stepLabel}/Season). Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
+    detail = `Next Sunrise plan: ~${formatUsd6(plannedTotalValueUsd)} across ${activeWellCount} ${activeWellCount === 1 ? "Well" : "Wells"} (${stepPhrase}). Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
   } else if (hasBasketPlan && anySourceExhausted) {
     detail = `Eligible LP inventory above the minimum position floor is currently exhausted. Total converted: ${formatPdv6(state.totalBdvConverted)} PDV.`;
   }

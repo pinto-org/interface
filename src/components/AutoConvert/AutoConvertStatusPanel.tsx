@@ -294,7 +294,12 @@ export default function AutoConvertStatusPanel({
                 </div>
                 {schedule.hourlyPriceFactor > 0n && (
                   <div className="text-xs text-pinto-gray-4">
-                    {schedule.durationSeasons.toString()}s duration · max {formatBps(limits.maxPriceImpactBps)}/Season
+                    {schedule.durationSeasons.toString()}s duration ·{" "}
+                    {snapshot.pricePolicy.maxStepBps > 0 &&
+                    limits.maxPriceImpactBps > 0 &&
+                    limits.maxPriceImpactBps < snapshot.pricePolicy.maxStepBps
+                      ? `${formatBps(limits.maxPriceImpactBps)}/Season (max ${formatBps(snapshot.pricePolicy.maxStepBps)})`
+                      : `max ${formatBps(snapshot.pricePolicy.maxStepBps || limits.maxPriceImpactBps)}/Season`}
                   </div>
                 )}
               </div>

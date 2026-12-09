@@ -801,6 +801,11 @@ export async function readAutoConvertSnapshot(
     warmingUp: minGrownStalkPerBdv === 0n && meanScaled === 0n && Number(configuredSeasons) > 0,
   };
 
+  const pricePolicy = {
+    maxStepBps: Number(rawPricePolicy[0]),
+    minimumFeeBps: Number(rawPricePolicy[1]),
+  };
+
   const status = deriveAutoConvertStatus({
     currentSeason,
     protocolPaused: Boolean(protocolPaused),
@@ -811,6 +816,7 @@ export async function readAutoConvertSnapshot(
     limits,
     resetPause,
     outflowMultiplierBps: Number(rawOutflowMultiplierBps),
+    pricePolicy,
     wells,
     basketPlan,
     latestFlowTransition: historyMeta?.latestFlowTransition,
@@ -833,10 +839,7 @@ export async function readAutoConvertSnapshot(
     minPositionValueUsd: rawMinPositionValue[0],
     minPositionValueConfigured: Boolean(rawMinPositionValue[1]),
     outflowMultiplierBps: Number(rawOutflowMultiplierBps),
-    pricePolicy: {
-      maxStepBps: Number(rawPricePolicy[0]),
-      minimumFeeBps: Number(rawPricePolicy[1]),
-    },
+    pricePolicy,
     basketPlan,
     wells,
     redemption,
