@@ -1,5 +1,6 @@
 import AutoConvertStatusPanel from "@/components/AutoConvert/AutoConvertStatusPanel";
 import SwapFeesBurnedPanel from "@/components/AutoConvert/SwapFeesBurnedPanel";
+import TooltipSimple from "@/components/TooltipSimple";
 import { Button } from "@/components/ui/Button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
@@ -767,8 +768,127 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   );
 }
 
+export interface FlowAllowanceExplanation {
+  title: string;
+  explanation: string;
+  crossedThreshold: boolean;
+  allowanceUsd?: bigint;
+  pauseThresholdUsd?: bigint;
+  multiplierLabel: string;
+  allowanceDiffText?: string;
+  pauseDiffText?: string;
+}
+
+export function describeFlowAllowance(
+  row: AutoConvertSeasonHistoryRow,
+  outflowMultiplierBps = 30_000,
+): FlowAllowanceExplanation {
+  const multBps = outflowMultiplierBps > 0 ? outflowMultiplierBps : 30_000;
+  const multFactor = multBps / 10_000;
+  const multiplierLabel = Number.isInteger(multFactor) ? `${multFactor}×` : `${multFactor.toFixed(2)}×`;
+  const allowanceUsd = row.allowanceUsd && row.allowanceUsd > 0n ? row.allowanceUsd : undefined;
+  const pauseThresholdUsd = allowanceUsd ? (allowanceUsd * BigInt(multBps)) / 10_000n : undefined;
+
+  if (row.adverseUsd !== undefined) {
+    const crossedAllowance = allowanceUsd !== undefined && row.adverseUsd > allowanceUsd;
+    const crossedPause = pauseThresholdUsd !== undefined && row.adverseUsd > pauseThresholdUsd;
+
+    const allowanceDiffText =
+      allowanceUsd !== undefined
+        ? crossedAllowance
+          ? `Over allowance by ${formatUsd6(row.adverseUsd - allowanceUsd)}/hr`
+          : `Within allowance (${formatUsd6(allowanceUsd - row.adverseUsd)}/hr headroom)`
+        : undefined;
+
+    const pauseDiffText =
+      pauseThresholdUsd !== undefined
+        ? crossedPause
+          ? `Crossed pause threshold by ${formatUsd6(row.adverseUsd - pauseThresholdUsd)}/hr`
+          : `Within pause limit (${formatUsd6(pauseThresholdUsd - row.adverseUsd)}/hr headroom)`
+        : undefined;
+
+    return {
+      title: crossedPause
+        ? "Outflow Pause Threshold Crossed"
+        : crossedAllowance
+          ? "Above Qualification Allowance"
+          : "Valid 24h Flow Measurement",
+      explanation: crossedPause
+        ? "Rolling 24-hour average adverse outflow exceeded the outflow pause threshold, pausing AutoConvert until flow recovers."
+        : crossedAllowance
+          ? "Rolling 24-hour adverse outflow exceeded the qualification allowance (blocking Chill Factor progress), though still below the pause threshold."
+          : row.adverseUsd === 0n
+            ? "Rolling 24-hour net trading flow was flat or net inflow ($0.00/hr adverse outflow). No threshold was crossed."
+            : "Rolling 24-hour average adverse outflow stayed within both the qualification allowance and pause threshold.",
+      crossedThreshold: crossedPause || crossedAllowance,
+      allowanceUsd,
+      pauseThresholdUsd,
+      multiplierLabel,
+      allowanceDiffText,
+      pauseDiffText,
+    };
+  }
+
+  if (row.measurementValid === false) {
+    if (row.outflowPaused) {
+      return {
+        title: "Flow Meter Invalidated (Fail-Closed Pause)",
+        explanation:
+          "A tracked Well's trading-flow meter was invalidated (for example, LP was drained to zero and reseeded). AutoConvert paused fail-closed until a clean 24-hour rolling flow window completes — this was a meter invalidation rather than an outflow-volume threshold breach.",
+        crossedThreshold: false,
+        allowanceUsd,
+        pauseThresholdUsd,
+        multiplierLabel,
+      };
+    }
+    if (row.flowStatus === 2) {
+      return {
+        title: "Sunrise Interval Out of Tolerance",
+        explanation:
+          "The time elapsed between the previous Sunrise opening and this Sunrise fell outside the allowed Sunrise interval tolerance, resetting the 24-hour rolling flow window. No outflow threshold was crossed.",
+        crossedThreshold: false,
+        allowanceUsd,
+        pauseThresholdUsd,
+        multiplierLabel,
+      };
+    }
+    if (row.flowStatus === 1) {
+      return {
+        title: "Incomplete Flow Snapshot (Missing Data)",
+        explanation:
+          "One or more tracked Wells lacked a valid opening/closing flow sample for this Season, so no 24-hour flow average could be computed. No outflow threshold was crossed.",
+        crossedThreshold: false,
+        allowanceUsd,
+        pauseThresholdUsd,
+        multiplierLabel,
+      };
+    }
+    return {
+      title: "24h Flow Window Warming Up / Incomplete",
+      explanation:
+        "No valid 24-hour rolling flow average was available yet for this Season (typically while the window refills 24 consecutive hourly samples after a Sunrise gap, reset, or configuration change). No outflow threshold was crossed.",
+      crossedThreshold: false,
+      allowanceUsd,
+      pauseThresholdUsd,
+      multiplierLabel,
+    };
+  }
+
+  return {
+    title: "Flow Observation Unavailable",
+    explanation: "No closed-interval flow observation was emitted in this Season's event log.",
+    crossedThreshold: false,
+    allowanceUsd,
+    pauseThresholdUsd,
+    multiplierLabel,
+  };
+}
+
 export default function AutoConvertExplorer() {
-  const { history, isHistoryLoading, isHistoryError, isFacetProbeError } = useAutoConvertData({ includeHistory: true });
+  const { data: snapshot, history, isHistoryLoading, isHistoryError, isFacetProbeError } = useAutoConvertData({
+    includeHistory: true,
+  });
+  const outflowMultiplierBps = snapshot?.outflowMultiplierBps ?? 30_000;
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [metric, setMetric] = useState<ChartMetric>("seasonalBdv");
   const [page, setPage] = useState(0);
@@ -910,7 +1030,33 @@ export default function AutoConvertExplorer() {
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Status / Event</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Decision / Reason</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm">Chill Factor</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">Flow / Allowance</TableHead>
+                <TableHead className="text-black font-normal text-xs sm:text-sm">
+                  <span className="inline-flex items-center gap-1">
+                    <span>Flow / Allowance</span>
+                    <TooltipSimple
+                      showOnMobile
+                      content={
+                        <div className="flex flex-col gap-1 text-xs max-w-[280px] text-left font-normal">
+                          <div className="font-medium text-pinto-primary">Rolling 24h Outflow vs. Thresholds</div>
+                          <div>
+                            Measures rolling 24-hour average hourly net PINTO selling (adverse outflow) across tracked
+                            Wells.
+                          </div>
+                          <div>
+                            <span className="font-medium text-pinto-primary">Allowance (1×):</span> Max outflow allowed
+                            while advancing Chill Factor qualification.
+                          </div>
+                          <div>
+                            <span className="font-medium text-pinto-primary">
+                              Pause Threshold ({outflowMultiplierBps / 10_000}×):
+                            </span>{" "}
+                            Exceeding this pauses AutoConvert until flow recovers.
+                          </div>
+                        </div>
+                      }
+                    />
+                  </span>
+                </TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Opening Price</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Converted PDV</TableHead>
                 <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Cumulative PDV</TableHead>
@@ -993,18 +1139,70 @@ export default function AutoConvertExplorer() {
                       )}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                      {row.adverseUsd !== undefined ? (
-                        <div>Adverse {formatUsd6(row.adverseUsd)}/hr</div>
-                      ) : row.measurementValid === false ? (
-                        <span className="text-pinto-gray-4">Measurement invalid</span>
-                      ) : (
-                        "—"
-                      )}
-                      {row.allowanceUsd !== undefined && row.allowanceUsd > 0n && (
-                        <div className="text-[11px] text-pinto-gray-4">
-                          Allow {formatUsd6(row.allowanceUsd)}/hr
-                        </div>
-                      )}
+                      {(() => {
+                        const flowInfo = describeFlowAllowance(row, outflowMultiplierBps);
+                        const hasTooltip = row.adverseUsd !== undefined || row.measurementValid === false;
+                        return (
+                          <>
+                            <div className="inline-flex items-center gap-1">
+                              {row.adverseUsd !== undefined ? (
+                                <span>Adverse {formatUsd6(row.adverseUsd)}/hr</span>
+                              ) : row.measurementValid === false ? (
+                                <span className="text-pinto-gray-4">Measurement invalid</span>
+                              ) : (
+                                "—"
+                              )}
+                              {hasTooltip && (
+                                <TooltipSimple
+                                  showOnMobile
+                                  content={
+                                    <div className="flex flex-col gap-1 text-xs max-w-[290px] whitespace-normal text-left">
+                                      <div className="font-medium text-pinto-primary">{flowInfo.title}</div>
+                                      <div className="text-pinto-gray-5">{flowInfo.explanation}</div>
+                                      {row.adverseUsd !== undefined && (
+                                        <div>
+                                          24h Avg Adverse Outflow:{" "}
+                                          <span className="font-medium text-pinto-primary">
+                                            {formatUsd6(row.adverseUsd)}/hr
+                                          </span>
+                                        </div>
+                                      )}
+                                      {flowInfo.allowanceUsd !== undefined && (
+                                        <div>
+                                          Qualification Allowance:{" "}
+                                          <span className="font-medium text-pinto-primary">
+                                            {formatUsd6(flowInfo.allowanceUsd)}/hr
+                                          </span>
+                                          {flowInfo.allowanceDiffText ? ` · ${flowInfo.allowanceDiffText}` : ""}
+                                        </div>
+                                      )}
+                                      {flowInfo.pauseThresholdUsd !== undefined && (
+                                        <div>
+                                          Pause Threshold ({flowInfo.multiplierLabel}):{" "}
+                                          <span className="font-medium text-pinto-primary">
+                                            {formatUsd6(flowInfo.pauseThresholdUsd)}/hr
+                                          </span>
+                                          {flowInfo.pauseDiffText ? ` · ${flowInfo.pauseDiffText}` : ""}
+                                        </div>
+                                      )}
+                                      {row.flowStatus !== undefined && (
+                                        <div className="text-pinto-gray-4">
+                                          Flow status: {getAutoConvertFlowStatusLabel(row.flowStatus)}
+                                        </div>
+                                      )}
+                                    </div>
+                                  }
+                                />
+                              )}
+                            </div>
+                            {row.allowanceUsd !== undefined && row.allowanceUsd > 0n && (
+                              <div className="text-[11px] text-pinto-gray-4">
+                                Allow {formatUsd6(row.allowanceUsd)}/hr
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
                       {row.pintoPriceUsd ? (

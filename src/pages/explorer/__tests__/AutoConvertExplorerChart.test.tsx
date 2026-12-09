@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import AutoConvertExplorer, { filterHistoryByTimeframe } from "@/pages/explorer/AutoConvertExplorer";
+import AutoConvertExplorer, {
+  describeFlowAllowance,
+  filterHistoryByTimeframe,
+} from "@/pages/explorer/AutoConvertExplorer";
 import type { AutoConvertSeasonHistoryRow } from "@/utils/autoConvertStatus";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -70,6 +73,10 @@ vi.mock("@/components/AutoConvert/AutoConvertStatusPanel", () => ({
 
 vi.mock("@/components/AutoConvert/SwapFeesBurnedPanel", () => ({
   default: () => <div data-testid="mock-swap-fees-panel" />,
+}));
+
+vi.mock("@/components/TooltipSimple", () => ({
+  default: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
 
 describe("AutoConvertExplorer interactive timeline chart", () => {
@@ -182,5 +189,48 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
       expect(timelineGroup?.textContent).toContain(label);
       expect(chillGroup?.textContent).toContain(label);
     }
+  });
+
+  it("explains Measurement invalid and exact threshold headroom/excess in describeFlowAllowance", () => {
+    const warming = describeFlowAllowance({
+      season: 17314,
+      blockNumber: 1n,
+      bdvConverted: 0n,
+      measurementValid: false,
+      outflowPaused: false,
+      flowStatus: 0,
+      allowanceUsd: 100_000_000n,
+    });
+    expect(warming.title).toContain("Warming Up");
+    expect(warming.explanation).toContain("No outflow threshold was crossed");
+    expect(warming.pauseThresholdUsd).toBe(300_000_000n);
+
+    const meterInvalidated = describeFlowAllowance({
+      season: 17315,
+      blockNumber: 2n,
+      bdvConverted: 0n,
+      measurementValid: false,
+      outflowPaused: true,
+      allowanceUsd: 100_000_000n,
+    });
+    expect(meterInvalidated.title).toContain("Meter Invalidated");
+    expect(meterInvalidated.explanation).toContain("rather than an outflow-volume threshold breach");
+
+    const breached = describeFlowAllowance(
+      {
+        season: 17316,
+        blockNumber: 3n,
+        bdvConverted: 0n,
+        measurementValid: true,
+        outflowPaused: true,
+        adverseUsd: 345_500_000n, // $345.50/hr
+        allowanceUsd: 100_000_000n, // $100/hr -> pause threshold $300/hr
+      },
+      30_000,
+    );
+    expect(breached.title).toBe("Outflow Pause Threshold Crossed");
+    expect(breached.crossedThreshold).toBe(true);
+    expect(breached.allowanceDiffText).toContain("Over allowance by $245.50/hr");
+    expect(breached.pauseDiffText).toContain("Crossed pause threshold by $45.50/hr");
   });
 });
