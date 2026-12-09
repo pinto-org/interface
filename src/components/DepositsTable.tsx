@@ -122,13 +122,13 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
 
     const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
 
-    const effectiveNext = Boolean(isNextForAutoConvert || queueEta?.status === "next");
+    const effectiveNext = Boolean(queueActive && (isNextForAutoConvert || queueEta?.status === "next"));
     const compactEta = formatSeasonsEtaCompact(queueEta?.estSeasonsStart, queueEta?.estSeasonsEnd);
     const fullEta =
       queueEta?.estSeasonsStart !== undefined
         ? formatSeasonsEta(queueEta.estSeasonsStart, queueEta.estSeasonsEnd)
         : undefined;
-    const showQueueBadge = Boolean(effectiveNext || queueEta);
+    const showQueueBadge = Boolean(queueActive && (effectiveNext || queueEta));
 
     return (
       <TableRow
@@ -493,7 +493,8 @@ export default function DepositsTable({
                     const isDepositDisabled = isDepositInOtherGroup(stem);
                     const isGerminating = mode === "combine" && deposit.isGerminating;
                     const isNextForAutoConvert = Boolean(
-                      autoConvertWell?.nextCandidate.available &&
+                      queueActive &&
+                        autoConvertWell?.nextCandidate.available &&
                         autoConvertWell.nextCandidate.ready &&
                         address &&
                         autoConvertWell.nextCandidate.account !== zeroAddress &&

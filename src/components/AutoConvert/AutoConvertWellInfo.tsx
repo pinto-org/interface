@@ -34,7 +34,8 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
   const minLpFormatted = formatQueueLpAmount(well.priority.minPositionLp, token.decimals);
   const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
   const isUserNext = Boolean(
-    address &&
+    isQueueActive &&
+      address &&
       well.nextCandidate.available &&
       well.nextCandidate.ready &&
       well.nextCandidate.account !== zeroAddress &&
@@ -43,12 +44,26 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
   const nextEta = isUserNext
     ? etaByStem.get(well.nextCandidate.stem.toString()) ?? earliestEligible
     : undefined;
-  const userQueueEntries = Array.from(etaByStem.values());
+  const userQueueEntries = isQueueActive ? Array.from(etaByStem.values()) : [];
   const hasOnlyGerminating =
-    !isUserNext && !earliestEligible && userQueueEntries.length > 0 && userQueueEntries.every((e) => e.status === "germinating");
+    isQueueActive &&
+    !isUserNext &&
+    !earliestEligible &&
+    userQueueEntries.length > 0 &&
+    userQueueEntries.every((e) => e.status === "germinating");
   const hasOnlyBelowFloor =
-    !isUserNext && !earliestEligible && userQueueEntries.length > 0 && userQueueEntries.every((e) => e.status === "below_floor");
-  const hasOnlyIneligible = !isUserNext && !earliestEligible && userQueueEntries.length > 0 && !hasOnlyGerminating && !hasOnlyBelowFloor;
+    isQueueActive &&
+    !isUserNext &&
+    !earliestEligible &&
+    userQueueEntries.length > 0 &&
+    userQueueEntries.every((e) => e.status === "below_floor");
+  const hasOnlyIneligible =
+    isQueueActive &&
+    !isUserNext &&
+    !earliestEligible &&
+    userQueueEntries.length > 0 &&
+    !hasOnlyGerminating &&
+    !hasOnlyBelowFloor;
 
   let planSummary = status.shortLabel;
   if (well.flowInvalidated) {
@@ -105,7 +120,7 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
         </div>
       )}
 
-      {!isUserNext && earliestEligible && (
+      {isQueueActive && !isUserNext && earliestEligible && (
         <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs sm:text-sm text-sky-950">
           Your earliest eligible deposit (stem {earliestEligible.stem}) is{" "}
           <span className="font-semibold">#{earliestEligible.queueRank}</span> in the AutoConvert priority queue for{" "}

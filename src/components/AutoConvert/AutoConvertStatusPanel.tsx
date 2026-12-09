@@ -102,8 +102,10 @@ export default function AutoConvertStatusPanel({
 
   const userIsNextSomewhere = Boolean(
     address &&
+      status.isActive &&
       wells.some(
         (w) =>
+          !w.flowInvalidated &&
           w.nextCandidate.available &&
           w.nextCandidate.ready &&
           w.nextCandidate.account !== zeroAddress &&

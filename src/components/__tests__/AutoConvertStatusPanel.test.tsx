@@ -298,8 +298,9 @@ describe("AutoConvertStatusPanel", () => {
     });
     expect(container.textContent).toContain("Stopped — Reset Pause");
     expect(container.textContent).toContain("15 more Seasons");
-    // Suppresses hypothetical positive Next Sunrise Plan USD while paused
+    // Suppresses hypothetical positive Next Sunrise Plan USD and queue alerts while paused
     expect(container.textContent).not.toContain("~$975.00");
+    expect(container.textContent).not.toContain("Your deposit is next in queue");
 
     const aboutToStart = makeSnapshot({
       state: { ...base.state, totalBdvConverted: 0n, lastUsedObservationSeason: 0 },
@@ -315,6 +316,7 @@ describe("AutoConvertStatusPanel", () => {
     });
     expect(container.textContent).toContain("About to Start");
     expect(container.textContent).toContain("22 / 24");
+    expect(container.textContent).not.toContain("Your deposit is next in queue");
 
     const completed = makeSnapshot({
       flow: { ...base.flow, counter: { ...base.flow.counter, activated: false, eligibility: 0n } },
@@ -330,5 +332,6 @@ describe("AutoConvertStatusPanel", () => {
     });
     expect(container.textContent).toContain("Completed — Peg Restored");
     expect(container.textContent).toContain("50,000 PDV");
+    expect(container.textContent).not.toContain("Your deposit is next in queue");
   });
 });

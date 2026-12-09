@@ -209,8 +209,12 @@ export function useAutoConvertQueueEta(token?: Token, enabledOverride = true) {
   const { address } = useAccount();
   const { snapshot, well } = useAutoConvertWellData(token?.isLP ? token.address : undefined);
 
+  const lpPerSeason = well?.plan?.lpAmount ?? 0n;
+  const isActive = Boolean(snapshot?.status.isActive && !well?.flowInvalidated);
+
   const shouldFetch = Boolean(
     enabledOverride &&
+      isActive &&
       token?.isLP &&
       address &&
       diamond &&
@@ -237,11 +241,8 @@ export function useAutoConvertQueueEta(token?: Token, enabledOverride = true) {
     refetchOnWindowFocus: true,
   });
 
-  const lpPerSeason = well?.plan?.lpAmount ?? 0n;
-  const isActive = Boolean(snapshot?.status.isActive && !well?.flowInvalidated);
-
   const computed = useMemo<WellQueueEtaResult>(() => {
-    if (!query.data || !address || !well) {
+    if (!isActive || !query.data || !address || !well) {
       return { etaByStem: new Map(), totalEligibleCrates: 0, truncated: false };
     }
     return computeWellQueueEtas({

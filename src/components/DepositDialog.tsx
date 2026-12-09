@@ -58,8 +58,12 @@ export default function DepositDialog({
   const feeFreeEligible =
     redemptionEligibility.enabled &&
     redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
+  const isAutoConvertActive = Boolean(
+    (queueActive ?? autoConvert?.status.isActive) && autoConvertWell && !autoConvertWell.flowInvalidated,
+  );
   const isNextForAutoConvert = Boolean(
-    autoConvertWell?.nextCandidate.available &&
+    isAutoConvertActive &&
+      autoConvertWell?.nextCandidate.available &&
       autoConvertWell.nextCandidate.ready &&
       address &&
       autoConvertWell.nextCandidate.account !== zeroAddress &&
@@ -310,7 +314,7 @@ export default function DepositDialog({
                     </span>
                   </div>
                 )}
-                {autoConvertWell && (
+                {isAutoConvertActive && autoConvertWell && (
                   <div className="flex justify-between min-h-6 items-start gap-4">
                     <span className="text-pinto-gray-4 flex flex-row gap-1 items-center">
                       AutoConvert Queue
