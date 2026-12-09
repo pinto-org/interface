@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Separator } from "@/components/ui/Separator";
 import { useDenomination } from "@/hooks/useAppSettings";
+import { type DepositQueueEta, formatQueueLpAmount, formatSeasonsEta } from "@/hooks/useAutoConvertQueueEta";
 import type { AutoConvertedDepositOrigin } from "@/hooks/useAutoConvertedPintoDeposits";
 import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
@@ -25,6 +26,9 @@ interface DepositDialogProps {
   token: Token;
   price: TokenValue;
   tokenUsdPrice?: TokenValue;
+  queueEta?: DepositQueueEta;
+  queueLpPerSeason?: bigint;
+  queueActive?: boolean;
   autoConvertOrigin?: AutoConvertedDepositOrigin;
   sourceWellLabel?: string;
 }
@@ -36,6 +40,9 @@ export default function DepositDialog({
   token,
   price,
   tokenUsdPrice,
+  queueEta,
+  queueLpPerSeason,
+  queueActive,
   autoConvertOrigin,
   sourceWellLabel,
 }: Readonly<DepositDialogProps>) {
@@ -67,6 +74,13 @@ export default function DepositDialog({
       deposit.depositBdv.gt(0) &&
       deposit.amount.toBigInt() >= autoConvertWell.priority.minPositionLp,
   );
+
+  const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
+  const effectiveNext = Boolean(isNextForAutoConvert || queueEta?.status === "next");
+  const fullQueueEta =
+    queueEta?.estSeasonsStart !== undefined
+      ? formatSeasonsEta(queueEta.estSeasonsStart, queueEta.estSeasonsEnd)
+      : undefined;
 
   const depositIdHex = truncateHex(deposit.idHex);
   const depositBdv = formatter.twoDec(deposit.depositBdv);
@@ -297,21 +311,50 @@ export default function DepositDialog({
                   </div>
                 )}
                 {autoConvertWell && (
-                  <div className="flex justify-between min-h-6 items-center">
-                    <span className="text-pinto-gray-4">AutoConvert Queue</span>
-                    <span className={isNextForAutoConvert ? "text-amber-700 font-medium" : "text-primary"}>
-                      {isNextForAutoConvert
-                        ? "Next in Queue"
-                        : deposit.isGerminating
-                          ? "Germinating (ineligible)"
-                          : !deposit.depositBdv.gt(0)
-                            ? "Zero PDV (ineligible)"
-                            : !floorAvailable
-                              ? "Queue floor unavailable"
-                              : isQueueSelectable
-                                ? `Eligible (${autoConvertWell.priority.newestFirst ? "Newest First" : "Oldest First"})`
-                                : "Below Min Position Floor"}
+                  <div className="flex justify-between min-h-6 items-start gap-4">
+                    <span className="text-pinto-gray-4 flex flex-row gap-1 items-center">
+                      AutoConvert Queue
+                      <TooltipSimple
+                        variant="outlined"
+                        showOnMobile
+                        content="Estimated conversion timing is calculated from LP ahead in this Well's priority queue divided by the current per-Sunrise conversion pace, assuming no other buying or selling."
+                      />
                     </span>
+                    <div className="flex flex-col items-end text-right">
+                      <span
+                        className={
+                          effectiveNext
+                            ? "text-amber-700 font-medium"
+                            : queueEta?.status === "queued"
+                              ? "text-sky-800 font-medium"
+                              : "text-primary"
+                        }
+                      >
+                        {effectiveNext
+                          ? `Next in Queue${fullQueueEta ? ` (${fullQueueEta})` : ""}`
+                          : queueEta?.status === "queued"
+                            ? `#${queueEta.queueRank} in Queue${fullQueueEta ? ` (${fullQueueEta})` : ""}`
+                            : deposit.isGerminating || queueEta?.status === "germinating"
+                              ? "Germinating (enters queue after germination)"
+                              : !deposit.depositBdv.gt(0)
+                                ? "Zero PDV (ineligible)"
+                                : !floorAvailable
+                                  ? "Queue floor unavailable"
+                                  : isQueueSelectable
+                                    ? `Eligible (${autoConvertWell.priority.newestFirst ? "Newest First" : "Oldest First"})`
+                                    : "Below Min Position Floor (skipped)"}
+                      </span>
+                      {(effectiveNext || queueEta?.status === "queued") && (
+                        <span className="text-xs text-pinto-gray-4">
+                          {queueEta && queueEta.lpAhead > 0n ? `~${formatLp(queueEta.lpAhead)} LP ahead · ` : ""}
+                          {fullQueueEta
+                            ? `${queueLpPerSeason && queueLpPerSeason > 0n ? `~${formatLp(queueLpPerSeason)} LP/Season · ` : ""}assuming no other buying or selling`
+                            : !queueActive
+                              ? "AutoConvert currently paused"
+                              : "Pace unavailable"}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

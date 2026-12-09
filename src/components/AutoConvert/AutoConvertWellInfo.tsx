@@ -1,4 +1,5 @@
 import TooltipSimple from "@/components/TooltipSimple";
+import { formatQueueLpAmount, formatSeasonsEta, useAutoConvertQueueEta } from "@/hooks/useAutoConvertQueueEta";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
 import {
   formatFeeFreeExitThreshold,
@@ -9,7 +10,7 @@ import {
 import { truncateHex } from "@/utils/format";
 import type { Token } from "@/utils/types";
 import { Link } from "react-router-dom";
-import { formatUnits, zeroAddress } from "viem";
+import { zeroAddress } from "viem";
 import { useAccount } from "wagmi";
 import AutoConvertStatusBadge from "./AutoConvertStatusBadge";
 
@@ -20,15 +21,18 @@ interface AutoConvertWellInfoProps {
 export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps) {
   const { snapshot, well } = useAutoConvertWellData(token.address);
   const { address } = useAccount();
+  const { etaByStem, earliestEligible, lpPerSeason, isActive: isQueueActive } = useAutoConvertQueueEta(
+    token,
+    Boolean(token.isLP),
+  );
 
   if (!snapshot || !snapshot.supported || !token.isLP || !well) {
     return null;
   }
 
   const { status, redemption, minPositionValueUsd } = snapshot;
-  const minLpFormatted = Number(formatUnits(well.priority.minPositionLp, token.decimals)).toLocaleString("en-US", {
-    maximumFractionDigits: 4,
-  });
+  const minLpFormatted = formatQueueLpAmount(well.priority.minPositionLp, token.decimals);
+  const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
   const isUserNext = Boolean(
     address &&
       well.nextCandidate.available &&
@@ -36,6 +40,15 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
       well.nextCandidate.account !== zeroAddress &&
       well.nextCandidate.account.toLowerCase() === address.toLowerCase(),
   );
+  const nextEta = isUserNext
+    ? etaByStem.get(well.nextCandidate.stem.toString()) ?? earliestEligible
+    : undefined;
+  const userQueueEntries = Array.from(etaByStem.values());
+  const hasOnlyGerminating =
+    !isUserNext && !earliestEligible && userQueueEntries.length > 0 && userQueueEntries.every((e) => e.status === "germinating");
+  const hasOnlyBelowFloor =
+    !isUserNext && !earliestEligible && userQueueEntries.length > 0 && userQueueEntries.every((e) => e.status === "below_floor");
+  const hasOnlyIneligible = !isUserNext && !earliestEligible && userQueueEntries.length > 0 && !hasOnlyGerminating && !hasOnlyBelowFloor;
 
   let planSummary = status.shortLabel;
   if (well.flowInvalidated) {
@@ -74,7 +87,67 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
       {isUserNext && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs sm:text-sm text-amber-950">
           Your deposit (stem {well.nextCandidate.stem.toString()}) is currently next in the AutoConvert priority queue
-          for {token.name}.
+          for {token.name}
+          {nextEta?.estSeasonsStart !== undefined ? (
+            <>
+              {" "}
+              — estimated to convert in{" "}
+              <span className="font-semibold">
+                {formatSeasonsEta(nextEta.estSeasonsStart, nextEta.estSeasonsEnd)}
+              </span>{" "}
+              at the current pace (~{formatLp(lpPerSeason)} LP/Season, assuming no other buying or selling).
+            </>
+          ) : !isQueueActive ? (
+            <> once AutoConvert resumes.</>
+          ) : (
+            <>.</>
+          )}
+        </div>
+      )}
+
+      {!isUserNext && earliestEligible && (
+        <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-xs sm:text-sm text-sky-950">
+          Your earliest eligible deposit (stem {earliestEligible.stem}) is{" "}
+          <span className="font-semibold">#{earliestEligible.queueRank}</span> in the AutoConvert priority queue for{" "}
+          {token.name}
+          {earliestEligible.estSeasonsStart !== undefined ? (
+            <>
+              {" "}
+              — estimated to convert in{" "}
+              <span className="font-semibold">
+                {formatSeasonsEta(earliestEligible.estSeasonsStart, earliestEligible.estSeasonsEnd)}
+              </span>{" "}
+              (~{formatLp(earliestEligible.lpAhead)} LP ahead at ~{formatLp(lpPerSeason)} LP/Season, assuming no other
+              buying or selling).
+            </>
+          ) : (
+            <>
+              {" "}
+              (~{formatLp(earliestEligible.lpAhead)} LP ahead
+              {!isQueueActive ? "; AutoConvert currently paused" : ""}).
+            </>
+          )}
+        </div>
+      )}
+
+      {hasOnlyGerminating && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs sm:text-sm text-emerald-950">
+          Your {token.name} deposits are currently germinating and will enter the AutoConvert priority queue once
+          germination completes.
+        </div>
+      )}
+
+      {hasOnlyBelowFloor && (
+        <div className="rounded-lg border border-pinto-gray-2 bg-pinto-gray-1 px-3 py-2 text-xs sm:text-sm text-pinto-gray-5">
+          Your {token.name} deposits are below the {minLpFormatted} LP minimum position floor and are skipped by
+          AutoConvert.
+        </div>
+      )}
+
+      {hasOnlyIneligible && (
+        <div className="rounded-lg border border-pinto-gray-2 bg-pinto-gray-1 px-3 py-2 text-xs sm:text-sm text-pinto-gray-5">
+          None of your {token.name} deposits are currently eligible for AutoConvert (either germinating or below the{" "}
+          {minLpFormatted} LP minimum floor).
         </div>
       )}
 

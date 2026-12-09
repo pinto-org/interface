@@ -8,6 +8,13 @@ import { TableBody, TableCell, TableFixed, TableHead, TableHeader, TableRow } fr
 import { ToggleGroupItem } from "@/components/ui/ToggleGroup";
 import { useDenomination } from "@/hooks/useAppSettings";
 import {
+  type DepositQueueEta,
+  formatQueueLpAmount,
+  formatSeasonsEta,
+  formatSeasonsEtaCompact,
+  useAutoConvertQueueEta,
+} from "@/hooks/useAutoConvertQueueEta";
+import {
   type AutoConvertedDepositOrigin,
   useAutoConvertedPintoDeposits,
 } from "@/hooks/useAutoConvertedPintoDeposits";
@@ -52,6 +59,9 @@ interface DepositRowProps {
   isLoading: boolean;
   isNextForAutoConvert?: boolean;
   isFeeFreeEligible?: boolean;
+  queueEta?: DepositQueueEta;
+  queueLpPerSeason?: bigint;
+  queueActive?: boolean;
   autoConvertOrigin?: AutoConvertedDepositOrigin;
   sourceWellLabel?: string;
   onRowClick: (deposit: DepositData) => void;
@@ -75,6 +85,9 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
       isLoading,
       isNextForAutoConvert,
       isFeeFreeEligible,
+      queueEta,
+      queueLpPerSeason,
+      queueActive,
       autoConvertOrigin,
       sourceWellLabel,
       onRowClick,
@@ -106,6 +119,16 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
       bdvPrice: price,
       tokenUsdPrice,
     });
+
+    const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
+
+    const effectiveNext = Boolean(isNextForAutoConvert || queueEta?.status === "next");
+    const compactEta = formatSeasonsEtaCompact(queueEta?.estSeasonsStart, queueEta?.estSeasonsEnd);
+    const fullEta =
+      queueEta?.estSeasonsStart !== undefined
+        ? formatSeasonsEta(queueEta.estSeasonsStart, queueEta.estSeasonsEnd)
+        : undefined;
+    const showQueueBadge = Boolean(effectiveNext || queueEta);
 
     return (
       <TableRow
@@ -176,11 +199,82 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
               <span className="ml-2 text-xs px-2 py-0.5 text-pinto-green-4 whitespace-nowrap">Group {groupId}</span>
             )}
           </div>
-          {(isNextForAutoConvert || isFeeFreeEligible) && (
-            <div className="flex flex-wrap gap-1 pl-2 mt-1">
-              {isNextForAutoConvert && (
-                <span className="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-medium text-amber-900 whitespace-nowrap">
-                  Next for AutoConvert
+          {(showQueueBadge || isFeeFreeEligible) && (
+            <div className="flex flex-wrap items-center gap-1 pl-2 mt-1" onClick={(e) => e.stopPropagation()}>
+              {effectiveNext && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-medium text-amber-900 whitespace-nowrap">
+                  <span>Next for AutoConvert{compactEta ? ` · ${compactEta}` : ""}</span>
+                  <TooltipSimple
+                    showOnMobile
+                    content={
+                      <div className="flex flex-col gap-1 text-xs max-w-[260px]">
+                        <div className="font-medium text-pinto-primary">Next in AutoConvert Queue (#1)</div>
+                        {fullEta ? (
+                          <div>
+                            Estimated conversion: <span className="font-medium">{fullEta}</span>
+                          </div>
+                        ) : !queueActive ? (
+                          <div>AutoConvert is currently paused.</div>
+                        ) : null}
+                        {queueLpPerSeason && queueLpPerSeason > 0n ? (
+                          <div className="text-pinto-gray-5">
+                            Current pace: ~{formatLp(queueLpPerSeason)} LP / Season
+                          </div>
+                        ) : null}
+                        <div className="text-pinto-gray-5">Assumes no other buying or selling.</div>
+                      </div>
+                    }
+                  />
+                </span>
+              )}
+              {!effectiveNext && queueEta?.status === "queued" && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-medium text-sky-900 whitespace-nowrap">
+                  <span>
+                    Queue #{queueEta.queueRank}
+                    {compactEta ? ` · ${compactEta}` : ""}
+                  </span>
+                  <TooltipSimple
+                    showOnMobile
+                    content={
+                      <div className="flex flex-col gap-1 text-xs max-w-[260px]">
+                        <div className="font-medium text-pinto-primary">
+                          AutoConvert Queue #{queueEta.queueRank}
+                        </div>
+                        {fullEta ? (
+                          <div>
+                            Estimated conversion: <span className="font-medium">{fullEta}</span>
+                          </div>
+                        ) : !queueActive ? (
+                          <div>AutoConvert is currently paused.</div>
+                        ) : null}
+                        <div className="text-pinto-gray-5">
+                          ~{formatLp(queueEta.lpAhead)} LP ahead
+                          {queueLpPerSeason && queueLpPerSeason > 0n
+                            ? ` · ~${formatLp(queueLpPerSeason)} LP / Season`
+                            : ""}
+                        </div>
+                        <div className="text-pinto-gray-5">Assumes no other buying or selling.</div>
+                      </div>
+                    }
+                  />
+                </span>
+              )}
+              {!effectiveNext && queueEta?.status === "germinating" && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-800 whitespace-nowrap">
+                  <span>Germinating · enters queue soon</span>
+                  <TooltipSimple
+                    showOnMobile
+                    content="Germinating deposits are skipped by AutoConvert until germination finishes, then enter the priority queue."
+                  />
+                </span>
+              )}
+              {!effectiveNext && queueEta?.status === "below_floor" && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-pinto-gray-1 border border-pinto-gray-2 text-[10px] font-medium text-pinto-gray-5 whitespace-nowrap">
+                  <span>Below floor (skipped)</span>
+                  <TooltipSimple
+                    showOnMobile
+                    content="This deposit is smaller than the Well's minimum AutoConvert LP floor and is skipped by automatic conversions."
+                  />
                 </span>
               )}
               {isFeeFreeEligible && (
@@ -314,6 +408,11 @@ export default function DepositsTable({
   const { address } = useAccount();
   const { lpTokens } = useTokenData();
   const { well: autoConvertWell } = useAutoConvertWellData(token.address);
+  const {
+    etaByStem: queueEtaByStem,
+    lpPerSeason: queueLpPerSeason,
+    isActive: queueActive,
+  } = useAutoConvertQueueEta(token, Boolean(token.isLP && tokenData?.deposits.length));
   const redemptionEligibility = useTokenRedemptionEligibility(token, Boolean(tokenData?.deposits.length));
   const { originsByStem: autoConvertOrigins } = useAutoConvertedPintoDeposits(
     token,
@@ -353,19 +452,19 @@ export default function DepositsTable({
         <TableFixed>
           <TableHeader className="bg-pinto-gray-1">
             <TableRow className="hover:bg-pinto-gray-1 h-14">
-              <TableHead className="text-black font-[400] text-[1rem] w-[22%] p-4 hidden md:table-cell">
+              <TableHead className="text-black font-[400] text-[1rem] w-[28%] p-4 hidden md:table-cell">
                 Deposit ID
               </TableHead>
-              <TableHead className="text-black text-left md:text-right font-[400] text-[1rem] w-[33.333%] md:w-[23%] px-4 md:px-2">
+              <TableHead className="text-black text-left md:text-right font-[400] text-[1rem] w-[33.333%] md:w-[21%] px-4 md:px-2">
                 Amount Deposited
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[23%]">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[21%]">
                 Stalk
               </TableHead>
               <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[15%]">
                 Stalk/PDV
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[17%] p-4">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[15%] p-4">
                 Seeds
               </TableHead>
             </TableRow>
@@ -401,10 +500,11 @@ export default function DepositsTable({
                         autoConvertWell.nextCandidate.account.toLowerCase() === address.toLowerCase() &&
                         autoConvertWell.nextCandidate.stem === deposit.stem.toBigInt(),
                     );
+                    const stemBigIntStr = deposit.stem.toBigInt().toString();
                     const isFeeFreeEligible =
-                      redemptionEligibility.enabled &&
-                      redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
-                    const autoConvertOrigin = autoConvertOrigins.get(deposit.stem.toBigInt().toString());
+                      redemptionEligibility.enabled && redemptionEligibility.eligibleStems.has(stemBigIntStr);
+                    const queueEta = queueEtaByStem.get(stemBigIntStr);
+                    const autoConvertOrigin = autoConvertOrigins.get(stemBigIntStr);
                     const sourceWellLabel = getWellLabel(autoConvertOrigin?.latestSourceWell);
 
                     if (useToggle) {
@@ -430,6 +530,9 @@ export default function DepositsTable({
                             isLoading={isLoading}
                             isNextForAutoConvert={isNextForAutoConvert}
                             isFeeFreeEligible={isFeeFreeEligible}
+                            queueEta={queueEta}
+                            queueLpPerSeason={queueLpPerSeason}
+                            queueActive={queueActive}
                             autoConvertOrigin={autoConvertOrigin}
                             sourceWellLabel={sourceWellLabel}
                             onRowClick={handleRowClick}
@@ -450,6 +553,9 @@ export default function DepositsTable({
                         isLoading={isLoading}
                         isNextForAutoConvert={isNextForAutoConvert}
                         isFeeFreeEligible={isFeeFreeEligible}
+                        queueEta={queueEta}
+                        queueLpPerSeason={queueLpPerSeason}
+                        queueActive={queueActive}
                         autoConvertOrigin={autoConvertOrigin}
                         sourceWellLabel={sourceWellLabel}
                         onRowClick={handleRowClick}
@@ -470,6 +576,9 @@ export default function DepositsTable({
           token={token}
           price={token.isMain ? priceData.price : poolPrice}
           tokenUsdPrice={tokenUsdPrice}
+          queueEta={queueEtaByStem.get(selectedDeposit.stem.toBigInt().toString())}
+          queueLpPerSeason={queueLpPerSeason}
+          queueActive={queueActive}
           autoConvertOrigin={autoConvertOrigins.get(selectedDeposit.stem.toBigInt().toString())}
           sourceWellLabel={getWellLabel(
             autoConvertOrigins.get(selectedDeposit.stem.toBigInt().toString())?.latestSourceWell,
