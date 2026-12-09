@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import AutoConvertExplorer from "@/pages/explorer/AutoConvertExplorer";
+import AutoConvertExplorer, { filterHistoryByTimeframe } from "@/pages/explorer/AutoConvertExplorer";
 import type { AutoConvertSeasonHistoryRow } from "@/utils/autoConvertStatus";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -148,5 +148,39 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
     const touchedReadout = container.querySelector('[data-testid="autoconvert-chart-mobile-readout"]');
     expect(touchedReadout?.textContent).toContain("Season 17310");
     expect(touchedReadout?.textContent).toContain("$0.0390");
+  });
+
+  it("renders timeframe selector buttons on both charts and filters Seasons accurately", () => {
+    const wideRows: AutoConvertSeasonHistoryRow[] = [
+      { season: 20_000, blockNumber: 4n, bdvConverted: 100n },
+      { season: 19_980, blockNumber: 3n, bdvConverted: 100n }, // within 24H (20 seasons back)
+      { season: 19_500, blockNumber: 2n, bdvConverted: 100n }, // within 30D (500 seasons back), outside 7D
+      { season: 18_500, blockNumber: 1n, bdvConverted: 100n }, // within 3M (1500 seasons back), outside 30D
+      { season: 10_000, blockNumber: 0n, bdvConverted: 100n }, // outside 1Y (10000 seasons back)
+    ];
+
+    expect(filterHistoryByTimeframe(wideRows, "24H").map((r) => r.season)).toEqual([20_000, 19_980]);
+    expect(filterHistoryByTimeframe(wideRows, "7D").map((r) => r.season)).toEqual([20_000, 19_980]);
+    expect(filterHistoryByTimeframe(wideRows, "30D").map((r) => r.season)).toEqual([20_000, 19_980, 19_500]);
+    expect(filterHistoryByTimeframe(wideRows, "3M").map((r) => r.season)).toEqual([20_000, 19_980, 19_500, 18_500]);
+    expect(filterHistoryByTimeframe(wideRows, "1Y").map((r) => r.season)).toEqual([20_000, 19_980, 19_500, 18_500]);
+    expect(filterHistoryByTimeframe(wideRows, "ALL")).toHaveLength(5);
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertExplorer />
+        </MemoryRouter>,
+      );
+    });
+
+    const timelineGroup = container.querySelector('[aria-label="AutoConvert Season Timeline timeframe"]');
+    const chillGroup = container.querySelector('[aria-label="Chill Factor Over Time timeframe"]');
+    expect(timelineGroup).toBeTruthy();
+    expect(chillGroup).toBeTruthy();
+    for (const label of ["24H", "7D", "30D", "3M", "1Y", "All"]) {
+      expect(timelineGroup?.textContent).toContain(label);
+      expect(chillGroup?.textContent).toContain(label);
+    }
   });
 });

@@ -18,6 +18,64 @@ import { useMemo, useRef, useState } from "react";
 
 type HistoryFilter = "all" | "executed" | "stopped" | "qualifying" | "completed" | "other";
 type ChartMetric = "seasonalBdv" | "cumulativeBdv" | "price";
+export type SeasonChartTimeframe = "24H" | "7D" | "30D" | "3M" | "1Y" | "ALL";
+
+export const SEASON_CHART_TIMEFRAMES: readonly {
+  key: SeasonChartTimeframe;
+  label: string;
+  seasons: number | null;
+}[] = [
+  { key: "24H", label: "24H", seasons: 24 },
+  { key: "7D", label: "7D", seasons: 24 * 7 },
+  { key: "30D", label: "30D", seasons: 24 * 30 },
+  { key: "3M", label: "3M", seasons: 24 * 90 },
+  { key: "1Y", label: "1Y", seasons: 24 * 365 },
+  { key: "ALL", label: "All", seasons: null },
+];
+
+export function filterHistoryByTimeframe(
+  rows: readonly AutoConvertSeasonHistoryRow[],
+  timeframe: SeasonChartTimeframe,
+): AutoConvertSeasonHistoryRow[] {
+  const tf = SEASON_CHART_TIMEFRAMES.find((t) => t.key === timeframe);
+  if (!tf || tf.seasons === null || rows.length === 0) return [...rows];
+  let latestSeason = 0;
+  for (const r of rows) {
+    if (r.season > latestSeason) latestSeason = r.season;
+  }
+  const minSeason = latestSeason - tf.seasons + 1;
+  return rows.filter((r) => r.season >= minSeason);
+}
+
+function TimeframePills({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: SeasonChartTimeframe;
+  onChange: (tf: SeasonChartTimeframe) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={ariaLabel}>
+      {SEASON_CHART_TIMEFRAMES.map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          onClick={() => onChange(key)}
+          className={cn(
+            "px-2.5 py-1 rounded-full text-xs border transition-colors whitespace-nowrap",
+            value === key
+              ? "bg-pinto-primary text-white border-pinto-primary"
+              : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const PAGE_SIZE = 25;
 
@@ -86,15 +144,18 @@ function AutoConvertHistoryChart({
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [timeframe, setTimeframe] = useState<SeasonChartTimeframe>("ALL");
+
+  const filteredRows = useMemo(() => filterHistoryByTimeframe(rows, timeframe), [rows, timeframe]);
 
   const ascending = useMemo(
     () =>
-      [...rows].sort(
+      [...filteredRows].sort(
         (a, b) => a.season - b.season || (a.autoConvertCycleId ?? 0) - (b.autoConvertCycleId ?? 0),
       ),
-    [rows],
+    [filteredRows],
   );
-  const distinctSeasonCount = useMemo(() => new Set(rows.map((r) => r.season)).size, [rows]);
+  const distinctSeasonCount = useMemo(() => new Set(filteredRows.map((r) => r.season)).size, [filteredRows]);
 
   const points = useMemo(() => {
     return ascending.map((r) => {
@@ -242,40 +303,52 @@ function AutoConvertHistoryChart({
 
   return (
     <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-3 sm:gap-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">AutoConvert Season Timeline</div>
-          <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
-            {points.length > 0
-              ? `Seasons ${points[0].season} – ${points[points.length - 1].season} (${distinctSeasonCount} observed ${distinctSeasonCount === 1 ? "Season" : "Seasons"})`
-              : "No on-chain AutoConvert Season logs found in recent blocks"}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">AutoConvert Season Timeline</div>
+            <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
+              {points.length > 0
+                ? `Seasons ${points[0].season} – ${points[points.length - 1].season} (${distinctSeasonCount} observed ${distinctSeasonCount === 1 ? "Season" : "Seasons"})`
+                : "No on-chain AutoConvert Season logs found in recent blocks"}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["seasonalBdv", "Seasonal PDV"],
+                ["cumulativeBdv", "Cumulative PDV"],
+                ["price", "Opening Price"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  onMetricChange(key);
+                  setActiveIndex(null);
+                }}
+                className={cn(
+                  "px-3 py-1 rounded-full text-xs border transition-colors",
+                  metric === key
+                    ? "bg-pinto-green-4 text-white border-pinto-green-4"
+                    : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
+                )}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ["seasonalBdv", "Seasonal PDV"],
-              ["cumulativeBdv", "Cumulative PDV"],
-              ["price", "Opening Price"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                onMetricChange(key);
-                setActiveIndex(null);
-              }}
-              className={cn(
-                "px-3 py-1 rounded-full text-xs border transition-colors",
-                metric === key
-                  ? "bg-pinto-green-4 text-white border-pinto-green-4"
-                  : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
-              )}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TimeframePills
+            value={timeframe}
+            onChange={(tf) => {
+              setTimeframe(tf);
+              setActiveIndex(null);
+            }}
+            ariaLabel="AutoConvert Season Timeline timeframe"
+          />
         </div>
       </div>
 
@@ -449,13 +522,16 @@ function AutoConvertHistoryChart({
 function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [timeframe, setTimeframe] = useState<SeasonChartTimeframe>("ALL");
+
+  const filteredRows = useMemo(() => filterHistoryByTimeframe(rows, timeframe), [rows, timeframe]);
 
   const ascending = useMemo(
     () =>
-      [...rows].sort(
+      [...filteredRows].sort(
         (a, b) => a.season - b.season || (a.autoConvertCycleId ?? 0) - (b.autoConvertCycleId ?? 0),
       ),
-    [rows],
+    [filteredRows],
   );
 
   const points = useMemo(
@@ -529,26 +605,38 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
 
   return (
     <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-3 sm:gap-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Chill Factor Over Time</div>
-          <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
-            {latestWithChill
-              ? `Latest (Season ${latestWithChill.season}): ${latestWithChill.chill}${
-                  latestWithChill.required !== null ? ` / ${latestWithChill.required}` : ""
-                }${latestWithChill.qualified ? " · Qualified" : ""}`
-              : "No Chill Factor observations recorded in recent blocks"}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Chill Factor Over Time</div>
+            <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
+              {latestWithChill
+                ? `Latest (Season ${latestWithChill.season}): ${latestWithChill.chill}${
+                    latestWithChill.required !== null ? ` / ${latestWithChill.required}` : ""
+                  }${latestWithChill.qualified ? " · Qualified" : ""}`
+                : "No Chill Factor observations recorded in recent blocks"}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs text-pinto-secondary">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-0.5 bg-amber-600 rounded" />
+              <span>Chill Factor</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 border-t-2 border-dashed border-pinto-green-4" />
+              <span>Required Threshold</span>
+            </span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-pinto-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-3 h-0.5 bg-amber-600 rounded" />
-            <span>Chill Factor</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-3 border-t-2 border-dashed border-pinto-green-4" />
-            <span>Required Threshold</span>
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TimeframePills
+            value={timeframe}
+            onChange={(tf) => {
+              setTimeframe(tf);
+              setActiveIndex(null);
+            }}
+            ariaLabel="Chill Factor Over Time timeframe"
+          />
         </div>
       </div>
 
