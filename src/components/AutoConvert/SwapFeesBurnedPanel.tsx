@@ -10,15 +10,6 @@ import useTokenData from "@/state/useTokenData";
 import { truncateHex } from "@/utils/format";
 import { cn } from "@/utils/utils";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-
-const TIMEFRAME_OPTIONS: { id: FeeBurnTimeframe; label: string }[] = [
-  { id: "1D", label: "24H" },
-  { id: "1W", label: "7D" },
-  { id: "1M", label: "30D" },
-  { id: "1Y", label: "1Y" },
-  { id: "ALL", label: "All" },
-];
 
 function formatPinto6(value: bigint): string {
   const num = Number(value) / 1e6;
@@ -43,6 +34,7 @@ export default function SwapFeesBurnedPanel() {
   const { price } = usePriceData();
   const [timeframe, setTimeframe] = useState<FeeBurnTimeframe>("1M");
   const [mode, setMode] = useState<"period" | "cumulative">("period");
+  const [selectedWell, setSelectedWell] = useState<string | null>(null);
 
   const pintoPriceUsd = price ? price.toNumber() : 0;
 
@@ -54,20 +46,36 @@ export default function SwapFeesBurnedPanel() {
     return map;
   }, [lpTokens]);
 
-  const summaries = useMemo(() => {
-    const events = data?.events ?? [];
-    const nowSec = data?.nowSec ?? Math.floor(Date.now() / 1000);
-    return {
-      "1D": summarizeSwapFeesBurned(events, nowSec, "1D"),
-      "1W": summarizeSwapFeesBurned(events, nowSec, "1W"),
-      "1M": summarizeSwapFeesBurned(events, nowSec, "1M"),
-      "1Y": summarizeSwapFeesBurned(events, nowSec, "1Y"),
-      ALL: summarizeSwapFeesBurned(events, nowSec, "ALL"),
-    };
-  }, [data?.events, data?.nowSec]);
+  const allEvents = data?.events ?? [];
+  const nowSec = data?.nowSec ?? Math.floor(Date.now() / 1000);
+
+  const scopedEvents = useMemo(
+    () => (selectedWell ? allEvents.filter((e) => e.well.toLowerCase() === selectedWell) : allEvents),
+    [allEvents, selectedWell],
+  );
+
+  // Per-Well cards always reflect all tracked Wells for the chosen timeframe so users can click between them.
+  const allWellsTimeframeSummary = useMemo(
+    () => summarizeSwapFeesBurned(allEvents, nowSec, timeframe),
+    [allEvents, nowSec, timeframe],
+  );
+
+  const summaries = useMemo(
+    () => ({
+      "1D": summarizeSwapFeesBurned(scopedEvents, nowSec, "1D"),
+      "1W": summarizeSwapFeesBurned(scopedEvents, nowSec, "1W"),
+      "1M": summarizeSwapFeesBurned(scopedEvents, nowSec, "1M"),
+      "1Y": summarizeSwapFeesBurned(scopedEvents, nowSec, "1Y"),
+      ALL: summarizeSwapFeesBurned(scopedEvents, nowSec, "ALL"),
+    }),
+    [scopedEvents, nowSec],
+  );
 
   const activeSummary = summaries[timeframe];
   const hasFeeWells = Boolean(data && Object.keys(data.feeBpsByWell).length > 0);
+  const selectedWellLabel = selectedWell
+    ? tokenByAddress.get(selectedWell)?.name ?? truncateHex(selectedWell)
+    : undefined;
 
   // Hide completely on legacy deployments that do not have PintoFeeWell pools.
   if (!isLoading && !isError && !hasFeeWells) {
@@ -104,9 +112,11 @@ export default function SwapFeesBurnedPanel() {
   };
 
   const wellEntries = Object.entries(data?.feeBpsByWell ?? {}).map(([addr, bps]) => {
-    const burned = activeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
+    const burned = allWellsTimeframeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
     const sharePct =
-      activeSummary.totalPinto > 0n ? Number((burned.amount * 10_000n) / activeSummary.totalPinto) / 100 : 0;
+      allWellsTimeframeSummary.totalPinto > 0n
+        ? Number((burned.amount * 10_000n) / allWellsTimeframeSummary.totalPinto) / 100
+        : 0;
     return {
       address: addr,
       token: tokenByAddress.get(addr),
@@ -125,54 +135,47 @@ export default function SwapFeesBurnedPanel() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Swap Fees Burned</span>
             <TooltipSimple content="PintoFeeWell pools settle swap and single-sided liquidity fees by permanently burning PINTO from the pool curve. Fee-free Silo Redemptions and AutoConvert batches do not pay this fee." />
+            {selectedWellLabel && (
+              <button
+                type="button"
+                onClick={() => setSelectedWell(null)}
+                className="inline-flex items-center gap-1 h-6 px-2.5 rounded-full bg-pinto-green-1 border border-pinto-green-2 text-xs font-medium text-pinto-green-4 hover:bg-pinto-green-2/50 transition-colors"
+              >
+                <span>{selectedWellLabel}</span>
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
           </div>
           <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
-            PINTO permanently burned from swap fees across tracked PintoFeeWells
+            {selectedWellLabel
+              ? `PINTO permanently burned from swap fees in ${selectedWellLabel}`
+              : "PINTO permanently burned from swap fees across all tracked PintoFeeWells"}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
-            {TIMEFRAME_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setTimeframe(opt.id)}
-                className={cn(
-                  "h-7 px-2.5 rounded-full text-xs border transition-colors whitespace-nowrap",
-                  timeframe === opt.id
-                    ? "bg-pinto-green-4 text-white border-pinto-green-4"
-                    : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            {(
-              [
-                ["period", "Period"],
-                ["cumulative", "Cumulative"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setMode(key)}
-                className={cn(
-                  "h-7 px-2.5 rounded-full text-xs border transition-colors whitespace-nowrap",
-                  mode === key
-                    ? "bg-pinto-primary text-white border-pinto-primary"
-                    : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className="flex items-center gap-1">
+          {(
+            [
+              ["period", "Period"],
+              ["cumulative", "Cumulative"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setMode(key)}
+              className={cn(
+                "h-7 px-3 rounded-full text-xs border transition-colors whitespace-nowrap",
+                mode === key
+                  ? "bg-pinto-primary text-white border-pinto-primary"
+                  : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -182,7 +185,7 @@ export default function SwapFeesBurnedPanel() {
         </div>
       )}
 
-      {/* Multi-timeframe summary strip */}
+      {/* Multi-timeframe summary strip (acts as the timeframe selector) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {(
           [
@@ -301,47 +304,67 @@ export default function SwapFeesBurnedPanel() {
         </div>
       ) : (
         <div className="py-8 text-center pinto-sm text-pinto-gray-4">
-          No swap fees burned in this timeframe yet.
+          No swap fees burned{selectedWellLabel ? ` in ${selectedWellLabel}` : ""} in this timeframe yet.
         </div>
       )}
 
-      {/* Per-Well Breakdown */}
+      {/* Per-Well Breakdown & Filter */}
       {wellEntries.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-pinto-gray-2/70">
-          {wellEntries.map((entry) => {
-            const label = entry.token?.name ?? truncateHex(entry.address);
-            const usd = formatUsdFromPinto(entry.amount, pintoPriceUsd);
-            return (
-              <div
-                key={entry.address}
-                className="rounded-xl border border-pinto-gray-2 bg-pinto-off-white/40 px-3.5 py-2.5 flex items-center justify-between gap-2"
+        <div className="pt-5 mt-1 border-t border-pinto-gray-2/70 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="pinto-xs font-medium text-pinto-gray-4">
+              Fees Burned by Well (click a Well to filter)
+            </span>
+            {selectedWell && (
+              <button
+                type="button"
+                onClick={() => setSelectedWell(null)}
+                className="pinto-xs text-pinto-green-4 hover:underline"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
-                  <div className="min-w-0">
-                    <Link
-                      to={`/silo/${entry.address}`}
-                      className="text-xs sm:text-sm font-medium text-pinto-primary hover:underline truncate block"
-                    >
-                      {label}
-                    </Link>
-                    <div className="text-[11px] text-pinto-gray-4">
-                      {(entry.bps / 100).toFixed(2)}% fee · {entry.count} {entry.count === 1 ? "burn" : "burns"}
+                Show all Wells
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {wellEntries.map((entry) => {
+              const label = entry.token?.name ?? truncateHex(entry.address);
+              const usd = formatUsdFromPinto(entry.amount, pintoPriceUsd);
+              const isWellSelected = selectedWell === entry.address;
+              return (
+                <button
+                  key={entry.address}
+                  type="button"
+                  aria-pressed={isWellSelected}
+                  onClick={() => setSelectedWell((prev) => (prev === entry.address ? null : entry.address))}
+                  className={cn(
+                    "text-left rounded-xl border px-3.5 py-3 flex items-center justify-between gap-2 transition-colors",
+                    isWellSelected
+                      ? "border-pinto-green-4 bg-pinto-green-1/40"
+                      : "border-pinto-gray-2 bg-pinto-off-white/40 hover:bg-pinto-gray-1/60",
+                  )}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-medium text-pinto-primary truncate">{label}</div>
+                      <div className="text-[11px] text-pinto-gray-4">
+                        {(entry.bps / 100).toFixed(2)}% fee · {entry.count} {entry.count === 1 ? "burn" : "burns"}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-xs sm:text-sm font-medium text-pinto-green-4">
-                    {formatPinto6(entry.amount)} PINTO
+                  <div className="text-right shrink-0">
+                    <div className="text-xs sm:text-sm font-medium text-pinto-green-4">
+                      {formatPinto6(entry.amount)} PINTO
+                    </div>
+                    <div className="text-[11px] text-pinto-gray-4">
+                      {usd ? `${usd} · ` : ""}
+                      {entry.sharePct.toFixed(0)}%
+                    </div>
                   </div>
-                  <div className="text-[11px] text-pinto-gray-4">
-                    {usd ? `${usd} · ` : ""}
-                    {entry.sharePct.toFixed(0)}%
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </section>
