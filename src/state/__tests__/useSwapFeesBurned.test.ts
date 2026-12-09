@@ -50,6 +50,8 @@ describe("summarizeSwapFeesBurned", () => {
     expect(monthly.byWell[WELL_B.toLowerCase()]).toEqual({ amount: 250_000_000n, count: 1 });
     expect(monthly.buckets.length).toBeGreaterThan(0);
     expect(monthly.buckets[monthly.buckets.length - 1].cumulativeAmount).toBe(750_000_000n);
+    expect(monthly.buckets[monthly.buckets.length - 1].cumulativeByWell[WELL_A.toLowerCase()]).toBe(500_000_000n);
+    expect(monthly.buckets[monthly.buckets.length - 1].cumulativeByWell[WELL_B.toLowerCase()]).toBe(250_000_000n);
     const bucketSum = monthly.buckets.reduce((sum, b) => sum + b.amount, 0n);
     expect(bucketSum).toBe(750_000_000n);
   });

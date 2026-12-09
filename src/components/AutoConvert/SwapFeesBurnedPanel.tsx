@@ -11,6 +11,18 @@ import { truncateHex } from "@/utils/format";
 import { cn } from "@/utils/utils";
 import { useMemo, useState } from "react";
 
+const FALLBACK_WELL_COLORS = ["#246645", "#0EA5E9", "#8B5CF6", "#EC4899", "#14B8A6"];
+
+function getWellColor(address: string, tokenName?: string, index = 0): string {
+  const lower = address.toLowerCase();
+  const name = (tokenName ?? "").toUpperCase();
+  if (lower === "0x3e111115a82df6190e36adf0d552880663a4dbf1" || name.includes("ETH")) return "#627EEA";
+  if (lower === "0x3e11226fe3d85142b734abce6e58918d5828d1b4" || name.includes("BTC")) return "#F7931A";
+  if (lower === "0x3e1133ac082716ddc3114bbefeed8b1731ea9cb1" || name.includes("USDC")) return "#2775CA";
+  if (name.includes("SOL")) return "#9945FF";
+  return FALLBACK_WELL_COLORS[index % FALLBACK_WELL_COLORS.length];
+}
+
 function formatPinto6(value: bigint): string {
   const num = Number(value) / 1e6;
   return num.toLocaleString("en-US", {
@@ -111,7 +123,8 @@ export default function SwapFeesBurnedPanel() {
     return val.toFixed(0);
   };
 
-  const wellEntries = Object.entries(data?.feeBpsByWell ?? {}).map(([addr, bps]) => {
+  const wellEntries = Object.entries(data?.feeBpsByWell ?? {}).map(([addr, bps], idx) => {
+    const token = tokenByAddress.get(addr);
     const burned = allWellsTimeframeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
     const sharePct =
       allWellsTimeframeSummary.totalPinto > 0n
@@ -119,13 +132,17 @@ export default function SwapFeesBurnedPanel() {
         : 0;
     return {
       address: addr,
-      token: tokenByAddress.get(addr),
+      token,
+      label: token?.name ?? truncateHex(addr),
+      color: getWellColor(addr, token?.name, idx),
       bps,
       amount: burned.amount,
       count: burned.count,
       sharePct,
     };
   });
+  const selectedWellEntry = selectedWell ? wellEntries.find((w) => w.address === selectedWell) : undefined;
+  const activeStrokeColor = selectedWellEntry?.color ?? "#246645";
 
   return (
     <section
@@ -228,79 +245,159 @@ export default function SwapFeesBurnedPanel() {
       {isLoading ? (
         <div className="py-8 text-center pinto-sm text-pinto-gray-4">Loading swap fee burn history…</div>
       ) : buckets.length > 0 && activeSummary.totalPinto > 0n ? (
-        <div className="w-full overflow-x-auto overscroll-auto">
-          <svg
-            viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-[200px] min-w-[540px]"
-            role="img"
-            aria-label="Swap Fees Burned Chart"
-          >
-            {[0, 0.5, 1].map((frac) => {
-              const val = maxY * frac;
-              const y = toY(val);
-              return (
-                <g key={frac}>
-                  <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
-                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
-                    {formatAxis(val)}
-                  </text>
-                </g>
-              );
-            })}
-
-            {mode === "period" ? (
-              buckets.map((b, i) => {
-                const v = values[i];
-                const x = toX(i) - barWidth / 2;
-                const y = toY(v);
-                const h = Math.max(0, padY + innerH - y);
-                const usd = formatUsdFromPinto(b.amount, pintoPriceUsd);
-                return (
-                  <rect
-                    key={`${b.startSec}:${i}`}
-                    x={x}
-                    y={y}
-                    width={barWidth}
-                    height={Math.max(h, v > 0 ? 2 : 0)}
-                    fill="#246645"
-                    rx={2}
-                  >
-                    <title>
-                      {`${b.label}: ${formatPinto6(b.amount)} PINTO burned${usd ? ` (${usd})` : ""} · ${b.count} ${
-                        b.count === 1 ? "burn" : "burns"
-                      }`}
-                    </title>
-                  </rect>
-                );
-              })
-            ) : (
-              <>
-                {linePath && <path d={linePath} fill="none" stroke="#246645" strokeWidth="2.25" />}
-                {buckets.map((b, i) => {
-                  const usd = formatUsdFromPinto(b.cumulativeAmount, pintoPriceUsd);
-                  return (
-                    <circle
-                      key={`cum:${b.startSec}:${i}`}
-                      cx={toX(i)}
-                      cy={toY(values[i])}
-                      r={buckets.length > 20 ? 2.5 : 3.5}
-                      fill="#246645"
-                    >
-                      <title>{`${b.label}: ${formatPinto6(b.cumulativeAmount)} PINTO cumulative${usd ? ` (${usd})` : ""}`}</title>
-                    </circle>
-                  );
-                })}
-              </>
-            )}
-
-            {[0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
-              .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
-              .map((idx) => (
-                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
-                  {buckets[idx].label}
-                </text>
+        <div className="flex flex-col gap-2">
+          {!selectedWell && wellEntries.length > 1 && (
+            <div className="flex flex-wrap items-center justify-end gap-3 text-xs text-pinto-secondary">
+              {mode === "cumulative" && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-3 h-0.5 rounded bg-[#246645]" />
+                  <span>Total</span>
+                </span>
+              )}
+              {wellEntries.map((entry) => (
+                <span key={`leg:${entry.address}`} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+                    style={{ backgroundColor: entry.color }}
+                  />
+                  <span>{entry.label}</span>
+                </span>
               ))}
-          </svg>
+            </div>
+          )}
+          <div className="w-full overflow-x-auto overscroll-auto">
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              className="w-full h-[200px] min-w-[540px]"
+              role="img"
+              aria-label="Swap Fees Burned Chart"
+            >
+              {[0, 0.5, 1].map((frac) => {
+                const val = maxY * frac;
+                const y = toY(val);
+                return (
+                  <g key={frac}>
+                    <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
+                    <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
+                      {formatAxis(val)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {mode === "period" ? (
+                buckets.map((b, i) => {
+                  const x = toX(i) - barWidth / 2;
+                  const totalVal = values[i];
+                  if (selectedWell || wellEntries.length <= 1) {
+                    const y = toY(totalVal);
+                    const h = Math.max(0, padY + innerH - y);
+                    const usd = formatUsdFromPinto(b.amount, pintoPriceUsd);
+                    return (
+                      <rect
+                        key={`${b.startSec}:${i}`}
+                        x={x}
+                        y={y}
+                        width={barWidth}
+                        height={Math.max(h, totalVal > 0 ? 2 : 0)}
+                        fill={activeStrokeColor}
+                        rx={2}
+                      >
+                        <title>
+                          {`${b.label}: ${formatPinto6(b.amount)} PINTO burned${usd ? ` (${usd})` : ""} · ${b.count} ${
+                            b.count === 1 ? "burn" : "burns"
+                          }`}
+                        </title>
+                      </rect>
+                    );
+                  }
+
+                  // Stacked color-coded bar segments by LP Well when viewing All Wells.
+                  let cumulativeVal = 0;
+                  const activeSegments = wellEntries.filter((w) => (b.byWell[w.address] ?? 0n) > 0n);
+                  return (
+                    <g key={`stack:${b.startSec}:${i}`}>
+                      {activeSegments.map((entry, segIdx) => {
+                        const segBig = b.byWell[entry.address] ?? 0n;
+                        const segVal = Number(segBig) / 1e6;
+                        const yBottom = toY(cumulativeVal);
+                        cumulativeVal += segVal;
+                        const yTop = toY(cumulativeVal);
+                        const h = Math.max(segVal > 0 ? 1.5 : 0, yBottom - yTop);
+                        const segUsd = formatUsdFromPinto(segBig, pintoPriceUsd);
+                        const isTop = segIdx === activeSegments.length - 1;
+                        return (
+                          <rect
+                            key={`${b.startSec}:${i}:${entry.address}`}
+                            x={x}
+                            y={yBottom - h}
+                            width={barWidth}
+                            height={h}
+                            fill={entry.color}
+                            rx={isTop ? 2 : 0}
+                          >
+                            <title>
+                              {`${b.label} · ${entry.label}: ${formatPinto6(segBig)} PINTO${
+                                segUsd ? ` (${segUsd})` : ""
+                              } (Bucket total: ${formatPinto6(b.amount)} PINTO)`}
+                            </title>
+                          </rect>
+                        );
+                      })}
+                    </g>
+                  );
+                })
+              ) : (
+                <>
+                  {/* Per-Well colored cumulative curves when viewing All Wells */}
+                  {!selectedWell &&
+                    wellEntries.length > 1 &&
+                    wellEntries.map((entry) => {
+                      const wellPath = buckets
+                        .map((b, i) => {
+                          const v = Number(b.cumulativeByWell[entry.address] ?? 0n) / 1e6;
+                          return `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`;
+                        })
+                        .join(" ");
+                      return (
+                        <path
+                          key={`cumline:${entry.address}`}
+                          d={wellPath}
+                          fill="none"
+                          stroke={entry.color}
+                          strokeWidth="1.5"
+                          strokeOpacity="0.8"
+                          strokeDasharray="4 3"
+                        />
+                      );
+                    })}
+                  {linePath && <path d={linePath} fill="none" stroke={activeStrokeColor} strokeWidth="2.5" />}
+                  {buckets.map((b, i) => {
+                    const usd = formatUsdFromPinto(b.cumulativeAmount, pintoPriceUsd);
+                    return (
+                      <circle
+                        key={`cum:${b.startSec}:${i}`}
+                        cx={toX(i)}
+                        cy={toY(values[i])}
+                        r={buckets.length > 20 ? 2.5 : 3.5}
+                        fill={activeStrokeColor}
+                      >
+                        <title>{`${b.label}: ${formatPinto6(b.cumulativeAmount)} PINTO cumulative${usd ? ` (${usd})` : ""}`}</title>
+                      </circle>
+                    );
+                  })}
+                </>
+              )}
+
+              {[0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
+                .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
+                .map((idx) => (
+                  <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
+                    {buckets[idx].label}
+                  </text>
+                ))}
+            </svg>
+          </div>
         </div>
       ) : (
         <div className="py-8 text-center pinto-sm text-pinto-gray-4">
@@ -344,6 +441,10 @@ export default function SwapFeesBurnedPanel() {
                   )}
                 >
                   <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: entry.color }}
+                    />
                     {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
                     <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-medium text-pinto-primary truncate">{label}</div>

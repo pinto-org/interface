@@ -26,6 +26,8 @@ export interface FeeBurnBucket {
   label: string;
   amount: bigint;
   cumulativeAmount: bigint;
+  byWell: Record<string, bigint>;
+  cumulativeByWell: Record<string, bigint>;
   count: number;
 }
 
@@ -139,6 +141,8 @@ export function summarizeSwapFeesBurned(
         label: formatBucketLabel(startSec, timeframe),
         amount: 0n,
         cumulativeAmount: 0n,
+        byWell: {},
+        cumulativeByWell: {},
         count: 0,
       });
     }
@@ -147,14 +151,21 @@ export function summarizeSwapFeesBurned(
       let idx = Math.floor((ev.timestamp - windowStartSec) / actualStep);
       if (idx < 0) idx = 0;
       if (idx >= buckets.length) idx = buckets.length - 1;
+      const wellKey = ev.well.toLowerCase();
       buckets[idx].amount += ev.amount;
+      buckets[idx].byWell[wellKey] = (buckets[idx].byWell[wellKey] ?? 0n) + ev.amount;
       buckets[idx].count += 1;
     }
 
     let running = 0n;
+    const runningByWell: Record<string, bigint> = {};
     for (const bucket of buckets) {
       running += bucket.amount;
       bucket.cumulativeAmount = running;
+      for (const [wellKey, amt] of Object.entries(bucket.byWell)) {
+        runningByWell[wellKey] = (runningByWell[wellKey] ?? 0n) + amt;
+      }
+      bucket.cumulativeByWell = { ...runningByWell };
     }
   }
 
