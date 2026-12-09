@@ -29,6 +29,77 @@ import { Separator } from "../ui/Separator";
 import { Skeleton } from "../ui/Skeleton";
 import { Switch } from "../ui/Switch";
 
+/**
+ * Estimates the USD trade value required (excluding swap fees) to bring a 2-token Well
+ * back to the $1.00 peg. For both Constant Product and Stable2 symmetric Wells, peg
+ * requires target non-PINTO USD reserve Q* = target PINTO reserve B* = B + deltaB,
+ * so net USD buying needed is (B + deltaB) - Q_usd (negative = net selling needed).
+ */
+export function estimatePoolUsdToPeg(
+  pool: PoolData,
+  tokenPrices: Map<Token, { instant: TokenValue; twa: TokenValue }>,
+  useTwa = false,
+): number | undefined {
+  const mainIdx = pool.tokens.findIndex((t) => t?.isMain);
+  const quoteIdx = pool.tokens.findIndex((t) => t && !t.isMain);
+  if (mainIdx === -1 || quoteIdx === -1) return undefined;
+
+  const mainBalance = Number(pool.balances[mainIdx]?.toHuman() ?? 0);
+  const deltaB = Number(pool.deltaB?.toHuman() ?? 0);
+  const targetMainBalance = mainBalance + deltaB;
+  if (!Number.isFinite(targetMainBalance) || targetMainBalance < 0) return undefined;
+
+  const quoteToken = pool.tokens[quoteIdx];
+  const quotePriceEntry = tokenPrices.get(quoteToken);
+  const quotePriceTv = useTwa ? quotePriceEntry?.twa ?? quotePriceEntry?.instant : quotePriceEntry?.instant;
+  const quotePrice = quotePriceTv && quotePriceTv.gt(0) ? Number(quotePriceTv.toHuman()) : 0;
+  const quoteBalance = Number(pool.balances[quoteIdx]?.toHuman() ?? 0);
+
+  let quoteReserveUsd = quotePrice > 0 ? quoteBalance * quotePrice : 0;
+  if (quoteReserveUsd <= 0 && pool.liquidity?.gt(0)) {
+    const mainPrice = Number(pool.price?.toHuman() ?? 0);
+    const totalLiq = Number(pool.liquidity.toHuman());
+    const derived = totalLiq - mainBalance * mainPrice;
+    quoteReserveUsd = derived > 0 ? derived : totalLiq / 2;
+  }
+  if (!Number.isFinite(quoteReserveUsd) || quoteReserveUsd <= 0) return undefined;
+
+  return targetMainBalance - quoteReserveUsd;
+}
+
+export function estimateTotalUsdToPeg(
+  pools: readonly PoolData[],
+  tokenPrices: Map<Token, { instant: TokenValue; twa: TokenValue }>,
+  useTwa = false,
+): number | undefined {
+  let total = 0;
+  let counted = 0;
+  for (const pool of pools) {
+    const usd = estimatePoolUsdToPeg(pool, tokenPrices, useTwa);
+    if (usd !== undefined && Number.isFinite(usd)) {
+      total += usd;
+      counted += 1;
+    }
+  }
+  return counted > 0 ? total : undefined;
+}
+
+function formatUsdToPegNote(usdToPeg: number | undefined, scope: "system" | "pool"): string | undefined {
+  if (usdToPeg === undefined || !Number.isFinite(usdToPeg)) return undefined;
+  const absUsd = Math.abs(usdToPeg);
+  if (absUsd < 0.01) {
+    return scope === "system" ? "Currently at the $1.00 peg." : "This pool is currently at the $1.00 peg.";
+  }
+  const formatted = `$${absUsd.toLocaleString("en-US", {
+    minimumFractionDigits: absUsd < 100 ? 2 : 0,
+    maximumFractionDigits: absUsd < 100 ? 2 : 0,
+  })}`;
+  const direction = usdToPeg > 0 ? "buying" : "selling";
+  return scope === "system"
+    ? `Approx. ${formatted} of net ${direction} needed to return the system to $1.00 peg (excl. swap fees).`
+    : `Approx. ${formatted} of net ${direction} needed to return this pool to $1.00 peg (excl. swap fees).`;
+}
+
 function PriceButtonPanel() {
   const priceData = usePriceData();
   const tokenData = useTokenData();
@@ -82,6 +153,12 @@ function PriceButtonPanel() {
 
   const [expandAll, setExpandAll] = useLocalStorage<boolean>("pinto.priceButton.expandAll", false);
 
+  const totalUsdToPeg = useMemo(
+    () => estimateTotalUsdToPeg(whitelistedPools, priceData.tokenPrices, useTwa),
+    [whitelistedPools, priceData.tokenPrices, useTwa],
+  );
+  const totalUsdToPegNote = formatUsdToPegNote(totalUsdToPeg, "system");
+
   return (
     <div
       className="grid grid-rows-[auto_1fr_auto]"
@@ -115,7 +192,15 @@ function PriceButtonPanel() {
                   {formatter.twoDec(combinedDeltaB, {
                     showPositiveSign: true,
                   })}
-                  <TooltipSimple content={"The sum of the current shortages or excesses of Pinto each pool."} />
+                  <TooltipSimple
+                    showOnMobile
+                    content={
+                      <div className="flex flex-col gap-1 text-xs max-w-[260px]">
+                        <div>The sum of the current shortages or excesses of Pinto in each pool.</div>
+                        {totalUsdToPegNote && <div className="font-medium text-pinto-primary">{totalUsdToPegNote}</div>}
+                      </div>
+                    }
+                  />
                 </InlineCenterSpan>
               </div>
               <div
@@ -391,6 +476,7 @@ const PoolCard = ({ pool, chainId, priceData, expandAll, useTwa, twaDeltaBMap }:
   const deltaBar = pool.balances[mainTokenIndex]?.gt(0)
     ? Number(pool.deltaB.abs().div(pool.balances[mainTokenIndex]).mul(100).toHuman()).toFixed(2)
     : "0";
+  const poolUsdToPegNote = formatUsdToPegNote(estimatePoolUsdToPeg(pool, priceData.tokenPrices, useTwa), "pool");
 
   return (
     <Card className="overflow-clip group hover:border-pinto-green-4">
@@ -466,7 +552,15 @@ const PoolCard = ({ pool, chainId, priceData, expandAll, useTwa, twaDeltaBMap }:
               <div className="pinto-xs inline-flex font-normal leading-same-xs items-center px-2 py-0.5 h-6 text-pinto-green-3 bg-pinto-green-1 rounded-[0.25rem] gap-1">
                 <span className="hidden sm:block">ΔP: {formatter.twoDec(pool.deltaB, { showPositiveSign: true })}</span>
                 <span className="sm:hidden">ΔP: {pool.deltaB.toHuman("ultraShort", true)}</span>
-                <TooltipSimple content={"The current shortage or excess of Pinto in the pool."} />
+                <TooltipSimple
+                  showOnMobile
+                  content={
+                    <div className="flex flex-col gap-1 text-xs max-w-[260px]">
+                      <div>The current shortage or excess of Pinto in the pool.</div>
+                      {poolUsdToPegNote && <div className="font-medium text-pinto-primary">{poolUsdToPegNote}</div>}
+                    </div>
+                  }
+                />
               </div>
             )}
             <div
