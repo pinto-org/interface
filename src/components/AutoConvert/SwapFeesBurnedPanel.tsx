@@ -171,32 +171,47 @@ export default function SwapFeesBurnedPanel() {
     const usd = formatUsdFromPinto(totalAmt, pintoPriceUsd);
     const wellBreakdown = !selectedWell && wellEntries.length > 1
       ? wellEntries
-          .map((w) => ({
-            ...w,
-            amt: mode === "cumulative" ? b.cumulativeByWell[w.address] ?? 0n : b.byWell[w.address] ?? 0n,
-          }))
+          .map((w) => {
+            const amt = mode === "cumulative" ? b.cumulativeByWell[w.address] ?? 0n : b.byWell[w.address] ?? 0n;
+            const sharePct = totalAmt > 0n ? Math.round(Number((amt * 1000n) / totalAmt)) / 10 : 0;
+            return {
+              ...w,
+              amt,
+              usd: formatUsdFromPinto(amt, pintoPriceUsd),
+              sharePct,
+            };
+          })
           .filter((w) => w.amt > 0n)
+          .sort((a, bItem) => (bItem.amt > a.amt ? 1 : bItem.amt < a.amt ? -1 : 0))
       : [];
 
     return (
       <>
-        <div className="font-medium text-pinto-primary">{b.label}</div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="font-medium text-pinto-primary">{b.label}</span>
+          {mode === "period" && (
+            <span className="text-[11px] text-pinto-gray-4">
+              {b.count} {b.count === 1 ? "burn" : "burns"}
+            </span>
+          )}
+        </div>
         <div className="text-pinto-green-4 font-medium">
           {formatPinto6(totalAmt)} PINTO{mode === "cumulative" ? " total" : ""}
           {usd ? ` (${usd})` : ""}
         </div>
-        {mode === "period" && (
-          <div className="text-pinto-gray-5">
-            {b.count} {b.count === 1 ? "burn" : "burns"}
-          </div>
-        )}
         {wellBreakdown.length > 0 && (
-          <div className="flex flex-col gap-0.5 pt-0.5 border-t border-pinto-gray-2/70 mt-0.5">
+          <div className="flex flex-col gap-1 pt-1 border-t border-pinto-gray-2/70 mt-0.5">
             {wellBreakdown.map((w) => (
-              <div key={`tip:${w.address}`} className="inline-flex items-center gap-1.5 text-pinto-gray-5">
-                <span className="inline-block w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: w.color }} />
-                <span>
-                  {w.label.replace(" LP", "")}: {formatPinto6(w.amt)}
+              <div
+                key={`tip:${w.address}`}
+                className="flex items-center justify-between gap-4 text-[11px] text-pinto-gray-5"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: w.color }} />
+                  <span className="text-pinto-primary">{w.label.replace(" LP", "")}</span>
+                </span>
+                <span className="tabular-nums">
+                  {formatPinto6(w.amt)} PINTO{w.usd ? ` · ${w.usd}` : ""} ({w.sharePct.toFixed(0)}%)
                 </span>
               </div>
             ))}
@@ -334,8 +349,11 @@ export default function SwapFeesBurnedPanel() {
             </div>
           )}
           {activeBucket && (
-            <div className="sm:hidden rounded-lg border border-pinto-gray-2 bg-pinto-off-white/80 px-3 py-2 text-xs flex items-start justify-between gap-2">
-              <div className="flex flex-col gap-0.5">{renderBucketDetails(activeBucket)}</div>
+            <div
+              data-testid="swap-fees-chart-mobile-readout"
+              className="sm:hidden rounded-lg border border-pinto-gray-2 bg-pinto-off-white/80 px-3 py-2 text-xs flex items-start justify-between gap-2"
+            >
+              <div className="flex flex-col gap-0.5 flex-1 min-w-0">{renderBucketDetails(activeBucket)}</div>
               <button
                 type="button"
                 onClick={() => setActiveBucketIndex(null)}
@@ -382,7 +400,6 @@ export default function SwapFeesBurnedPanel() {
                   if (selectedWell || wellEntries.length <= 1) {
                     const y = toY(totalVal);
                     const h = Math.max(0, padY + innerH - y);
-                    const usd = formatUsdFromPinto(b.amount, pintoPriceUsd);
                     return (
                       <rect
                         key={`${b.startSec}:${i}`}
@@ -393,13 +410,7 @@ export default function SwapFeesBurnedPanel() {
                         fill={activeStrokeColor}
                         opacity={activeBucketIndex !== null && activeBucketIndex !== i ? 0.45 : 1}
                         rx={2}
-                      >
-                        <title>
-                          {`${b.label}: ${formatPinto6(b.amount)} PINTO burned${usd ? ` (${usd})` : ""} · ${b.count} ${
-                            b.count === 1 ? "burn" : "burns"
-                          }`}
-                        </title>
-                      </rect>
+                      />
                     );
                   }
 
@@ -415,7 +426,6 @@ export default function SwapFeesBurnedPanel() {
                         cumulativeVal += segVal;
                         const yTop = toY(cumulativeVal);
                         const h = Math.max(segVal > 0 ? 1.5 : 0, yBottom - yTop);
-                        const segUsd = formatUsdFromPinto(segBig, pintoPriceUsd);
                         const isTop = segIdx === activeSegments.length - 1;
                         return (
                           <rect
@@ -427,13 +437,7 @@ export default function SwapFeesBurnedPanel() {
                             fill={entry.color}
                             opacity={activeBucketIndex !== null && activeBucketIndex !== i ? 0.45 : 1}
                             rx={isTop ? 2 : 0}
-                          >
-                            <title>
-                              {`${b.label} · ${entry.label}: ${formatPinto6(segBig)} PINTO${
-                                segUsd ? ` (${segUsd})` : ""
-                              } (Bucket total: ${formatPinto6(b.amount)} PINTO)`}
-                            </title>
-                          </rect>
+                          />
                         );
                       })}
                     </g>
@@ -451,16 +455,29 @@ export default function SwapFeesBurnedPanel() {
                           return `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`;
                         })
                         .join(" ");
+                      const activeWellVal =
+                        activeBucket !== null ? Number(activeBucket.cumulativeByWell[entry.address] ?? 0n) / 1e6 : null;
                       return (
-                        <path
-                          key={`cumline:${entry.address}`}
-                          d={wellPath}
-                          fill="none"
-                          stroke={entry.color}
-                          strokeWidth="1.5"
-                          strokeOpacity="0.8"
-                          strokeDasharray="4 3"
-                        />
+                        <g key={`cumline:${entry.address}`}>
+                          <path
+                            d={wellPath}
+                            fill="none"
+                            stroke={entry.color}
+                            strokeWidth="1.5"
+                            strokeOpacity="0.8"
+                            strokeDasharray="4 3"
+                          />
+                          {activeBucketIndex !== null && activeWellVal !== null && activeWellVal > 0 && (
+                            <circle
+                              cx={toX(activeBucketIndex)}
+                              cy={toY(activeWellVal)}
+                              r={4}
+                              fill={entry.color}
+                              stroke="#ffffff"
+                              strokeWidth={1.5}
+                            />
+                          )}
+                        </g>
                       );
                     })}
                   {linePath && <path d={linePath} fill="none" stroke={activeStrokeColor} strokeWidth="2.5" />}
@@ -502,6 +519,7 @@ export default function SwapFeesBurnedPanel() {
 
             {activeBucket && (
               <div
+                data-testid="swap-fees-chart-tooltip"
                 className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-2 z-20 rounded-lg border border-pinto-gray-2 bg-white/95 shadow-md px-3 py-2 text-xs whitespace-nowrap"
                 style={{
                   left: tooltipOnLeft ? undefined : `${Math.min(72, Math.max(2, activeBucketXPct + 1.5))}%`,
