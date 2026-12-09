@@ -14,7 +14,7 @@ import {
   getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
 import { cn } from "@/utils/utils";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 type HistoryFilter = "all" | "executed" | "stopped" | "qualifying" | "completed" | "other";
 type ChartMetric = "seasonalBdv" | "cumulativeBdv" | "price";
@@ -58,6 +58,23 @@ function outcomePillClass(row: AutoConvertSeasonHistoryRow): string {
   return "bg-pinto-gray-1 text-pinto-gray-5 border-pinto-gray-2";
 }
 
+function findNearestPointIndex(
+  clientX: number,
+  svg: SVGSVGElement | null,
+  count: number,
+  width: number,
+  padX: number,
+): number | null {
+  if (!svg || count <= 0) return null;
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0) return null;
+  const svgX = ((clientX - rect.left) / rect.width) * width;
+  const innerW = width - padX * 2;
+  if (count === 1) return 0;
+  const clamped = Math.max(0, Math.min(1, (svgX - padX) / innerW));
+  return Math.round(clamped * (count - 1));
+}
+
 function AutoConvertHistoryChart({
   rows,
   metric,
@@ -67,6 +84,9 @@ function AutoConvertHistoryChart({
   metric: ChartMetric;
   onMetricChange: (m: ChartMetric) => void;
 }) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
   const ascending = useMemo(
     () =>
       [...rows].sort(
@@ -90,18 +110,25 @@ function AutoConvertHistoryChart({
     });
   }, [ascending, metric]);
 
-  const width = 920;
+  const width = 760;
   const height = 220;
-  const padX = 52;
+  const padX = 56;
   const padY = 20;
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
 
   const observedValues = points.map((p) => p.y).filter((v): v is number => v !== null && Number.isFinite(v));
-  const rawMin = metric === "price" ? Math.min(...observedValues, 0.95) : 0;
-  const rawMax = Math.max(...observedValues, metric === "price" ? 1.02 : 1);
-  const minY = Number.isFinite(rawMin) ? rawMin : 0;
-  const maxY = rawMax > minY ? rawMax : minY + 1;
+  const minObserved = observedValues.length > 0 ? Math.min(...observedValues) : 0;
+  const maxObserved = observedValues.length > 0 ? Math.max(...observedValues) : 1;
+  let minY = 0;
+  let maxY = Math.max(maxObserved, 1);
+  if (metric === "price" && observedValues.length > 0) {
+    const span = Math.max(maxObserved - minObserved, maxObserved * 0.04, 0.0005);
+    const showPegLine = maxObserved >= 0.7;
+    minY = Math.max(0, Math.min(minObserved - span * 0.2, showPegLine ? 0.95 : minObserved - span * 0.2));
+    maxY = Math.max(maxObserved + span * 0.2, showPegLine ? 1.02 : maxObserved + span * 0.2);
+  }
+  if (maxY <= minY) maxY = minY + 1;
 
   const toX = (i: number) =>
     points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW;
@@ -122,17 +149,99 @@ function AutoConvertHistoryChart({
     return parts.join(" ");
   }, [points, minY, maxY]);
 
-  const barWidth = points.length > 0 ? Math.max(2, Math.min(12, innerW / Math.max(points.length, 1) - 1.5)) : 4;
+  const barWidth = points.length > 0 ? Math.max(3, Math.min(14, innerW / Math.max(points.length, 1) - 1.5)) : 4;
 
   const formatAxis = (val: number) => {
-    if (metric === "price") return `$${val.toFixed(3)}`;
+    if (metric === "price") {
+      const decimals = val < 0.1 ? 4 : 3;
+      return `$${val.toFixed(decimals)}`;
+    }
     if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
     if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k`;
     return val.toFixed(0);
   };
 
+  const handlePointer = (clientX: number) => {
+    const idx = findNearestPointIndex(clientX, svgRef.current, points.length, width, padX);
+    if (idx === null) return;
+    if (points[idx]?.y !== null) {
+      setActiveIndex(idx);
+      return;
+    }
+    // Snap to nearest observed index if cursor lands on a gap
+    let best: number | null = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].y !== null && Math.abs(i - idx) < bestDist) {
+        best = i;
+        bestDist = Math.abs(i - idx);
+      }
+    }
+    setActiveIndex(best);
+  };
+
+  const activePoint = activeIndex !== null && activeIndex < points.length ? points[activeIndex] : null;
+  const activeX = activeIndex !== null ? toX(activeIndex) : 0;
+  const activeXPct = activeIndex !== null ? (activeX / width) * 100 : 0;
+  const tooltipOnLeft = activeXPct > 55;
+
+  const renderActiveDetails = (p: (typeof points)[number]) => {
+    if (metric === "price") {
+      const openPrice = p.row.pintoPriceUsd && p.row.pintoPriceUsd > 0n ? formatPriceUsd6(p.row.pintoPriceUsd) : "—";
+      const delta = p.row.priceDeltaPct;
+      return (
+        <>
+          <div className="font-medium text-pinto-primary">Season {p.season}</div>
+          <div className="text-sky-700 font-medium">Opening: {openPrice}</div>
+          {delta !== undefined && (
+            <div className="text-pinto-gray-5">
+              Post-convert:{" "}
+              <span className={delta > 0.005 ? "text-pinto-green-4 font-medium" : "text-pinto-primary"}>
+                {formatSignedPct(delta)}
+              </span>
+            </div>
+          )}
+          {p.row.bdvConverted > 0n && (
+            <div className="text-pinto-gray-5">Converted: {formatPdv6(p.row.bdvConverted)} PDV</div>
+          )}
+        </>
+      );
+    }
+    if (metric === "seasonalBdv") {
+      const usd =
+        p.row.valueUsd && p.row.valueUsd > 0n
+          ? formatUsd6(p.row.valueUsd)
+          : p.row.bdvConverted > 0n && p.row.pintoPriceUsd && p.row.pintoPriceUsd > 0n
+            ? formatUsd6((p.row.bdvConverted * p.row.pintoPriceUsd) / 1_000_000n)
+            : undefined;
+      return (
+        <>
+          <div className="font-medium text-pinto-primary">Season {p.season}</div>
+          <div className="text-pinto-green-4 font-medium">
+            {formatPdv6(p.row.bdvConverted)} PDV{usd ? ` (${usd})` : ""}
+          </div>
+          {p.row.priceDeltaPct !== undefined && (
+            <div className="text-pinto-gray-5">Price impact: {formatSignedPct(p.row.priceDeltaPct)}</div>
+          )}
+          {p.row.eventLabel && <div className="text-pinto-gray-5">{p.row.eventLabel}</div>}
+        </>
+      );
+    }
+    return (
+      <>
+        <div className="font-medium text-pinto-primary">Season {p.season}</div>
+        <div className="text-pinto-green-4 font-medium">
+          Cumulative: {formatPdv6(p.row.cumulativeBdvConverted ?? 0n)} PDV
+        </div>
+        {p.row.bdvConverted > 0n && (
+          <div className="text-pinto-gray-5">This Season: +{formatPdv6(p.row.bdvConverted)} PDV</div>
+        )}
+      </>
+    );
+  };
+
   return (
-    <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-4">
+    <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">AutoConvert Season Timeline</div>
@@ -153,7 +262,10 @@ function AutoConvertHistoryChart({
             <button
               key={key}
               type="button"
-              onClick={() => onMetricChange(key)}
+              onClick={() => {
+                onMetricChange(key);
+                setActiveIndex(null);
+              }}
               className={cn(
                 "px-3 py-1 rounded-full text-xs border transition-colors",
                 metric === key
@@ -167,13 +279,40 @@ function AutoConvertHistoryChart({
         </div>
       </div>
 
+      {/* Mobile tap/scrub readout strip so fingers never cover tooltip */}
+      {activePoint && (
+        <div
+          data-testid="autoconvert-chart-mobile-readout"
+          className="sm:hidden rounded-lg border border-pinto-gray-2 bg-pinto-off-white/80 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">{renderActiveDetails(activePoint)}</div>
+          <button
+            type="button"
+            onClick={() => setActiveIndex(null)}
+            className="text-pinto-gray-4 hover:text-pinto-primary text-xs px-1"
+            aria-label="Clear selected point"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {points.length > 0 && observedValues.length > 0 ? (
-        <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
+        <div className="relative w-full">
           <svg
+            ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-[220px] min-w-[540px]"
+            className="w-full h-[190px] sm:h-[220px] select-none touch-pan-y cursor-crosshair"
             role="img"
             aria-label="AutoConvert Season Timeline Chart"
+            onMouseMove={(e) => handlePointer(e.clientX)}
+            onMouseLeave={() => setActiveIndex(null)}
+            onTouchStart={(e) => {
+              if (e.touches[0]) handlePointer(e.touches[0].clientX);
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) handlePointer(e.touches[0].clientX);
+            }}
           >
             {/* Horizontal grid lines */}
             {[0, 0.5, 1].map((frac) => {
@@ -182,7 +321,7 @@ function AutoConvertHistoryChart({
               return (
                 <g key={frac}>
                   <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
-                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
+                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11.5" fill="#6B7280">
                     {formatAxis(val)}
                   </text>
                 </g>
@@ -202,7 +341,7 @@ function AutoConvertHistoryChart({
               />
             )}
 
-            {/* Bars for seasonal BDV, segmented line for cumulative / chill factor / price */}
+            {/* Bars for seasonal BDV, segmented line for cumulative / price */}
             {metric === "seasonalBdv" ? (
               points.map((p, i) => {
                 if (p.y === null) return null;
@@ -214,12 +353,13 @@ function AutoConvertHistoryChart({
                   cat === "executed"
                     ? "#246645"
                     : cat === "stopped"
-                      ? "#DC2626"
+                      ? "#1F2937"
                       : cat === "completed"
                         ? "#0284C7"
                         : cat === "qualifying"
                           ? "#D97706"
                           : "#9CA3AF";
+                const isActive = activeIndex === i;
                 return (
                   <rect
                     key={`${p.row.autoConvertCycleId ?? 0}:${p.season}`}
@@ -228,10 +368,9 @@ function AutoConvertHistoryChart({
                     width={barWidth}
                     height={Math.max(h, p.y > 0 ? 2 : 0)}
                     fill={fill}
+                    opacity={activeIndex !== null && !isActive ? 0.45 : 1}
                     rx={1.5}
-                  >
-                    <title>{`Season ${p.season}: ${p.y.toFixed(2)} PDV`}</title>
-                  </rect>
+                  />
                 );
               })
             ) : (
@@ -250,29 +389,53 @@ function AutoConvertHistoryChart({
                       key={`${p.row.autoConvertCycleId ?? 0}:${p.season}`}
                       cx={toX(i)}
                       cy={toY(p.y)}
-                      r={points.length > 60 ? 2 : 3}
+                      r={activeIndex === i ? 5 : points.length > 60 ? 2 : 3}
                       fill={metric === "price" ? "#0284C7" : "#246645"}
-                    >
-                      <title>
-                        {metric === "price" && p.row.priceDeltaPct !== undefined
-                          ? `Season ${p.season}: ${formatPriceUsd6(p.row.pintoPriceUsd ?? 0n)} (${formatSignedPct(p.row.priceDeltaPct)} after convert)`
-                          : `Season ${p.season}: ${formatAxis(p.y)}`}
-                      </title>
-                    </circle>
+                      stroke={activeIndex === i ? "#ffffff" : "none"}
+                      strokeWidth={activeIndex === i ? 2 : 0}
+                    />
                   ),
                 )}
               </>
+            )}
+
+            {/* Vertical crosshair on hover / touch */}
+            {activePoint && activePoint.y !== null && (
+              <line
+                x1={activeX}
+                y1={padY}
+                x2={activeX}
+                y2={padY + innerH}
+                stroke="#9CA3AF"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+                pointerEvents="none"
+              />
             )}
 
             {/* X-axis start/mid/end season labels */}
             {[0, Math.floor((points.length - 1) / 2), points.length - 1]
               .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
               .map((idx) => (
-                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
+                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11.5" fill="#6B7280">
                   S{points[idx].season}
                 </text>
               ))}
           </svg>
+
+          {/* Desktop floating tooltip */}
+          {activePoint && (
+            <div
+              data-testid="autoconvert-chart-tooltip"
+              className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-2 z-20 rounded-lg border border-pinto-gray-2 bg-white/95 shadow-md px-3 py-2 text-xs whitespace-nowrap"
+              style={{
+                left: tooltipOnLeft ? undefined : `${Math.min(72, Math.max(2, activeXPct + 1.5))}%`,
+                right: tooltipOnLeft ? `${Math.min(72, Math.max(2, 100 - activeXPct + 1.5))}%` : undefined,
+              }}
+            >
+              {renderActiveDetails(activePoint)}
+            </div>
+          )}
         </div>
       ) : (
         <div className="py-10 text-center pinto-sm text-pinto-gray-4">
@@ -284,6 +447,9 @@ function AutoConvertHistoryChart({
 }
 
 function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
   const ascending = useMemo(
     () =>
       [...rows].sort(
@@ -308,9 +474,9 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const observedReq = points.map((p) => p.required).filter((v): v is number => v !== null && Number.isFinite(v));
   const latestWithChill = [...points].reverse().find((p) => p.chill !== null);
 
-  const width = 920;
+  const width = 760;
   const height = 210;
-  const padX = 52;
+  const padX = 56;
   const padY = 20;
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
@@ -338,8 +504,31 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const chillPath = useMemo(() => buildPath((p) => p.chill), [points, maxY]);
   const reqPath = useMemo(() => buildPath((p) => p.required), [points, maxY]);
 
+  const handlePointer = (clientX: number) => {
+    const idx = findNearestPointIndex(clientX, svgRef.current, points.length, width, padX);
+    if (idx === null) return;
+    if (points[idx]?.chill !== null) {
+      setActiveIndex(idx);
+      return;
+    }
+    let best: number | null = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].chill !== null && Math.abs(i - idx) < bestDist) {
+        best = i;
+        bestDist = Math.abs(i - idx);
+      }
+    }
+    setActiveIndex(best);
+  };
+
+  const activePoint = activeIndex !== null && activeIndex < points.length ? points[activeIndex] : null;
+  const activeX = activeIndex !== null ? toX(activeIndex) : 0;
+  const activeXPct = activeIndex !== null ? (activeX / width) * 100 : 0;
+  const tooltipOnLeft = activeXPct > 55;
+
   return (
-    <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-4">
+    <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white p-4 sm:p-6 flex flex-col gap-3 sm:gap-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
           <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Chill Factor Over Time</div>
@@ -363,13 +552,43 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
         </div>
       </div>
 
+      {activePoint && activePoint.chill !== null && (
+        <div className="sm:hidden rounded-lg border border-pinto-gray-2 bg-pinto-off-white/80 px-3 py-2 text-xs flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="font-medium text-pinto-primary">Season {activePoint.season}</span>
+            <span className={activePoint.qualified ? "text-pinto-green-4 font-medium" : "text-amber-700 font-medium"}>
+              {activePoint.chill}
+              {activePoint.required !== null ? ` / ${activePoint.required}` : ""}
+              {activePoint.qualified ? " (Qualified)" : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveIndex(null)}
+            className="text-pinto-gray-4 hover:text-pinto-primary text-xs px-1"
+            aria-label="Clear selected point"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {points.length > 0 && observedChill.length > 0 ? (
-        <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
+        <div className="relative w-full">
           <svg
+            ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-[210px] min-w-[540px]"
+            className="w-full h-[185px] sm:h-[210px] select-none touch-pan-y cursor-crosshair"
             role="img"
             aria-label="Chill Factor Over Time Chart"
+            onMouseMove={(e) => handlePointer(e.clientX)}
+            onMouseLeave={() => setActiveIndex(null)}
+            onTouchStart={(e) => {
+              if (e.touches[0]) handlePointer(e.touches[0].clientX);
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) handlePointer(e.touches[0].clientX);
+            }}
           >
             {[0, 0.5, 1].map((frac) => {
               const val = maxY * frac;
@@ -377,7 +596,7 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
               return (
                 <g key={frac}>
                   <line x1={padX} y1={y} x2={width - padX} y2={y} stroke="#E5E7EB" strokeDasharray="3 3" />
-                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11" fill="#6B7280">
+                  <text x={padX - 8} y={y + 4} textAnchor="end" fontSize="11.5" fill="#6B7280">
                     {Math.round(val)}
                   </text>
                 </g>
@@ -404,26 +623,52 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
                   key={`cf:${p.row.autoConvertCycleId ?? 0}:${p.season}`}
                   cx={toX(i)}
                   cy={toY(p.chill)}
-                  r={points.length > 60 ? 2 : 3}
+                  r={activeIndex === i ? 5 : points.length > 60 ? 2 : 3}
                   fill={p.qualified ? "#246645" : "#D97706"}
-                >
-                  <title>
-                    {`Season ${p.season}: Chill Factor ${p.chill}${p.required !== null ? ` / ${p.required}` : ""}${
-                      p.qualified ? " (Qualified)" : ""
-                    }`}
-                  </title>
-                </circle>
+                  stroke={activeIndex === i ? "#ffffff" : "none"}
+                  strokeWidth={activeIndex === i ? 2 : 0}
+                />
               ),
+            )}
+
+            {activePoint && activePoint.chill !== null && (
+              <line
+                x1={activeX}
+                y1={padY}
+                x2={activeX}
+                y2={padY + innerH}
+                stroke="#9CA3AF"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+                pointerEvents="none"
+              />
             )}
 
             {[0, Math.floor((points.length - 1) / 2), points.length - 1]
               .filter((idx, pos, arr) => idx >= 0 && arr.indexOf(idx) === pos)
               .map((idx) => (
-                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11" fill="#6B7280">
+                <text key={idx} x={toX(idx)} y={height - 3} textAnchor="middle" fontSize="11.5" fill="#6B7280">
                   S{points[idx].season}
                 </text>
               ))}
           </svg>
+
+          {activePoint && activePoint.chill !== null && (
+            <div
+              className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-2 z-20 rounded-lg border border-pinto-gray-2 bg-white/95 shadow-md px-3 py-2 text-xs whitespace-nowrap"
+              style={{
+                left: tooltipOnLeft ? undefined : `${Math.min(72, Math.max(2, activeXPct + 1.5))}%`,
+                right: tooltipOnLeft ? `${Math.min(72, Math.max(2, 100 - activeXPct + 1.5))}%` : undefined,
+              }}
+            >
+              <div className="font-medium text-pinto-primary">Season {activePoint.season}</div>
+              <div className={activePoint.qualified ? "text-pinto-green-4 font-medium" : "text-amber-700 font-medium"}>
+                Chill Factor: {activePoint.chill}
+                {activePoint.required !== null ? ` / ${activePoint.required}` : ""}
+              </div>
+              {activePoint.qualified && <div className="text-pinto-green-4">Qualified</div>}
+            </div>
+          )}
         </div>
       ) : (
         <div className="py-8 text-center pinto-sm text-pinto-gray-4">

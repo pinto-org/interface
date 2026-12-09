@@ -9,7 +9,7 @@ import {
 import useTokenData from "@/state/useTokenData";
 import { truncateHex } from "@/utils/format";
 import { cn } from "@/utils/utils";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 const FALLBACK_WELL_COLORS = ["#246645", "#0EA5E9", "#8B5CF6", "#EC4899", "#14B8A6"];
 
@@ -47,6 +47,8 @@ export default function SwapFeesBurnedPanel() {
   const [timeframe, setTimeframe] = useState<FeeBurnTimeframe>("1M");
   const [mode, setMode] = useState<"period" | "cumulative">("period");
   const [selectedWell, setSelectedWell] = useState<string | null>(null);
+  const [activeBucketIndex, setActiveBucketIndex] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   const pintoPriceUsd = price ? price.toNumber() : 0;
 
@@ -144,6 +146,66 @@ export default function SwapFeesBurnedPanel() {
   const selectedWellEntry = selectedWell ? wellEntries.find((w) => w.address === selectedWell) : undefined;
   const activeStrokeColor = selectedWellEntry?.color ?? "#246645";
 
+  const handleChartPointer = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg || buckets.length <= 0) return;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((clientX - rect.left) / rect.width) * width;
+    if (buckets.length === 1) {
+      setActiveBucketIndex(0);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(1, (svgX - padX) / innerW));
+    setActiveBucketIndex(Math.round(clamped * (buckets.length - 1)));
+  };
+
+  const activeBucket =
+    activeBucketIndex !== null && activeBucketIndex < buckets.length ? buckets[activeBucketIndex] : null;
+  const activeBucketX = activeBucketIndex !== null ? toX(activeBucketIndex) : 0;
+  const activeBucketXPct = activeBucketIndex !== null ? (activeBucketX / width) * 100 : 0;
+  const tooltipOnLeft = activeBucketXPct > 55;
+
+  const renderBucketDetails = (b: (typeof buckets)[number]) => {
+    const totalAmt = mode === "cumulative" ? b.cumulativeAmount : b.amount;
+    const usd = formatUsdFromPinto(totalAmt, pintoPriceUsd);
+    const wellBreakdown = !selectedWell && wellEntries.length > 1
+      ? wellEntries
+          .map((w) => ({
+            ...w,
+            amt: mode === "cumulative" ? b.cumulativeByWell[w.address] ?? 0n : b.byWell[w.address] ?? 0n,
+          }))
+          .filter((w) => w.amt > 0n)
+      : [];
+
+    return (
+      <>
+        <div className="font-medium text-pinto-primary">{b.label}</div>
+        <div className="text-pinto-green-4 font-medium">
+          {formatPinto6(totalAmt)} PINTO{mode === "cumulative" ? " total" : ""}
+          {usd ? ` (${usd})` : ""}
+        </div>
+        {mode === "period" && (
+          <div className="text-pinto-gray-5">
+            {b.count} {b.count === 1 ? "burn" : "burns"}
+          </div>
+        )}
+        {wellBreakdown.length > 0 && (
+          <div className="flex flex-col gap-0.5 pt-0.5 border-t border-pinto-gray-2/70 mt-0.5">
+            {wellBreakdown.map((w) => (
+              <div key={`tip:${w.address}`} className="inline-flex items-center gap-1.5 text-pinto-gray-5">
+                <span className="inline-block w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: w.color }} />
+                <span>
+                  {w.label.replace(" LP", "")}: {formatPinto6(w.amt)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  };
+
   return (
     <section
       data-testid="swap-fees-burned-panel"
@@ -182,7 +244,10 @@ export default function SwapFeesBurnedPanel() {
             <button
               key={key}
               type="button"
-              onClick={() => setMode(key)}
+              onClick={() => {
+                setMode(key);
+                setActiveBucketIndex(null);
+              }}
               className={cn(
                 "h-7 px-3 rounded-full text-xs border transition-colors whitespace-nowrap",
                 mode === key
@@ -220,9 +285,12 @@ export default function SwapFeesBurnedPanel() {
             <button
               key={tf}
               type="button"
-              onClick={() => setTimeframe(tf)}
+              onClick={() => {
+                setTimeframe(tf);
+                setActiveBucketIndex(null);
+              }}
               className={cn(
-                "text-left rounded-xl border p-3 transition-colors flex flex-col gap-0.5",
+                "text-left rounded-xl border p-3 transition-colors flex flex-col gap-0.5 last:col-span-2 sm:last:col-span-1",
                 isSelected
                   ? "border-pinto-green-4 bg-pinto-green-1/40"
                   : "border-pinto-gray-2 bg-pinto-off-white/60 hover:bg-pinto-gray-1/60",
@@ -265,12 +333,34 @@ export default function SwapFeesBurnedPanel() {
               ))}
             </div>
           )}
-          <div className="w-full overflow-x-auto md:overflow-x-visible overscroll-auto">
+          {activeBucket && (
+            <div className="sm:hidden rounded-lg border border-pinto-gray-2 bg-pinto-off-white/80 px-3 py-2 text-xs flex items-start justify-between gap-2">
+              <div className="flex flex-col gap-0.5">{renderBucketDetails(activeBucket)}</div>
+              <button
+                type="button"
+                onClick={() => setActiveBucketIndex(null)}
+                className="text-pinto-gray-4 hover:text-pinto-primary text-xs px-1"
+                aria-label="Clear selected bucket"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          <div className="relative w-full">
             <svg
+              ref={svgRef}
               viewBox={`0 0 ${width} ${height}`}
-              className="w-full h-[200px] min-w-[540px]"
+              className="w-full h-[185px] sm:h-[200px] select-none touch-pan-y cursor-crosshair"
               role="img"
               aria-label="Swap Fees Burned Chart"
+              onMouseMove={(e) => handleChartPointer(e.clientX)}
+              onMouseLeave={() => setActiveBucketIndex(null)}
+              onTouchStart={(e) => {
+                if (e.touches[0]) handleChartPointer(e.touches[0].clientX);
+              }}
+              onTouchMove={(e) => {
+                if (e.touches[0]) handleChartPointer(e.touches[0].clientX);
+              }}
             >
               {[0, 0.5, 1].map((frac) => {
                 const val = maxY * frac;
@@ -301,6 +391,7 @@ export default function SwapFeesBurnedPanel() {
                         width={barWidth}
                         height={Math.max(h, totalVal > 0 ? 2 : 0)}
                         fill={activeStrokeColor}
+                        opacity={activeBucketIndex !== null && activeBucketIndex !== i ? 0.45 : 1}
                         rx={2}
                       >
                         <title>
@@ -334,6 +425,7 @@ export default function SwapFeesBurnedPanel() {
                             width={barWidth}
                             height={h}
                             fill={entry.color}
+                            opacity={activeBucketIndex !== null && activeBucketIndex !== i ? 0.45 : 1}
                             rx={isTop ? 2 : 0}
                           >
                             <title>
@@ -372,21 +464,31 @@ export default function SwapFeesBurnedPanel() {
                       );
                     })}
                   {linePath && <path d={linePath} fill="none" stroke={activeStrokeColor} strokeWidth="2.5" />}
-                  {buckets.map((b, i) => {
-                    const usd = formatUsdFromPinto(b.cumulativeAmount, pintoPriceUsd);
-                    return (
-                      <circle
-                        key={`cum:${b.startSec}:${i}`}
-                        cx={toX(i)}
-                        cy={toY(values[i])}
-                        r={buckets.length > 20 ? 2.5 : 3.5}
-                        fill={activeStrokeColor}
-                      >
-                        <title>{`${b.label}: ${formatPinto6(b.cumulativeAmount)} PINTO cumulative${usd ? ` (${usd})` : ""}`}</title>
-                      </circle>
-                    );
-                  })}
+                  {buckets.map((b, i) => (
+                    <circle
+                      key={`cum:${b.startSec}:${i}`}
+                      cx={toX(i)}
+                      cy={toY(values[i])}
+                      r={activeBucketIndex === i ? 5 : buckets.length > 20 ? 2.5 : 3.5}
+                      fill={activeStrokeColor}
+                      stroke={activeBucketIndex === i ? "#ffffff" : "none"}
+                      strokeWidth={activeBucketIndex === i ? 2 : 0}
+                    />
+                  ))}
                 </>
+              )}
+
+              {activeBucket && (
+                <line
+                  x1={activeBucketX}
+                  y1={padY}
+                  x2={activeBucketX}
+                  y2={padY + innerH}
+                  stroke="#9CA3AF"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                  pointerEvents="none"
+                />
               )}
 
               {[0, Math.floor((buckets.length - 1) / 2), buckets.length - 1]
@@ -397,6 +499,18 @@ export default function SwapFeesBurnedPanel() {
                   </text>
                 ))}
             </svg>
+
+            {activeBucket && (
+              <div
+                className="hidden sm:flex flex-col gap-0.5 pointer-events-none absolute top-2 z-20 rounded-lg border border-pinto-gray-2 bg-white/95 shadow-md px-3 py-2 text-xs whitespace-nowrap"
+                style={{
+                  left: tooltipOnLeft ? undefined : `${Math.min(72, Math.max(2, activeBucketXPct + 1.5))}%`,
+                  right: tooltipOnLeft ? `${Math.min(72, Math.max(2, 100 - activeBucketXPct + 1.5))}%` : undefined,
+                }}
+              >
+                {renderBucketDetails(activeBucket)}
+              </div>
+            )}
           </div>
         </div>
       ) : (
