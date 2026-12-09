@@ -28,7 +28,7 @@ import AutoConvertStatusBadge from "./AutoConvertStatusBadge";
 const CALLOUT_STYLES: Record<AutoConvertTone, string> = {
   green: "bg-pinto-green-1/50 border-pinto-green-2 text-pinto-primary",
   amber: "bg-amber-50/70 border-amber-200 text-amber-950",
-  red: "bg-red-50/70 border-red-200 text-red-950",
+  red: "bg-pinto-gray-1/70 border-pinto-gray-3 text-pinto-primary",
   blue: "bg-sky-50/70 border-sky-200 text-sky-950",
   neutral: "bg-pinto-gray-1 border-pinto-gray-2 text-pinto-primary",
 };
@@ -233,12 +233,7 @@ export default function AutoConvertStatusPanel({
               <span>24h Avg Flow vs Limit</span>
               <TooltipSimple content="Rolling 24-hour average hourly USD flow across tracked Wells compared against the hourly allowance and outflow pause threshold." />
             </div>
-            <div
-              className={cn(
-                "pinto-body font-medium",
-                status.effectiveOutflowPaused ? "text-red-700" : "text-pinto-primary",
-              )}
-            >
+            <div className="pinto-body font-medium text-pinto-primary">
               {flowWindow.ready ? `${formatUsd6(flowWindow.averageHourlyFlowUsd)}/hr` : "Warming up"}
             </div>
             <div className="pinto-xs text-pinto-gray-4">
@@ -418,7 +413,7 @@ export default function AutoConvertStatusPanel({
                             </TableCell>
                             <TableCell className="text-xs sm:text-sm">
                               {w.flowInvalidated ? (
-                                <span className="text-red-700 font-medium">Meter Invalidated</span>
+                                <span className="text-pinto-primary font-medium">Meter Invalidated</span>
                               ) : w.priority.complete ? (
                                 <span className="text-pinto-green-4 font-medium">
                                   Verified{flow.enabled && w.flowGuardVerified === false ? " · Guard Unverified" : ""}
@@ -432,7 +427,7 @@ export default function AutoConvertStatusPanel({
                                 className={cn(
                                   "font-medium",
                                   w.flowInvalidated
-                                    ? "text-red-700"
+                                    ? "text-pinto-primary font-medium"
                                     : status.isActive && w.plan && w.plan.lpAmount > 0n
                                       ? "text-pinto-green-4"
                                       : "text-pinto-secondary",

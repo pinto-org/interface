@@ -11,8 +11,8 @@ const TONE_STYLES: Record<AutoConvertTone, { pill: string; dot: string }> = {
     dot: "bg-amber-500",
   },
   red: {
-    pill: "bg-red-50 text-red-700 border-red-200",
-    dot: "bg-red-500",
+    pill: "bg-pinto-gray-1 text-pinto-primary border-pinto-gray-3",
+    dot: "bg-pinto-primary",
   },
   blue: {
     pill: "bg-sky-50 text-sky-800 border-sky-200",

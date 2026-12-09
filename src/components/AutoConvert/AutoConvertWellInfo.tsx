@@ -167,7 +167,7 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
       )}
 
       {well.flowInvalidated && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs sm:text-sm text-red-900">
+        <div className="rounded-lg border border-pinto-gray-3 bg-pinto-gray-1 px-3 py-2 text-xs sm:text-sm text-pinto-primary">
           This Well&apos;s trading flow meter was invalidated this Season. AutoConvert is paused fail-closed until the
           next valid 24-hour flow observation.
         </div>

@@ -429,7 +429,7 @@ const TokenCell = ({
 }) => {
   const pillColor =
     autoConvertWell?.flowInvalidated || autoConvertTone === "red"
-      ? "bg-red-50 text-red-700 border-red-200"
+      ? "bg-pinto-gray-1 text-pinto-primary border-pinto-gray-3"
       : autoConvertTone === "green"
         ? "bg-pinto-green-1 text-pinto-green-4 border-pinto-green-2"
         : autoConvertTone === "blue"

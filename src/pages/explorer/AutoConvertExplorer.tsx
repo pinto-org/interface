@@ -53,7 +53,7 @@ function outcomePillClass(row: AutoConvertSeasonHistoryRow): string {
   const cat = classifyAutoConvertHistoryRow(row);
   if (cat === "executed") return "bg-pinto-green-1 text-pinto-green-4 border-pinto-green-2";
   if (cat === "completed") return "bg-sky-50 text-sky-800 border-sky-200";
-  if (cat === "stopped") return "bg-red-50 text-red-700 border-red-200";
+  if (cat === "stopped") return "bg-pinto-gray-1 text-pinto-primary border-pinto-gray-3";
   if (cat === "qualifying") return "bg-amber-50 text-amber-800 border-amber-200";
   return "bg-pinto-gray-1 text-pinto-gray-5 border-pinto-gray-2";
 }
@@ -506,7 +506,7 @@ export default function AutoConvertExplorer() {
         </div>
         <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
           <div className="pinto-xs text-pinto-gray-4">Paused / Stopped</div>
-          <div className="pinto-h4 font-medium text-red-700 mt-0.5">{summary.stoppedCount}</div>
+          <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.stoppedCount}</div>
         </div>
         <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
           <div className="pinto-xs text-pinto-gray-4">Peg Completions</div>
