@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import AutoConvertExplorer, {
+  buildPaginationItems,
   describeFlowAllowance,
   filterHistoryByTimeframe,
 } from "@/pages/explorer/AutoConvertExplorer";
@@ -232,5 +233,13 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
     expect(breached.crossedThreshold).toBe(true);
     expect(breached.allowanceDiffText).toContain("Over allowance by $245.50/hr");
     expect(breached.pauseDiffText).toContain("Crossed pause threshold by $45.50/hr");
+  });
+
+  it("builds direct page-number pagination items with up to ~10 visible pages and ellipses", () => {
+    expect(buildPaginationItems(0, 5)).toEqual([0, 1, 2, 3, 4]);
+    expect(buildPaginationItems(2, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(buildPaginationItems(0, 20)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, "ellipsis", 19]);
+    expect(buildPaginationItems(10, 20)).toEqual([0, "ellipsis", 6, 7, 8, 9, 10, 11, 12, 13, 14, "ellipsis", 19]);
+    expect(buildPaginationItems(19, 20)).toEqual([0, "ellipsis", 11, 12, 13, 14, 15, 16, 17, 18, 19]);
   });
 });

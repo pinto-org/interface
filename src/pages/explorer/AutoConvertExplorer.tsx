@@ -80,6 +80,25 @@ function TimeframePills({
 
 const PAGE_SIZE = 25;
 
+export function buildPaginationItems(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+  if (totalPages <= 0) return [];
+  if (totalPages <= 11) {
+    return Array.from({ length: totalPages }, (_, i) => i);
+  }
+  const clamped = Math.max(0, Math.min(currentPage, totalPages - 1));
+  const start = Math.max(1, Math.min(clamped - 4, totalPages - 9));
+  const end = Math.min(totalPages - 2, Math.max(clamped + 4, 8));
+
+  const items: Array<number | "ellipsis"> = [0];
+  if (start > 1) items.push("ellipsis");
+  for (let p = start; p <= end; p++) {
+    items.push(p);
+  }
+  if (end < totalPages - 2) items.push("ellipsis");
+  items.push(totalPages - 1);
+  return items;
+}
+
 export function classifyAutoConvertHistoryRow(row: AutoConvertSeasonHistoryRow): Exclude<HistoryFilter, "all"> {
   if (row.flowStatus === 7 || row.eventLabel?.includes("Peg Restored")) return "completed";
   if (row.outcome === 3 || row.bdvConverted > 0n) return "executed";
@@ -1246,11 +1265,11 @@ export default function AutoConvertExplorer() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-pinto-gray-2 flex items-center justify-between text-xs sm:text-sm">
+          <div className="px-4 py-3 border-t border-pinto-gray-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm">
             <span className="text-pinto-gray-4">
               Page {clampedPage + 1} of {totalPages} ({filtered.length} Seasons)
             </span>
-            <div className="flex gap-2">
+            <nav aria-label="Season Activity Log pagination" className="flex flex-wrap items-center gap-1.5">
               <Button
                 variant="outline-secondary"
                 size="sm"
@@ -1259,6 +1278,30 @@ export default function AutoConvertExplorer() {
               >
                 Previous
               </Button>
+              <div className="flex flex-wrap items-center gap-1">
+                {buildPaginationItems(clampedPage, totalPages).map((item, idx) =>
+                  item === "ellipsis" ? (
+                    <span key={`ellipsis-${idx}`} className="px-1.5 text-pinto-gray-4 select-none" aria-hidden="true">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={`page-${item}`}
+                      type="button"
+                      onClick={() => setPage(item)}
+                      aria-current={item === clampedPage ? "page" : undefined}
+                      className={cn(
+                        "min-w-[2rem] h-8 px-2 rounded-lg text-xs border transition-colors",
+                        item === clampedPage
+                          ? "bg-pinto-green-4 text-white border-pinto-green-4 font-medium"
+                          : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
+                      )}
+                    >
+                      {item + 1}
+                    </button>
+                  ),
+                )}
+              </div>
               <Button
                 variant="outline-secondary"
                 size="sm"
@@ -1267,7 +1310,7 @@ export default function AutoConvertExplorer() {
               >
                 Next
               </Button>
-            </div>
+            </nav>
           </div>
         )}
       </div>
