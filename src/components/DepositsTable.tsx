@@ -144,7 +144,7 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
         onClick={!useToggle ? () => onRowClick(deposit) : props.onClick}
       >
         <TableCell className="hidden md:table-cell pinto-sm">
-          <div className="gap-2 pl-2 flex items-center">
+          <div className="gap-1.5 pl-2 flex flex-wrap items-center">
             {useToggle && <CheckmarkCircle isSelected={isSelected} />}
             <img src={depositIcon} alt="deposit icon" className="min-w-6 min-h-4" />
             <span
@@ -160,6 +160,11 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
             >
               {truncateHex(deposit.idHex)}
             </span>
+            {isFeeFreeEligible && (
+              <span className="px-1.5 py-0.5 rounded bg-pinto-green-1 border border-pinto-green-2 text-[10px] font-medium text-pinto-green-4 whitespace-nowrap">
+                Fee-Free Exit
+              </span>
+            )}
             {autoConvertOrigin && (
               <span
                 className="inline-flex items-center gap-1 text-xs text-pinto-green-4 whitespace-nowrap"
@@ -199,7 +204,7 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
               <span className="ml-2 text-xs px-2 py-0.5 text-pinto-green-4 whitespace-nowrap">Group {groupId}</span>
             )}
           </div>
-          {(showQueueBadge || isFeeFreeEligible) && (
+          {showQueueBadge && (
             <div className="flex flex-wrap items-center gap-1 pl-2 mt-1" onClick={(e) => e.stopPropagation()}>
               {effectiveNext && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-[10px] font-medium text-amber-900 whitespace-nowrap">
@@ -275,11 +280,6 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
                     showOnMobile
                     content="This deposit is smaller than the Well's minimum AutoConvert LP floor and is skipped by automatic conversions."
                   />
-                </span>
-              )}
-              {isFeeFreeEligible && (
-                <span className="px-1.5 py-0.5 rounded bg-pinto-green-1 border border-pinto-green-2 text-[10px] font-medium text-pinto-green-4 whitespace-nowrap">
-                  Fee-Free Exit
                 </span>
               )}
             </div>
@@ -452,19 +452,19 @@ export default function DepositsTable({
         <TableFixed>
           <TableHeader className="bg-pinto-gray-1">
             <TableRow className="hover:bg-pinto-gray-1 h-14">
-              <TableHead className="text-black font-[400] text-[1rem] w-[28%] p-4 hidden md:table-cell">
+              <TableHead className="text-black font-[400] text-[1rem] w-[32%] p-4 hidden md:table-cell">
                 Deposit ID
               </TableHead>
               <TableHead className="text-black text-left md:text-right font-[400] text-[1rem] w-[33.333%] md:w-[21%] px-4 md:px-2">
                 Amount Deposited
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[21%]">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[19%]">
                 Stalk
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[15%]">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[14%]">
                 Stalk/PDV
               </TableHead>
-              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[15%] p-4">
+              <TableHead className="text-black text-right font-[400] text-[1rem] w-[33.333%] md:w-[14%] p-4">
                 Seeds
               </TableHead>
             </TableRow>
