@@ -1,8 +1,6 @@
 import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
-import { formatPdv6 } from "@/utils/autoConvertStatus";
 import { Link } from "react-router-dom";
-import AutoConvertStatusBadge from "./AutoConvertStatusBadge";
 
 export default function AutoConvertOverviewBanner() {
   const { data } = useAutoConvertData();
@@ -12,12 +10,19 @@ export default function AutoConvertOverviewBanner() {
     return null;
   }
 
-  const { state, status, wells } = data;
-  const trackedSet = new Set(wells.map((w) => w.well.toLowerCase()));
-  let userTrackedLpDeposits = 0;
-  for (const [token, depositData] of farmerSilo.deposits.entries()) {
-    if (trackedSet.has(token.address.toLowerCase()) && depositData.amount.gt(0)) {
-      userTrackedLpDeposits += 1;
+  const { status, wells } = data;
+  // Count once per Well. The queue applies the minimum to each mature Deposit separately.
+  const floors = new Map(
+    wells
+      .filter((w) => w.priority.complete && !w.flowInvalidated)
+      .map((w) => [w.well.toLowerCase(), w.priority.minPositionLp]),
+  );
+  let eligiblePositions = 0;
+  for (const [token, { convertibleDeposits }] of farmerSilo.deposits) {
+    const floor = floors.get(token.address.toLowerCase());
+    if (!floor || floor <= 0n) continue;
+    if (convertibleDeposits.some((d) => d.depositBdv.gt(0) && d.amount.toBigInt() >= floor)) {
+      eligiblePositions++;
     }
   }
 
@@ -25,28 +30,21 @@ export default function AutoConvertOverviewBanner() {
     <div
       data-testid="auto-convert-overview-banner"
       data-phase={status.phase}
-      className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+      className="flex w-full flex-col gap-2 rounded-[1rem] border border-pinto-gray-2 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:px-5"
     >
-      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-        <span className="pinto-sm font-medium text-pinto-primary">AutoConvert</span>
-        <AutoConvertStatusBadge status={status} compact />
-        <span className="pinto-xs sm:pinto-sm text-pinto-secondary truncate">{status.headline}</span>
-        {userTrackedLpDeposits > 0 && (
-          <span className="px-2 py-0.5 rounded-full bg-pinto-gray-1 text-[11px] text-pinto-gray-5">
-            {userTrackedLpDeposits} LP {userTrackedLpDeposits === 1 ? "position" : "positions"} in tracked Wells
+      <div className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-4">
+        <span className="text-balance text-sm font-medium leading-5 text-pinto-primary">{status.headline}</span>
+        {eligiblePositions > 0 && (
+          <span className="text-xs leading-5 text-pinto-secondary lg:shrink-0 lg:border-l lg:border-pinto-gray-2 lg:pl-4">
+            {eligiblePositions} LP {eligiblePositions === 1 ? "position" : "positions"} eligible for Auto Convert
           </span>
         )}
       </div>
-      <div className="flex items-center gap-3 shrink-0 text-xs sm:text-sm">
-        {state.totalBdvConverted > 0n && (
-          <span className="text-pinto-gray-4 whitespace-nowrap">
-            {formatPdv6(state.totalBdvConverted)} PDV converted
-          </span>
-        )}
-        <Link to="/silo" className="text-pinto-green-4 hover:underline whitespace-nowrap">
+      <div className="flex shrink-0 items-center gap-5 text-xs font-medium text-pinto-green-3 sm:text-sm">
+        <Link to="/silo" className="py-1 hover:underline">
           Silo
         </Link>
-        <Link to="/explorer/auto-convert" className="text-pinto-green-4 hover:underline whitespace-nowrap">
+        <Link to="/explorer/auto-convert" className="py-1 hover:underline">
           History →
         </Link>
       </div>
