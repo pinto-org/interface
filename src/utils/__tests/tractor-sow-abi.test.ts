@@ -1,12 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { encodeFunctionData, zeroAddress } from "viem";
 import { diamondABI } from "@/constants/abi/diamondABI";
 import { sowReleaseABI } from "@/constants/abi/tractorReleaseABI";
 import { decodeBlueprintCallData } from "@/lib/Tractor/blueprint-decoders";
+import { tractorBlueprintTarget } from "@/lib/Tractor/core/encoding";
 import { decodeTractorBlueprint } from "@/lib/Tractor/requisitions/tractor-requisition";
 import { decodeSowTractorData } from "@/lib/Tractor/sowOrder/tractor-sow";
-import { sowCompatibleABI, sowEntryPoint, SOW_RELEASE_SELECTOR } from "@/utils/tractorSowABI";
-import { tractorBlueprintTarget } from "@/lib/Tractor/core/encoding";
+import { SOW_RELEASE_SELECTOR, sowCompatibleABI, sowEntryPoint } from "@/utils/tractorSowABI";
+import { encodeFunctionData, zeroAddress } from "viem";
+import { describe, expect, it, vi } from "vitest";
 
 const params = {
   sowParams: {
@@ -54,4 +54,43 @@ describe("Sow release ABI migration", () => {
       data: { sowAmounts: { totalAmountToSow: 5_000_000n } },
     });
   });
+
+  it.each(["0x6bfea2db", "0xf2a6fd1a"] as const)(
+    "falls back cleanly to generic decoder for unknown selector %s without logging console.error",
+    (unknownSelector) => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const pipe = encodeFunctionData({
+          abi: diamondABI,
+          functionName: "advancedPipe",
+          args: [
+            [
+              {
+                target: "0x0000000000000000000000000000000000000003",
+                callData: `${unknownSelector}1234`,
+                clipboard: "0x0000",
+              },
+            ],
+            0n,
+          ],
+        });
+        const wrapped = encodeFunctionData({
+          abi: diamondABI,
+          functionName: "advancedFarm",
+          args: [[{ callData: pipe, clipboard: "0x" }]],
+        });
+
+        const decoded = decodeBlueprintCallData(wrapped);
+        expect(decoded).toMatchObject({
+          type: "generic",
+          functionName: "unknown",
+          params: { selector: unknownSelector, data: "1234", functionAbi: null },
+        });
+        expect(decodeTractorBlueprint(wrapped, 1337)).toBeNull();
+        expect(errorSpy).not.toHaveBeenCalled();
+      } finally {
+        errorSpy.mockRestore();
+      }
+    },
+  );
 });

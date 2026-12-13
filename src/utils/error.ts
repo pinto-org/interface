@@ -38,6 +38,8 @@ export const activateDiscordLogging = () => {
     "UserRejectedRequestError",
     `"level":50,"context":`,
     "User rejected the request",
+    "AnalyticsSDKApiError",
+    "Cannot safe json parse value of type undefined",
   ];
 
   const originalConsoleError = console.error;

@@ -13,13 +13,13 @@ import wsolIcon from "@/assets/tokens/WSOL.png";
 import crsPintoIcon from "@/assets/tokens/crsPINTO.png";
 import sPintoIcon from "@/assets/tokens/sPINTO.png";
 import wstETHIcon from "@/assets/tokens/wstETH.png";
+import { wstethDewhitelisted } from "@/utils/releaseSettings";
 import { Token, Token3PIntegration } from "@/utils/types";
 import { ChainLookup } from "@/utils/types.generic";
-import { wstethDewhitelisted } from "@/utils/releaseSettings";
 import { arbitrum, base } from "viem/chains";
 
 const defaultChain = base.id;
-const releaseDewhitelistsWsteth = wstethDewhitelisted(import.meta.env.VITE_PINTO_DEWHITELIST_WSTETH);
+const releaseDewhitelistsWsteth = wstethDewhitelisted(import.meta.env?.VITE_PINTO_DEWHITELIST_WSTETH);
 
 // -------------------- PROTOCOL TOKEN --------------------
 

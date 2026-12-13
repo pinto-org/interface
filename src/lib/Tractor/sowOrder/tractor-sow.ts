@@ -777,7 +777,23 @@ export async function loadOrderbookData(
         }
 
         if (!withdrawalPlan) {
-          throw new Error("Failed to get withdrawal plan");
+          console.warn(
+            `[Tractor/loadOrderbookData] No withdrawal plan available for requisition ${requisition.requisition.blueprintHash}; treating available PINTO as 0`,
+          );
+          orderbookData.push({
+            ...requisition,
+            pintosLeftToSow: TokenValue.ZERO,
+            totalAvailablePinto: TokenValue.ZERO,
+            currentlySowable: TokenValue.ZERO,
+            amountSowableNextSeason: TokenValue.ZERO,
+            amountSowableNextSeasonConsideringAvailableSoil: TokenValue.ZERO,
+            estimatedPlaceInLine: TokenValue.fromBlockchain(0n, 6),
+            minTemp: TokenValue.ZERO,
+            withdrawalPlan: undefined,
+            decodedData: decodedData ?? undefined,
+            referralAddress,
+          } as any);
+          continue;
         }
 
         orderbookData.push({
