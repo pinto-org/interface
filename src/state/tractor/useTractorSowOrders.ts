@@ -133,6 +133,8 @@ type UseTractorSowOrderbookOptions<T> = {
    * If undefined, all orders will be returned
    */
   filterOutCompleted?: boolean;
+  /** Defaults to true; disable only for history views that do not display Soil forecasts. */
+  includeSoilForecast?: boolean;
   /**
    * If true, only fetch data from on-chain.
    */
@@ -184,10 +186,16 @@ export function useTractorSowOrderbook<T = OrderbookEntry[]>({
   );
 
   const ordersChainQuery = useQuery<OrderbookEntry[] | undefined, DefaultError, T>({
-    queryKey: queryKeys.tractor.sowOrdersV0Chain(orders?.lastUpdated ?? chainOnly ? 1 : 0, temperature.max, {
-      ...params,
-      currentSeason,
-    }),
+    queryKey: [
+      ...queryKeys.tractor.sowOrdersV0Chain(orders?.lastUpdated ?? (chainOnly ? 1 : 0), temperature.max, {
+        ...params,
+        currentSeason,
+      }),
+      chainId,
+      diamond,
+      address?.toLowerCase() ?? "all-publishers",
+      params.includeSoilForecast !== false,
+    ],
     queryFn: async () => {
       if (temperature.max.lte(0) || !client) {
         return [];

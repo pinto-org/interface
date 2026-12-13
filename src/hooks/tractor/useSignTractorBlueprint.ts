@@ -32,7 +32,7 @@ export default function useSignTractorBlueprint() {
         setSigning(false);
       }
     },
-    [address],
+    [address, signRequisition],
   );
 
   return {

@@ -7,6 +7,7 @@ import seedsIcon from "@/assets/protocol/Seed.png";
 import stalkIcon from "@/assets/protocol/Stalk.png";
 import { TokenValue } from "@/classes/TokenValue";
 import APYTooltip from "@/components/APYTooltip";
+import AutoConvertWellInfo from "@/components/AutoConvert/AutoConvertWellInfo";
 import DepositsTable from "@/components/DepositsTable";
 import GerminationNotice from "@/components/GerminationNotice";
 import { ExternalLinkIcon } from "@/components/Icons";
@@ -38,6 +39,7 @@ import { useSiloData } from "@/state/useSiloData";
 import { useSeason } from "@/state/useSunData";
 import { useChainConstant } from "@/utils/chain";
 import { formatter } from "@/utils/format";
+import { getSiloDepositUsdValue } from "@/utils/silo";
 import { getTotalDepositedUsd } from "@/utils/siloValue";
 import { stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
@@ -112,6 +114,7 @@ function SiloTokenInner({ siloToken }: { siloToken: Token }) {
                     farmerDeposits={farmerDeposits}
                     isMobile={isMobile}
                     price={siloToken.isMain ? priceData.price : poolPrice}
+                    tokenUsdPrice={priceData.tokenPrices.get(siloToken)?.instant}
                   />
                 </div>
               </div>
@@ -421,11 +424,12 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
       </div>
       {siloToken.isLP && (
         <div className="pinto-sm-light sm:pinto-body-light font-thin sm:font-light text-pinto-lighter sm:text-pinto-lighter leading-2">
-          {siloToken.isLP
+          {siloToken.isWhitelisted
             ? `${siloToken.name} is a liquidity pool token on the Pinto Exchange. You can use a variety of input tokens to add liquidity and deposit the LP token in the Silo.`
-            : `${siloToken.name} is the token that powers the ${siloToken.name} protocol.`}
+            : `${siloToken.name} is dewhitelisted. Existing deposits can be withdrawn or converted into supported deposits; new deposits of this token are not supported.`}
         </div>
       )}
+      <AutoConvertWellInfo token={siloToken} />
       <Link to="/explorer/silo" className="pinto-body text-pinto-green-4 hover:underline transition-all">
         See more data →
       </Link>
@@ -436,16 +440,30 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
 interface IFarmerSiloTokenDeposits extends IBaseSiloToken {
   farmerDeposits: TokenDepositData | undefined;
   price: TokenValue;
+  tokenUsdPrice?: TokenValue;
 }
 
-const FarmerSiloTokenDeposits = ({ siloToken, farmerDeposits, price, isMobile }: IFarmerSiloTokenDeposits) => {
+const FarmerSiloTokenDeposits = ({
+  siloToken,
+  farmerDeposits,
+  price,
+  tokenUsdPrice,
+  isMobile,
+}: IFarmerSiloTokenDeposits) => {
   const denomination = useDenomination();
 
   const stalkAmount = farmerDeposits?.stalk.total.sub(farmerDeposits?.stalk.germinating ?? TokenValue.ZERO);
   const hasGerminating = farmerDeposits?.stalk.germinating.gt(0);
   const hasOnlyGerminating = stalkAmount?.eq(0) && hasGerminating;
 
-  const bdvToUse = siloToken.isWhitelisted ? farmerDeposits?.currentBDV : farmerDeposits?.depositBDV;
+  const usdValue = getSiloDepositUsdValue({
+    isWhitelisted: siloToken.isWhitelisted,
+    amount: farmerDeposits?.amount,
+    currentBdv: farmerDeposits?.currentBDV,
+    depositBdv: farmerDeposits?.depositBDV,
+    bdvPrice: price,
+    tokenUsdPrice,
+  });
 
   return (
     <div className="flex flex-col gap-6 sm:flex-row sm:gap-16">
@@ -459,7 +477,7 @@ const FarmerSiloTokenDeposits = ({ siloToken, farmerDeposits, price, isMobile }:
         </div>
         <div className="flex flex-row items-center gap-x-1 -mt-1 sm:mt-0">
           <div className="pinto-body font-thin sm:font-regular text-pinto-secondary">
-            {denomination === "USD" ? formatter.usd(bdvToUse?.mul(price)) : formatter.pdv(farmerDeposits?.depositBDV)}
+            {denomination === "USD" ? formatter.usd(usdValue) : formatter.pdv(farmerDeposits?.depositBDV)}
           </div>
           <DenominationSwitcher />
         </div>

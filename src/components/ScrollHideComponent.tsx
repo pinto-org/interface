@@ -1,23 +1,30 @@
 import { useEffect, useState } from "react";
 
+function getPageScrollTop(): number {
+  return Math.max(window.scrollY || 0, document.documentElement?.scrollTop || 0, document.body?.scrollTop || 0);
+}
+
 export const ScrollHideComponent = ({ children }) => {
   const [isVisible, setIsVisible] = useState(true);
 
   useEffect(() => {
     const handleScroll = () => {
-      // Check if we're at the top of the page
-      const isTop = document.body.scrollTop < 50;
+      // Check if we're at the top of the page regardless of whether window or body is the scroll root
+      const isTop = getPageScrollTop() < 50;
       setIsVisible(isTop);
     };
 
-    // Add scroll event listener
-    document.body.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    document.body.addEventListener("scroll", handleScroll, { passive: true });
 
     // Initial check
     handleScroll();
 
     // Cleanup
-    return () => document.body.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      document.body.removeEventListener("scroll", handleScroll);
+    };
   }, []);
 
   return (

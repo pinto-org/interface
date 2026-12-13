@@ -6,6 +6,7 @@ import Panel from "@/components/ui/Panel";
 import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import useIsExtraSmall from "@/hooks/display/useIsExtraSmall";
 import useSafeTokenValue from "@/hooks/useSafeTokenValue";
+import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useDiamondEvalulationParameters } from "@/state/useDiamondEvaluationParameters";
 import useFieldSnapshots from "@/state/useFieldSnapshots";
 import { useSeedGauge } from "@/state/useSeedGauge";
@@ -13,12 +14,21 @@ import useSiloSnapshots from "@/state/useSiloSnapshots";
 import { useSeason } from "@/state/useSunData";
 import useSupplySnapshots from "@/state/useSupplySnapshots";
 import { withTracking } from "@/utils/analytics";
+import {
+  type AutoConvertSeasonHistoryRow,
+  type AutoConvertSnapshot,
+  formatPdv6,
+  formatSignedPct,
+  formatUsd6,
+} from "@/utils/autoConvertStatus";
 import { formatter } from "@/utils/format";
 import { textConfig } from "@/utils/theme";
 import { cn, isDev } from "@/utils/utils";
 import clsx from "clsx";
 import React, { HTMLAttributes, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { renderAnnouncement } from "../AnnouncementBanner";
+import AutoConvertStatusBadge from "../AutoConvert/AutoConvertStatusBadge";
 import TooltipSimple from "../TooltipSimple";
 import { Button } from "../ui/Button";
 import { CardContent, CardHeader } from "../ui/Card";
@@ -28,13 +38,80 @@ import { Separator } from "../ui/Separator";
 import { Skeleton } from "../ui/Skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/Table";
 
+export interface SeasonAutoConvertSummary {
+  bdvConverted: bigint;
+  valueUsd: bigint;
+  priceDeltaPct?: number;
+  pintoPriceUsd?: bigint;
+  postConvertPriceWad?: bigint;
+  active: boolean;
+}
+
+export function formatSeasonPrice(price: number): string {
+  const decimals = price < 0.1 ? 5 : 4;
+  return `$${price.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
+}
+
+export function formatSeasonDeltaPct(pct: number): string {
+  const rounded = Math.abs(pct) < 0.005 ? 0 : pct;
+  const sign = rounded < 0 ? "-" : "+";
+  return `${sign}${Math.abs(rounded).toFixed(2)}%`;
+}
+
+export function buildAutoConvertBySeason(
+  history: readonly AutoConvertSeasonHistoryRow[],
+): Map<number, SeasonAutoConvertSummary> {
+  const bySeason = new Map<number, SeasonAutoConvertSummary>();
+  for (const row of history) {
+    const existing = bySeason.get(row.season) ?? {
+      bdvConverted: 0n,
+      valueUsd: 0n,
+      active: false,
+    };
+    const isRowActive = row.bdvConverted > 0n || row.outcome === 3 || row.flowStatus === 0 || row.flowStatus === 5;
+    const rowUsd =
+      row.valueUsd && row.valueUsd > 0n
+        ? row.valueUsd
+        : row.bdvConverted > 0n && row.pintoPriceUsd && row.pintoPriceUsd > 0n
+          ? (row.bdvConverted * row.pintoPriceUsd) / 1_000_000n
+          : 0n;
+    const combinedPriceDeltaPct =
+      row.priceDeltaPct !== undefined
+        ? existing.priceDeltaPct !== undefined
+          ? ((1 + existing.priceDeltaPct / 100) * (1 + row.priceDeltaPct / 100) - 1) * 100
+          : row.priceDeltaPct
+        : existing.priceDeltaPct;
+    bySeason.set(row.season, {
+      bdvConverted: existing.bdvConverted + row.bdvConverted,
+      valueUsd: existing.valueUsd + rowUsd,
+      priceDeltaPct: combinedPriceDeltaPct,
+      pintoPriceUsd:
+        row.pintoPriceUsd && row.pintoPriceUsd > 0n ? row.pintoPriceUsd : existing.pintoPriceUsd,
+      postConvertPriceWad:
+        row.postConvertPriceWad && row.postConvertPriceWad > 0n
+          ? row.postConvertPriceWad
+          : existing.postConvertPriceWad,
+      active: existing.active || isRowActive,
+    });
+  }
+  return bySeason;
+}
+
 interface SeasonsButtonPanel {
   season: number;
   fieldSnapshots: ReturnType<typeof useFieldSnapshots>;
   siloSnapshots: ReturnType<typeof useSiloSnapshots>;
   supplySnapshots: ReturnType<typeof useSupplySnapshots>;
   evaluationParams: ReturnType<typeof useDiamondEvalulationParameters>;
+  hasNewSupply: boolean;
   hasFloodOrRain: boolean;
+  autoConvert: AutoConvertSnapshot | null;
+  autoConvertBySeason: Map<number, SeasonAutoConvertSummary>;
+  hasAutoConvert: boolean;
+  onClose: () => void;
 }
 
 const deriveTextStyles = textConfig.methods.variant;
@@ -48,7 +125,12 @@ const PanelContent = ({
   siloSnapshots,
   supplySnapshots,
   evaluationParams,
+  hasNewSupply,
   hasFloodOrRain,
+  autoConvert,
+  autoConvertBySeason,
+  hasAutoConvert,
+  onClose,
 }: SeasonsButtonPanel) => {
   const { getEvaluationParametersWithSeason } = evaluationParams;
 
@@ -61,6 +143,29 @@ const PanelContent = ({
     ? data.minBeanMaxLpGpPerBdvRatio / BigInt(1e18)
     : undefined;
 
+  const supplyBySeason = useMemo(
+    () => new Map(supplySnapshots.data.map((s) => [s.season, s])),
+    [supplySnapshots.data],
+  );
+  const siloBySeason = useMemo(
+    () => new Map(siloSnapshots.data.map((s) => [s.season, s])),
+    [siloSnapshots.data],
+  );
+  const isLocalFork = Boolean(supplySnapshots.isLocalFork);
+
+  const getSeasonPrice = (targetSeason: number): number | undefined => {
+    const ac = autoConvertBySeason.get(targetSeason);
+    const acPrice =
+      ac?.postConvertPriceWad && ac.postConvertPriceWad > 0n
+        ? Number(ac.postConvertPriceWad) / 1e18
+        : ac?.pintoPriceUsd && ac.pintoPriceUsd > 0n
+          ? Number(ac.pintoPriceUsd) / 1e6
+          : undefined;
+    const subgraphPrice = supplyBySeason.get(targetSeason)?.price;
+    if (isLocalFork && acPrice !== undefined) return acPrice;
+    return subgraphPrice ?? acPrice;
+  };
+
   const cropRatios = useMemo(() => {
     const ratios: {
       ratio: TokenValue;
@@ -72,7 +177,6 @@ const PanelContent = ({
     }
 
     const orderedSnapshots = [...siloSnapshots.data].reverse();
-    const orderedSupplySnapshots = [...supplySnapshots.data].reverse();
     const orderedFieldSnapshots = [...fieldSnapshots.data].reverse();
 
     orderedSnapshots.forEach((snapshot, i) => {
@@ -81,7 +185,7 @@ const PanelContent = ({
       const _min = TokenValue.fromBigInt(seasonalParams.minBeanMaxLpGpPerBdvRatio, 18);
       const _minRain = TokenValue.fromBigInt(seasonalParams.rainingMinBeanMaxLpGpPerBdvRatio, 18);
 
-      const twaDeltaPBeans = orderedSupplySnapshots[i]?.rewardBeans ?? TokenValue.ZERO;
+      const twaDeltaPBeans = supplyBySeason.get(snapshot.season)?.rewardBeans ?? TokenValue.ZERO;
       const isRaining = twaDeltaPBeans.gt(0) && orderedFieldSnapshots[i]?.podRate.lt(5);
 
       const min = isRaining && snapshot.season >= 175 ? _minRain : _min;
@@ -116,10 +220,18 @@ const PanelContent = ({
     });
 
     return [...ratios].reverse();
-  }, [siloSnapshots.data, supplySnapshots.data, fieldSnapshots.data]);
+  }, [siloSnapshots.data, supplyBySeason, fieldSnapshots.data]);
+
+  const optionalColumnCount = (hasNewSupply ? 1 : 0) + (hasFloodOrRain ? 1 : 0) + (hasAutoConvert ? 1 : 0);
+  const tableMinWidthClass =
+    optionalColumnCount >= 2
+      ? "w-[max(960px,calc(100vw-48px))]"
+      : optionalColumnCount === 1
+        ? "w-[max(840px,calc(100vw-48px))]"
+        : "w-[max(680px,calc(100vw-48px))]";
 
   return (
-    <div className="grid grid-rows-[auto_1fr]" style={{ height: `calc(100vh - ${renderAnnouncement ? 7.5 : 5}rem)` }}>
+    <div className="grid grid-rows-[auto_1fr]" style={{ height: `calc(100vh - ${renderAnnouncement ? 9 : 6.5}rem)` }}>
       <CardHeader className="p-0">
         <div className="flex flex-row w-full justify-between p-4 box-border gap-2">
           <div className="flex flex-col gap-2">
@@ -133,6 +245,24 @@ const PanelContent = ({
             <div className="pinto-sm text-pinto-light hidden sm:block">
               Pinto adjusts the supply and various incentives every Season to facilitate low volatility.
             </div>
+            {autoConvert?.supported && autoConvert.state.configured && (
+              <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-pinto-gray-2 bg-pinto-off-white/70 px-3 py-2">
+                <span className="pinto-xs font-medium text-pinto-primary">AutoConvert</span>
+                <AutoConvertStatusBadge status={autoConvert.status} compact />
+                <span className="pinto-xs text-pinto-secondary">{autoConvert.status.headline}</span>
+                <Link
+                  to="/explorer/auto-convert"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      onClose();
+                    }
+                  }}
+                  className="pinto-xs text-pinto-green-4 hover:underline ml-auto whitespace-nowrap"
+                >
+                  Details →
+                </Link>
+              </div>
+            )}
           </div>
           {/*
            <Button asChild variant={"outline"} rounded="full" className="self-center bg-white" size="md">
@@ -156,31 +286,116 @@ const PanelContent = ({
       <CardContent className="px-4 overflow-clip min-h-0">
         <ScrollArea className="h-full -mx-4">
           <Table
-            className={`border-separate border-spacing-x-3 border-spacing-y-8 -mt-8 ${hasFloodOrRain ? "w-[max(800px,calc(100vw-48px))]" : "w-[max(620px,calc(100vw-48px))]"} sm:w-full`}
+            className={`border-separate border-spacing-x-3 border-spacing-y-5 -mt-5 ${tableMinWidthClass} sm:w-full`}
           >
             <TableHeader className="[&_tr]:border-0 bg-transparent">
               <TableRow className="border-0 bg-transparent">
-                <TableHead className={cn("w-[10%] p-0", smTextStyles)}>Season</TableHead>
-                <TableHead className={cn("text-right w-[17.5%] p-0", smTextStyles)}>Pinto Supply</TableHead>
-                {hasFloodOrRain && <TableHead className={cn("text-left w-[20%] p-0")}> </TableHead>}
-                <TableHead className={cn("text-right w-[17.5%] p-0", smTextStyles)}>Silo Adjustments</TableHead>
-                <TableHead className={cn("text-right w-[32.5%] p-0", smTextStyles)} colSpan={2}>
-                  Field Adjustments
+                <TableHead className={cn("w-[9%] p-0 whitespace-nowrap", smTextStyles)}>Season</TableHead>
+                <TableHead className={cn("text-right w-[15%] p-0 whitespace-nowrap", smTextStyles)}>
+                  Pinto Price
+                </TableHead>
+                {hasNewSupply && (
+                  <TableHead className={cn("text-right w-[12%] p-0 whitespace-nowrap", smTextStyles)}>
+                    New Pinto
+                  </TableHead>
+                )}
+                {hasFloodOrRain && <TableHead className={cn("text-left w-[12%] p-0")}> </TableHead>}
+                <TableHead className={cn("text-right w-[16%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Crop Ratio</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="text-left font-normal">
+                          The Crop Ratio represents the comparative Seed reward between Pinto and the LP token with the
+                          most Seeds. <br /> For example, if the Crop Ratio is 50%, the Seed reward for Pinto is half
+                          the reward of the LP token with the most <br /> Seeds. The Crop Ratio can vary between{" "}
+                          {minBeanMaxLpGpPerBdvRatio
+                            ? formatter.pct(minBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
+                            : "--%"}{" "}
+                          and{" "}
+                          {maxBeanMaxLpGpPerBdvRatio
+                            ? formatter.pct(maxBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
+                            : "--%"}
+                          .
+                        </div>
+                      }
+                    />
+                  </span>
+                </TableHead>
+                {hasAutoConvert && (
+                  <TableHead className={cn("text-right w-[18%] p-0 whitespace-nowrap", smTextStyles)}>
+                    AutoConvert
+                  </TableHead>
+                )}
+                <TableHead className={cn("text-right w-[14%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Total Soil</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="font-normal">
+                          <div className="pinto-sm text-left">
+                            Soil is the total number of Pinto that can be lent (Sown).
+                          </div>
+                          <div className="pinto-sm text-left text-pinto-light">
+                            When the Pinto price is less than $1, the amount of Soil issued is roughly equal to the
+                            amount of excess Pinto.
+                          </div>
+                        </div>
+                      }
+                    />
+                  </span>
+                </TableHead>
+                <TableHead className={cn("text-right w-[16%] p-0 whitespace-nowrap", smTextStyles)}>
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Max Temperature</span>
+                    <TooltipSimple
+                      variant="gray"
+                      content={
+                        <div className="font-normal">
+                          <div className="pinto-sm text-left">
+                            Temperature is the interest rate for lending (Sowing) Pinto.
+                          </div>
+                          <div className="pinto-sm text-pinto-light text-left">
+                            Sown Pinto are burned, reducing the Pinto supply.
+                          </div>
+                        </div>
+                      }
+                    />
+                  </span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {fieldSnapshots.data?.map((snapshot, i) => {
-                const mints = siloSnapshots.data[i]?.deltaBeanMints ?? TokenValue.ZERO;
+                const supplySnapshot = supplyBySeason.get(snapshot.season) ?? supplySnapshots.data[i];
+                const siloSnapshot = siloBySeason.get(snapshot.season) ?? siloSnapshots.data[i];
+                const mints = siloSnapshot?.deltaBeanMints ?? TokenValue.ZERO;
                 const totalMint =
-                  supplySnapshots.data[i]?.rewardBeans.add(
-                    supplySnapshots.data[i]?.floodSiloBeans.add(supplySnapshots.data[i]?.floodFieldBeans),
+                  supplySnapshot?.rewardBeans.add(
+                    supplySnapshot.floodSiloBeans.add(supplySnapshot.floodFieldBeans),
                   ) ?? TokenValue.ZERO;
 
                 const floodBeans =
-                  supplySnapshots.data[i]?.floodSiloBeans.add(supplySnapshots.data[i]?.floodFieldBeans) ??
+                  supplySnapshot?.floodSiloBeans.add(supplySnapshot.floodFieldBeans) ??
                   TokenValue.ZERO;
-                const twaDeltaPBeans = supplySnapshots.data[i]?.rewardBeans ?? TokenValue.ZERO;
+                const twaDeltaPBeans = supplySnapshot?.rewardBeans ?? TokenValue.ZERO;
+
+                const seasonPrice = getSeasonPrice(snapshot.season);
+                const prevSeasonPrice = getSeasonPrice(snapshot.season - 1);
+                const priceDeltaUsd =
+                  seasonPrice !== undefined && prevSeasonPrice !== undefined
+                    ? seasonPrice - prevSeasonPrice
+                    : undefined;
+                const priceDeltaPct =
+                  priceDeltaUsd !== undefined && prevSeasonPrice && prevSeasonPrice > 0
+                    ? (priceDeltaUsd / prevSeasonPrice) * 100
+                    : undefined;
+                const priceDeltaTitle =
+                  priceDeltaUsd !== undefined
+                    ? `${priceDeltaUsd >= 0 ? "+" : "-"}$${Math.abs(priceDeltaUsd).toFixed(6)} vs Season ${snapshot.season - 1}`
+                    : undefined;
 
                 return (
                   <TableRow key={`${snapshot.season}_${i}`} className="h-[2.5rem] bg-transparent border-0">
@@ -227,21 +442,38 @@ const PanelContent = ({
                       </div>
                     </TableCell>
                     {/**
-                     * Pinto Supply
+                     * Price
                      */}
-                    <TableCell className="p-0 relative">
-                      {/* The first column content */}
-                      <div className="flex flex-col items-end gap-y-0.5">
+                    <TableCell className="text-right p-0">
+                      {seasonPrice !== undefined ? (
+                        <div className="flex flex-col items-end gap-y-0.5">
+                          <div className="pinto-body leading-tight whitespace-nowrap">
+                            {formatSeasonPrice(seasonPrice)}
+                          </div>
+                          {priceDeltaPct !== undefined && (
+                            <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap" title={priceDeltaTitle}>
+                              ({formatSeasonDeltaPct(priceDeltaPct)})
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="pinto-sm text-pinto-light">—</span>
+                      )}
+                    </TableCell>
+                    {/**
+                     * New Pinto (hidden when no new Pinto supply occurred across visible seasons)
+                     */}
+                    {hasNewSupply && (
+                      <TableCell className="text-right p-0 relative">
                         <div
-                          className={`inline-flex gap-1 items-center pinto-sm ${mints.gt(0) ? "text-pinto-green-4" : ""}`}
+                          className={`inline-flex gap-1 items-center justify-end pinto-body leading-tight whitespace-nowrap ${mints.gt(0) ? "text-pinto-green-4" : ""}`}
                         >
                           {mints.gt(0) && <span>+</span>}
                           <IconImage size={4} src={pintoIcon} />
                           <span>{formatter.noDec(totalMint)}</span>
                         </div>
-                        <div className="pinto-xs text-pinto-light">New Pinto</div>
-                      </div>
-                    </TableCell>
+                      </TableCell>
+                    )}
                     {/**
                      * Flood Data
                      */}
@@ -265,101 +497,109 @@ const PanelContent = ({
                       </TableCell>
                     )}
                     {/**
-                     * Silo Adjustments
+                     * Crop Ratio
                      */}
-                    <TableCell className="text-black font-[400] text-[1rem] text-right p-0">
+                    <TableCell className="text-black font-[400] text-right p-0">
                       <div className="flex flex-col items-end gap-y-0.5">
-                        <div className="pinto-sm inline-flex gap-2 justify-end">
+                        <div className="pinto-body leading-tight whitespace-nowrap">
                           {formatter.pct(cropRatios?.[i]?.ratio, { minDecimals: 2, maxDecimals: 2 })}
-                          <span className="text-pinto-gray-4">
-                            {`(${formatter.pct(cropRatios?.[i]?.delta, {
-                              showPositiveSign: true,
-                              showPlusOnZero: true,
-                              minDecimals: 2,
-                              maxDecimals: 2,
-                            })})`}
-                          </span>
                         </div>
-                        <div className="pinto-xs text-pinto-light inline-flex gap-0.5 items-center justify-end">
-                          Crop Ratio
-                          <TooltipSimple
-                            variant="gray"
-                            content={
-                              <div>
-                                The Crop Ratio represents the comparative Seed reward between Pinto and the LP token
-                                with the most Seeds. <br /> For example, if the Crop Ratio is 50%, the Seed reward for
-                                Pinto is half the reward of the LP token with the most <br /> Seeds. The Crop Ratio can
-                                vary between{" "}
-                                {minBeanMaxLpGpPerBdvRatio
-                                  ? formatter.pct(minBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
-                                  : "--%"}{" "}
-                                and{" "}
-                                {maxBeanMaxLpGpPerBdvRatio
-                                  ? formatter.pct(maxBeanMaxLpGpPerBdvRatio, { minDecimals: 0, maxDecimals: 2 })
-                                  : "--%"}
-                                .
-                              </div>
-                            }
-                          />
+                        <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">
+                          {`(${formatter.pct(cropRatios?.[i]?.delta, {
+                            showPositiveSign: true,
+                            showPlusOnZero: true,
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                          })})`}
                         </div>
                       </div>
                     </TableCell>
-                    {/* field adjustments */}
-                    <TableCell className={cn("text-right p-0", smTextStyles)}>
-                      <div className="flex flex-row gap-2 sm:gap-2 justify-end">
-                        <div className="flex flex-col w-[30%] gap-y-0.5">
-                          <div className="pinto-sm flex justify-end">{formatter.noDec(snapshot.issuedSoil)}</div>
-                          <span className="inline-flex gap-0.5 items-center justify-end">
-                            <span className="pinto-xs text-pinto-light">Total Soil</span>
-                            <TooltipSimple
-                              variant="gray"
-                              content={
-                                <>
-                                  <div className="pinto-sm text-left">
-                                    Soil is the total number of Pinto that can be lent (Sown).
-                                  </div>
-                                  <div className="pinto-sm text-left text-pinto-light">
-                                    When the Pinto price is less than $1, the amount of Soil issued is roughly equal to
-                                    the amount of excess Pinto.
-                                  </div>
-                                </>
-                              }
-                            />
-                          </span>
+                    {/**
+                     * AutoConvert
+                     */}
+                    {hasAutoConvert && (
+                      <TableCell className="text-right p-0">
+                        {(() => {
+                          const ac = autoConvertBySeason.get(snapshot.season);
+                          if (ac && ac.bdvConverted > 0n) {
+                            const effectiveUsd6 =
+                              ac.valueUsd > 0n
+                                ? ac.valueUsd
+                                : seasonPrice !== undefined
+                                  ? BigInt(Math.round((Number(ac.bdvConverted) / 1e6) * seasonPrice * 1e6))
+                                  : 0n;
+                            const hasUsd = effectiveUsd6 > 0n;
+                            const hasImpact = ac.priceDeltaPct !== undefined;
+                            return (
+                              <div className="flex flex-col items-end gap-y-0.5">
+                                <div className="pinto-body leading-tight text-pinto-green-4 whitespace-nowrap">
+                                  {formatPdv6(ac.bdvConverted)} PDV
+                                </div>
+                                <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap inline-flex items-center gap-1 justify-end">
+                                  {hasUsd || hasImpact ? (
+                                    <>
+                                      {hasUsd && <span>{formatUsd6(effectiveUsd6)}</span>}
+                                      {hasImpact && (
+                                        <span
+                                          className={
+                                            ac.priceDeltaPct! > 0.005
+                                              ? "text-pinto-green-4"
+                                              : ac.priceDeltaPct! < -0.005
+                                                ? "text-pinto-red-2"
+                                                : "text-pinto-light"
+                                          }
+                                        >
+                                          ({formatSignedPct(ac.priceDeltaPct!)})
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span>Converted</span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          }
+                          if (ac?.active) {
+                            return (
+                              <div className="flex flex-col items-end gap-y-0.5">
+                                <div className="pinto-body leading-tight text-pinto-secondary whitespace-nowrap">
+                                  0 PDV
+                                </div>
+                                <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">Active</div>
+                              </div>
+                            );
+                          }
+                          return <span className="pinto-sm text-pinto-light">—</span>;
+                        })()}
+                      </TableCell>
+                    )}
+                    {/**
+                     * Total Soil
+                     */}
+                    <TableCell className="text-right p-0">
+                      <div className="pinto-body leading-tight whitespace-nowrap">
+                        {formatter.noDec(snapshot.issuedSoil)}
+                      </div>
+                    </TableCell>
+                    {/**
+                     * Max Temperature
+                     */}
+                    <TableCell className="text-right p-0">
+                      <div className="flex flex-col items-end gap-y-0.5">
+                        <div className="pinto-body leading-tight whitespace-nowrap">
+                          {formatter.pct(snapshot.temperature, {
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                          })}
                         </div>
-                        <div className="flex flex-col w-[50%] gap-y-0.5 ml-4 sm:ml-2">
-                          <span className="inline-flex gap-2 justify-end">
-                            <div className="pinto-sm flex justify-end">
-                              {formatter.pct(snapshot.temperature, {
-                                minDecimals: 2,
-                                maxDecimals: 2,
-                              })}
-                            </div>
-                            <div className="pinto-sm text-pinto-light">
-                              {`(${formatter.pct(snapshot.deltaTemperature, {
-                                minDecimals: 2,
-                                maxDecimals: 2,
-                                showPositiveSign: true,
-                                showPlusOnZero: true,
-                              })})`}
-                            </div>
-                          </span>
-                          <div className="pinto-xs text-pinto-light inline-flex gap-0.5 items-center justify-end">
-                            Max Temperature
-                            <TooltipSimple
-                              variant="gray"
-                              content={
-                                <>
-                                  <div className="pinto-sm text-left">
-                                    Temperature is the interest rate for lending (Sowing) Pinto .
-                                  </div>
-                                  <div className="pinto-sm text-pinto-light text-left">
-                                    Sown Pinto are burned, reducing the Pinto supply.
-                                  </div>
-                                </>
-                              }
-                            />
-                          </div>
+                        <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">
+                          {`(${formatter.pct(snapshot.deltaTemperature, {
+                            minDecimals: 2,
+                            maxDecimals: 2,
+                            showPositiveSign: true,
+                            showPlusOnZero: true,
+                          })})`}
                         </div>
                       </div>
                     </TableCell>
@@ -387,9 +627,40 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
   const newPintoSupplySnapshots = useSupplySnapshots();
   const evaluationParams = useDiamondEvalulationParameters();
   const isExtraSmall = useIsExtraSmall();
+  const { data: autoConvert, history: autoConvertHistory } = useAutoConvertData({ includeHistory: isOpen });
+
+  const supplyBySeason = useMemo(
+    () => new Map(newPintoSupplySnapshots.data.map((s) => [s.season, s])),
+    [newPintoSupplySnapshots.data],
+  );
+  const siloBySeason = useMemo(
+    () => new Map(siloSnapshots.data.map((s) => [s.season, s])),
+    [siloSnapshots.data],
+  );
+
+  const hasNewSupply = useMemo(
+    () =>
+      fieldSnapshots.data.some((snapshot, i) => {
+        const supply = supplyBySeason.get(snapshot.season) ?? newPintoSupplySnapshots.data[i];
+        const silo = siloBySeason.get(snapshot.season) ?? siloSnapshots.data[i];
+        const totalMint = supply
+          ? supply.rewardBeans.add(supply.floodSiloBeans).add(supply.floodFieldBeans)
+          : TokenValue.ZERO;
+        const mints = silo?.deltaBeanMints ?? TokenValue.ZERO;
+        return totalMint.gt(0) || mints.gt(0);
+      }),
+    [fieldSnapshots.data, supplyBySeason, newPintoSupplySnapshots.data, siloBySeason, siloSnapshots.data],
+  );
 
   const hasFloodOrRain = !!newPintoSupplySnapshots.data.find(
     (seasonData) => seasonData.floodFieldBeans.gt(0) || seasonData.floodSiloBeans.gt(0),
+  );
+
+  const autoConvertBySeason = useMemo(() => buildAutoConvertBySeason(autoConvertHistory), [autoConvertHistory]);
+
+  const hasAutoConvert = useMemo(
+    () => fieldSnapshots.data.some((snapshot) => autoConvertBySeason.get(snapshot.season)?.active === true),
+    [fieldSnapshots.data, autoConvertBySeason],
   );
 
   const handleTogglePanel = () => {
@@ -403,7 +674,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
       isOpen={isOpen}
       side="left"
       panelProps={{
-        className: `${hasFloodOrRain ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} mt-4`,
+        className: `${hasNewSupply || hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} top-full mt-1`,
       }}
       screenReaderTitle="Seasons Panel"
       trigger={
@@ -433,8 +704,15 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
         fieldSnapshots={fieldSnapshots}
         siloSnapshots={siloSnapshots}
         supplySnapshots={newPintoSupplySnapshots}
+        hasNewSupply={hasNewSupply}
         hasFloodOrRain={hasFloodOrRain}
         evaluationParams={evaluationParams}
+        autoConvert={autoConvert}
+        autoConvertBySeason={autoConvertBySeason}
+        hasAutoConvert={hasAutoConvert}
+        onClose={() => {
+          if (isOpen) handleTogglePanel();
+        }}
       />
     </Panel>
   );

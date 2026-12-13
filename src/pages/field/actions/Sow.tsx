@@ -9,6 +9,8 @@ import sowWithReferral from "@/encoders/sowWithReferral";
 import { beanstalkAbi } from "@/generated/contractHooks";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import { useReferralCode } from "@/hooks/tractor/useReferralCode";
+import useReferralRewardPreview from "@/hooks/tractor/useReferralRewardPreview";
+import ReferralCodeStatus from "@/components/referral/ReferralCodeStatus";
 import { useScaledTemperature } from "@/hooks/useContinuousMorningTime";
 import useTransaction from "@/hooks/useTransaction";
 import { inputExceedsSoilAtom } from "@/state/protocol/field/field.atoms";
@@ -51,7 +53,7 @@ import { usePreferredInputSiloDepositToken, usePreferredInputToken } from "@/hoo
 import useSafeTokenValue from "@/hooks/useSafeTokenValue";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { trackSimpleEvent } from "@/utils/analytics";
-import { sortAndPickCrates } from "@/utils/convert";
+import { depositWithdrawalPreview } from "@/utils/convert";
 import { toSafeTVFromHuman } from "@/utils/number";
 import { HashString } from "@/utils/types.generic";
 import { useDebouncedEffect } from "@/utils/useDebounce";
@@ -193,10 +195,12 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
     return TV.ZERO;
   }, [amountInTV, currentTemperature, isUsingMain, swap.data?.buyAmount]);
 
-  const bonusPods = useMemo(() => {
-    if (!referralAddress || !pods || pods.lte(0)) return TV.ZERO;
-    return pods.mul(0.05);
-  }, [referralAddress, pods]);
+  const referralPreview = useReferralRewardPreview(
+    referralCode,
+    soilSown?.reDecimal(6).toBigInt() ?? 0n,
+    pods?.reDecimal(6).toBigInt() ?? 0n,
+  );
+  const bonusPods = TV.fromBigInt(referralPreview.bonusPods, 6);
 
   const hasReferralCode = Boolean(referralAddress);
 
@@ -213,6 +217,9 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
       }
       if (inputError) {
         throw new Error("Invalid input");
+      }
+      if (fromSilo && (farmerSilo.depositsError || !withdrawBreakdown)) {
+        throw new Error("Deposit availability changed. Refresh the amount before sowing.");
       }
       // Check soil availability before submitting
       // This prevents transaction submission even if UI state is bypassed
@@ -353,6 +360,7 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
     referralAddress,
     totalSoil,
     totalSoilLoading,
+    farmerSilo.depositsError,
   ]);
 
   // Callbacks
@@ -454,7 +462,14 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
     (!totalSoilLoading && totalSoil.lte(0)) ||
     (!maxBuyQuery.isLoading && Boolean(tokenBalance && maxBuy?.lt(tokenBalance)));
 
-  const ctaDisabled = isLoading || isConfirming || submitting || !ready || inputError || !canProceed;
+  const ctaDisabled =
+    isLoading ||
+    isConfirming ||
+    submitting ||
+    !ready ||
+    inputError ||
+    !canProceed ||
+    (fromSilo && (!!farmerSilo.depositsError || !withdrawBreakdown));
 
   // Determine button text based on error conditions
   // If no soil available, show "No Soil available" (consistent with warning message)
@@ -555,7 +570,7 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
                         <OutputDisplay.Value value={formatCompact(pods)} token={PODS} suffix={PODS.symbol} />
                       </OutputDisplay.Item>
                       {hasReferralCode && bonusPods.gt(0) && (
-                        <OutputDisplay.Item label="Bonus Pods">
+                        <OutputDisplay.Item label="Estimated Bonus Pods">
                           <OutputDisplay.Value
                             value={formatCompact(bonusPods)}
                             token={PODS}
@@ -601,11 +616,10 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
                   <div className="flex flex-col gap-0">
                     <Col className="gap-4">
                       {!hasSoil && <Warning>Your usable balance is 0.00 because there is no Soil available.</Warning>}
-                      {hasReferralCode && bonusPods.gt(0) && (
+                      {referralCode && (
                         <div className="px-2 py-3">
                           <span className="pinto-sm sm:pinto-body-light text-pinto-light sm:text-pinto-light">
-                            You gained <span className="text-pinto-green-4 font-medium">5% more Pods</span> due to using
-                            a referral link!
+                            {referralPreview.message}
                           </span>
                         </div>
                       )}
@@ -677,7 +691,7 @@ const SettingsPoppover = ({
 }) => {
   const [internalAmount, setInternalAmount] = useState(slippage);
   const [internalMinTemperature, setInternalMinTemperature] = useState(minTemperature);
-  const { referralCode, isReferralCodeValid, setReferralCode } = useReferralCode();
+  const { referralCode, setReferralCode } = useReferralCode();
 
   const handlePopoverOpen = (isOpen: boolean) => {
     if (isOpen) {
@@ -737,15 +751,8 @@ const SettingsPoppover = ({
               placeholder="Enter referral code"
               value={referralCode}
               onChange={(e) => setReferralCode(e.target.value)}
-              className={isReferralCodeValid ? "border-green-500" : ""}
             />
-            {isReferralCodeValid && (
-              <div className="pinto-sm text-green-600 flex items-center gap-1">
-                <span>✓</span>
-                <span>Valid referral code</span>
-              </div>
-            )}
-            {referralCode && !isReferralCodeValid && <div className="pinto-sm text-red-600">Invalid referral code</div>}
+            <ReferralCodeStatus code={referralCode} />
           </div>
         </div>
       </PopoverContent>
@@ -797,7 +804,7 @@ const useMapSiloDepositsToAmounts = (deposits: ReturnType<typeof useFarmerSilo>[
   return useMemo(
     () =>
       Object.values(tokenMap).reduce<Map<Token, TV>>(
-        (acc, curr) => acc.set(curr, deposits.get(curr)?.amount ?? TV.ZERO),
+        (acc, curr) => acc.set(curr, deposits.get(curr)?.unlockedAmount ?? deposits.get(curr)?.amount ?? TV.ZERO),
         new Map(),
       ),
     [deposits, tokenMap],
@@ -820,11 +827,7 @@ const useWithdrawDepositBreakdown = (
     const tokenDeposits = deposits?.get(token);
     if (!tokenDeposits || !tokenDeposits?.deposits.length) return;
 
-    // Take the minimum of the amount in and the amount in the deposits
-    // If the amount is greater than amount deposited, sortAndPickCrates will throw
-    const amount = TV.min(toSafeTVFromHuman(inputAmount, token.decimals), tokenDeposits.amount);
-
-    return sortAndPickCrates("withdraw", amount, tokenDeposits.deposits);
+    return depositWithdrawalPreview(toSafeTVFromHuman(inputAmount, token.decimals), tokenDeposits.deposits);
   }, [deposits, inputAmount, enabled, token]);
 
   return breakdown;

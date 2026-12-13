@@ -211,17 +211,16 @@
 }
 
 /* Globals */
-* {
-  min-width: 0px;
-  /* margin: 0px; */
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+@layer base {
+  * {
+    min-width: 0px;
+    /* margin: 0px; */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 
-  -webkit-tap-highlight-color: transparent;
-
-  /** Prevent page overscrolling: https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior */
-  overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 html,
@@ -229,10 +228,12 @@ body {
   height: 100%;
   min-width: 0px;
   font-size: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE 10+ */
+  /** Prevent page rubber-band vertical overscrolling without blocking inner scroll chaining */
+  overscroll-behavior-y: none;
   overscroll-behavior-x: auto; /* allow navigation swiping */
 
   @apply text-pinto-primary;

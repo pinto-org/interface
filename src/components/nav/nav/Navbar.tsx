@@ -214,20 +214,24 @@ const Navbar = () => {
       {!isHome && <AnnouncementBanner />}
       <div
         className={cn(
-          `grid px-4 pt-4 pb-2 sm:px-6 sm:pt-6 w-full z-[2] bg-gradient-light action-container transition-colors`,
+          `relative grid px-4 pt-4 pb-2 sm:px-6 sm:pt-6 w-full z-[2] bg-gradient-light action-container transition-colors`,
           styles.navGrid,
         )}
       >
         {!isHome ? (
           <div className="flex flex-row">
-            <div className={`transition-all duration-100 ${panelState.openPanel === "price" && "z-[51]"} mr-4`}>
+            <div
+              className={`transition-all duration-100 ${(panelState.openPanel === "price" || panelState.openPanel === "seasons") && "z-[51]"} mr-4`}
+            >
               <PriceButton
                 isOpen={panelState.openPanel === "price"}
                 togglePanel={togglePrice}
                 onMouseEnter={refetchPriceData}
               />
             </div>
-            <div className={`transition-all duration-100 ${panelState.openPanel === "seasons" && "z-[51]"}`}>
+            <div
+              className={`transition-all duration-100 ${(panelState.openPanel === "seasons" || panelState.openPanel === "price") && "z-[51]"}`}
+            >
               <SeasonsButton
                 isOpen={panelState.openPanel === "seasons"}
                 togglePanel={toggleSeasons}
@@ -331,6 +335,7 @@ export const navLinks = {
   explorer_farmer: "/explorer/farmer",
   explorer_seasons: "/explorer/seasons",
   explorer_tractor: "/explorer/tractor",
+  explorer_auto_convert: "/explorer/auto-convert",
   explorer_all: "/explorer/all",
   whitepaper: "/whitepaper",
   twitter: "https://x.com/pintodotmoney",

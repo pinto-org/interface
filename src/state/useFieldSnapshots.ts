@@ -2,12 +2,57 @@ import { TokenValue } from "@/classes/TokenValue";
 import { PODS } from "@/constants/internalTokens";
 import { subgraphs } from "@/constants/subgraph";
 import { beanstalkAddress } from "@/generated/contractHooks";
-import { FieldSnapshotsDocument } from "@/generated/gql/pintostalk/graphql";
+import { FieldSnapshotsDocument, type FieldSnapshotsQuery } from "@/generated/gql/pintostalk/graphql";
 import { useQuery } from "@tanstack/react-query";
-import request from "graphql-request";
+import request, { gql } from "graphql-request";
 import { useChainId } from "wagmi";
 import { useSeason } from "./useSunData";
 import useTokenData from "./useTokenData";
+
+const LOCAL_FORK_CHAIN_IDS = new Set([1337, 31337, 41337]);
+
+const FIELD_SNAPSHOTS_FORK_QUERY = gql`
+  query FieldSnapshotsFork($fieldId: ID!, $first: Int!, $season: Int!) {
+    fieldHourlySnapshots(
+      first: $first
+      orderBy: season
+      orderDirection: desc
+      where: { field_: { id: $fieldId }, season_lte: $season }
+    ) {
+      blocksToSoldOutSoil
+      caseId
+      deltaHarvestablePods
+      deltaHarvestedPods
+      deltaIssuedSoil
+      deltaNumberOfSowers
+      deltaNumberOfSows
+      deltaPodIndex
+      deltaPodRate
+      deltaRealRateOfReturn
+      deltaSoil
+      deltaSownBeans
+      deltaTemperature
+      deltaUnharvestablePods
+      harvestablePods
+      harvestedPods
+      id
+      issuedSoil
+      numberOfSowers
+      numberOfSows
+      podIndex
+      podRate
+      realRateOfReturn
+      season
+      seasonBlock
+      soil
+      soilSoldOut
+      sownBeans
+      temperature
+      unharvestablePods
+      updatedAt
+    }
+  }
+`;
 
 export default function useFieldSnapshots() {
   const season = useSeason();
@@ -20,6 +65,13 @@ export default function useFieldSnapshots() {
   const query = useQuery({
     queryKey: queryKey,
     queryFn: async () => {
+      if (LOCAL_FORK_CHAIN_IDS.has(chainId) && season > 0) {
+        return request<FieldSnapshotsQuery>(subgraphs[chainId].beanstalk, FIELD_SNAPSHOTS_FORK_QUERY, {
+          fieldId,
+          first: 48,
+          season,
+        });
+      }
       return request(subgraphs[chainId].beanstalk, FieldSnapshotsDocument, {
         fieldId,
         first: 48,

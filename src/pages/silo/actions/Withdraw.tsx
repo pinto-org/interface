@@ -52,7 +52,7 @@ import { AddressLookup } from "@/utils/types.generic";
 import { cn, exists, noop } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
 import { useConfig } from "wagmi";
@@ -76,7 +76,15 @@ interface WithdrawOutput {
   bdvLost: TokenValue;
 }
 
-function Withdraw({ siloToken }: { siloToken: Token }) {
+function Withdraw({
+  siloToken,
+  onBusyChange,
+  unified,
+}: {
+  siloToken: Token;
+  onBusyChange?: (busy: boolean) => void;
+  unified?: { amount: string; setAmount: (value: string) => void; output: ReactNode };
+}) {
   const config = useConfig();
   const account = useAccount();
   const chainId = useChainId();
@@ -96,13 +104,14 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
   const diamondAddress = useProtocolAddress();
 
   const [mode, toFarm, setMode] = useFarmTogglePreference();
-  const [amount, setAmount] = useState("");
+  const [localAmount, setLocalAmount] = useState("");
+  const amount = unified?.amount ?? localAmount;
+  const setAmount = unified?.setAmount ?? setLocalAmount;
 
   const [shouldConvertWithdraw, setShouldConvertWithdraw] = useState(false);
 
-  const [tokenOut, setTokenOut] = useState<Token | undefined>(getInitialWithdrawToken(siloToken));
+  const [tokenOut, setTokenOut] = useState<Token | undefined>(unified ? siloToken : getInitialWithdrawToken(siloToken));
   const [slippage, setSlippage] = useState(0.1);
-  const [inputError, setInputError] = useState(false);
 
   const underlyingPairToken = siloToken.isLP ? underlyingMap[getTokenIndex(siloToken)] : undefined;
   const amountTV = useSafeTokenValue(amount, siloToken);
@@ -184,13 +193,17 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
 
   const convertData = useMemo(() => {
     const data = new Map<Token, TokenValue>();
-    data.set(siloToken, farmerDepositData ? farmerDepositData.amount : TokenValue.ZERO);
+    data.set(
+      siloToken,
+      farmerDepositData ? farmerDepositData.unlockedAmount ?? farmerDepositData.amount : TokenValue.ZERO,
+    );
     return data;
   }, [siloToken, farmerDepositData]);
 
-  const hasBalance = farmerDepositData?.amount.gt(0);
+  const hasBalance = (farmerDepositData?.unlockedAmount ?? farmerDepositData?.amount)?.gt(0);
 
-  const exceedsBalance = farmerDepositData?.amount.lt(amountTV);
+  const exceedsBalance = (farmerDepositData?.unlockedAmount ?? farmerDepositData?.amount)?.lt(amountTV);
+  const inputError = Boolean(exceedsBalance);
 
   const shouldSwap = tokenOut && !tokensEqual(siloToken, tokenOut) && !siloToken.isMain && !shouldConvertWithdraw;
 
@@ -265,6 +278,11 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
     successCallback: onSuccess,
   });
 
+  useEffect(() => {
+    onBusyChange?.(submitting || isConfirming);
+    return () => onBusyChange?.(false);
+  }, [submitting, isConfirming, onBusyChange]);
+
   const handleWithdrawConvert = async (convQuote: ReturnType<typeof useSiloConvertQuote>["data"]) => {
     if (!convQuote) {
       throw new Error("Quote required");
@@ -309,7 +327,7 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
       const transferData = sortAndPickCrates("withdraw", amountTV, deposits);
 
       if (shouldConvertWithdraw) {
-        return handleWithdrawConvert(convertQuote);
+        return await handleWithdrawConvert(convertQuote);
       }
 
       const stems = transferData.crates.map((crate) => crate.stem);
@@ -319,14 +337,14 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
 
       if (!shouldSwap) {
         if (transferData.crates.length === 1) {
-          return writeWithEstimateGas({
+          return await writeWithEstimateGas({
             address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
             abi: beanstalkAbi,
             functionName: "withdrawDeposit",
             args: [siloToken.address, stems[0].toBigInt(), amounts[0].toBigInt(), Number(mode)],
           });
         }
-        return writeWithEstimateGas({
+        return await writeWithEstimateGas({
           address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
           abi: beanstalkAbi,
           functionName: "withdrawDeposits",
@@ -336,7 +354,7 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
 
       if (!swapData || !swapBuild || !withdrawFarm) throw new Error("No swap data");
 
-      return writeWithEstimateGas({
+      return await writeWithEstimateGas({
         address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
         abi: beanstalkAbi,
         functionName: "advancedFarm",
@@ -484,7 +502,7 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
       <div>
         <div className="h-10 flex flex-row justify-between items-center">
           <div className="pinto-sm sm:pinto-body-light text-pinto-light sm:text-pinto-light">Amount to Withdraw</div>
-          <SlippageButton slippage={slippage} setSlippage={setSlippage} />
+          {!unified && <SlippageButton slippage={slippage} setSlippage={setSlippage} />}
         </div>
         <ComboInputField
           amount={amount}
@@ -492,7 +510,11 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
           disableInput={isConfirming || !hasBalance}
           setAmount={setAmount}
           setToken={noop}
-          setError={setInputError}
+          // Auto Convert can reduce this balance while the form is open. Keep the
+          // user's amount visible until they edit it or press Max; do not silently
+          // clamp only the child input while the transaction retains the old amount.
+          disableClamping
+          disableDebounce
           selectedToken={siloToken}
           tokenAndBalanceMap={convertData}
           mode="balance"
@@ -504,7 +526,7 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
         onCheckedChange={(checked) => setMode(checked ? FarmToMode.INTERNAL : FarmToMode.EXTERNAL)}
         label={`Withdraw ${tokenOut?.symbol || "Assets"} to Farm Wallet`}
       />
-      {siloToken.isLP && (
+      {siloToken.isLP && !unified && (
         <Col className="w-full py-2 gap-2">
           <div className="pinto-body-light text-pinto-light whitespace-nowrap">
             {tokenOut ? "Withdraw" : "Withdraw as"}
@@ -605,6 +627,7 @@ function Withdraw({ siloToken }: { siloToken: Token }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {unified?.output}
       {shouldSwap && withdrawOutput && (
         <RoutingAndSlippageInfo
           title="Total Withdraw Slippage"

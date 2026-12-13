@@ -8,11 +8,11 @@ import { usePriceData } from "@/state/usePriceData";
 import { trackSimpleEvent } from "@/utils/analytics";
 import { Token } from "@/utils/types";
 import { cn } from "@/utils/utils";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Convert from "./actions/Convert";
 import Deposit from "./actions/Deposit";
+import UnifiedWithdrawal from "./actions/UnifiedWithdrawal";
 import UnwrapToken from "./actions/UnwrapToken";
-import Withdraw from "./actions/Withdraw";
 import WrapToken from "./actions/WrapToken";
 
 interface SiloToken {
@@ -21,11 +21,12 @@ interface SiloToken {
 
 const SLUGS = {
   wrappable: ["wrap", "unwrap"],
-  nonWrappable: ["deposit", "withdraw", "convert"],
-  nonWhitelistedNonWrappable: ["withdraw", "convert"],
+  nonWrappable: ["deposit", "withdraw", "convert", "redeem"],
+  nonWhitelistedNonWrappable: ["withdraw", "convert", "redeem"],
 } as const;
 
 export default function SiloActions({ token }: SiloToken) {
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [tab, handleChangeTab] = useParamsTabs(
     token.isSiloWrapped ? SLUGS.wrappable : token.isWhitelisted ? SLUGS.nonWrappable : SLUGS.nonWhitelistedNonWrappable,
     "action",
@@ -63,6 +64,7 @@ export default function SiloActions({ token }: SiloToken) {
   };
   const handleTabChange = useCallback(
     (newTab: string) => {
+      if (withdrawalBusy) return;
       // Track tab changes
       const eventMap = {
         deposit: ANALYTICS_EVENTS.SILO.DEPOSIT_TAB_CLICK,
@@ -84,7 +86,7 @@ export default function SiloActions({ token }: SiloToken) {
 
       handleChangeTab(newTab);
     },
-    [tab, token, handleChangeTab],
+    [tab, token, handleChangeTab, withdrawalBusy],
   );
 
   useEffect(() => {
@@ -98,8 +100,13 @@ export default function SiloActions({ token }: SiloToken) {
   }, [token, tab, handleChangeTab]);
 
   useEffect(() => {
+    // Keep an in-flight exit mounted; wait for eligibility before resolving deep links.
+    if (withdrawalBusy || farmerSilo.isLoading) return;
     // Redirect away from disabled tabs
-    if (tab === "convert" && isConvertDisabled) {
+    if (tab === "redeem") {
+      // Preserve old exit links, but put their content under Withdraw.
+      handleChangeTab(isWithdrawDisabled && token.isWhitelisted ? "deposit" : "withdraw");
+    } else if (tab === "convert" && isConvertDisabled) {
       // Redirect to deposit if available, otherwise withdraw if not disabled, otherwise no redirect needed
       if (token.isWhitelisted) {
         handleChangeTab("deposit");
@@ -114,12 +121,25 @@ export default function SiloActions({ token }: SiloToken) {
         handleChangeTab("convert");
       }
     }
-  }, [isConvertDisabled, isWithdrawDisabled, tab, token.isWhitelisted, handleChangeTab]);
+  }, [
+    isConvertDisabled,
+    isWithdrawDisabled,
+    withdrawalBusy,
+    farmerSilo.isLoading,
+    tab,
+    token.isWhitelisted,
+    handleChangeTab,
+  ]);
 
   return (
-    <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
+    <Tabs value={tab === "redeem" ? "withdraw" : tab} onValueChange={handleTabChange} className="w-full">
       <TabsList
-        className={cn("grid w-full", token.isSiloWrapped || !token.isWhitelisted ? "grid-cols-2" : "grid-cols-3")}
+        className={cn(
+          "grid w-full",
+          token.isSiloWrapped ? "grid-cols-2" : token.isWhitelisted ? "grid-cols-3" : "grid-cols-2",
+          !token.isSiloWrapped &&
+            "[&_[role=tab]]:px-2 [&_[role=tab]]:text-sm sm:[&_[role=tab]]:px-3 sm:[&_[role=tab]]:text-xl",
+        )}
       >
         {token.isSiloWrapped ? (
           <>
@@ -163,13 +183,22 @@ export default function SiloActions({ token }: SiloToken) {
         )}
       </TabsList>
       <Separator className="my-4" />
+      {farmerSilo.depositsError && (
+        <p role="alert">Unable to verify current deposits and locks. Spending is disabled until balances refresh.</p>
+      )}
+      {!farmerSilo.depositsError && userDeposits?.lockedAmount?.gt(0) && (
+        <p className="mb-4 text-sm text-pinto-gray-4">
+          {userDeposits.lockedAmount.toHuman()} {token.symbol} is temporarily unavailable following Auto Convert. Your
+          total ownership and Stalk are unchanged by this lock; unlocked deposits remain available.
+        </p>
+      )}
       {token.isWhitelisted && (
         <TabsContent value="deposit">
           <Deposit siloToken={token} />
         </TabsContent>
       )}
       <TabsContent value="withdraw">
-        <Withdraw siloToken={token} />
+        <UnifiedWithdrawal key={token.address} siloToken={token} onBusyChange={setWithdrawalBusy} />
       </TabsContent>
       <TabsContent value="convert">
         <Convert siloToken={token} />

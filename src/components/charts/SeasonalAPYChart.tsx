@@ -106,9 +106,11 @@ const SeasonalAPYChart = ({ season, size, className, analyticsContext }: Seasona
 
     // The scroll position changes as a result of the state update + modal closing.
     // This restores the scroll position afterwards.
-    const scrollPos = document.body.scrollTop;
+    const windowScrollPos = window.scrollY;
+    const bodyScrollPos = document.body.scrollTop;
     requestAnimationFrame(() => {
-      document.body.scrollTop = scrollPos;
+      window.scrollTo({ top: windowScrollPos, behavior: "instant" });
+      document.body.scrollTop = bodyScrollPos;
     });
   }, []);
 

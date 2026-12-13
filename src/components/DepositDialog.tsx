@@ -7,8 +7,15 @@ import { Card } from "@/components/ui/Card";
 import { ResponsiveDialog } from "@/components/ui/ResponsiveDialog";
 import { Separator } from "@/components/ui/Separator";
 import { useDenomination } from "@/hooks/useAppSettings";
+import { type DepositQueueEta, formatQueueLpAmount, formatSeasonsEta } from "@/hooks/useAutoConvertQueueEta";
+import type { AutoConvertedDepositOrigin } from "@/hooks/useAutoConvertedPintoDeposits";
+import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
+import { useAutoConvertWellData } from "@/state/useAutoConvertData";
+import { formatFeeFreeExitThreshold, formatGrownStalkPerBdv, formatPriceWad } from "@/utils/autoConvertStatus";
 import { formatter, truncateHex } from "@/utils/format";
+import { getSiloDepositUsdValue } from "@/utils/silo";
 import { DepositData, Token } from "@/utils/types";
+import { zeroAddress } from "viem";
 import { useAccount } from "wagmi";
 import IconImage from "./ui/IconImage";
 
@@ -18,11 +25,66 @@ interface DepositDialogProps {
   deposit: DepositData;
   token: Token;
   price: TokenValue;
+  tokenUsdPrice?: TokenValue;
+  queueEta?: DepositQueueEta;
+  queueLpPerSeason?: bigint;
+  queueActive?: boolean;
+  autoConvertOrigin?: AutoConvertedDepositOrigin;
+  sourceWellLabel?: string;
 }
 
-export default function DepositDialog({ open, onOpenChange, deposit, token, price }: Readonly<DepositDialogProps>) {
+export default function DepositDialog({
+  open,
+  onOpenChange,
+  deposit,
+  token,
+  price,
+  tokenUsdPrice,
+  queueEta,
+  queueLpPerSeason,
+  queueActive,
+  autoConvertOrigin,
+  sourceWellLabel,
+}: Readonly<DepositDialogProps>) {
   const denomination = useDenomination();
   const { address } = useAccount();
+  const { snapshot: autoConvert, well: autoConvertWell } = useAutoConvertWellData(token.address);
+  const redemptionEligibility = useTokenRedemptionEligibility(token, open);
+
+  const redemptionThreshold =
+    redemptionEligibility.threshold > 0n
+      ? redemptionEligibility.threshold
+      : autoConvert?.redemption.minGrownStalkPerBdv ?? 0n;
+  const feeFreeEligible =
+    redemptionEligibility.enabled &&
+    redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
+  const isAutoConvertActive = Boolean(
+    (queueActive ?? autoConvert?.status.isActive) && autoConvertWell && !autoConvertWell.flowInvalidated,
+  );
+  const isNextForAutoConvert = Boolean(
+    isAutoConvertActive &&
+      autoConvertWell?.nextCandidate.available &&
+      autoConvertWell.nextCandidate.ready &&
+      address &&
+      autoConvertWell.nextCandidate.account !== zeroAddress &&
+      autoConvertWell.nextCandidate.account.toLowerCase() === address.toLowerCase() &&
+      autoConvertWell.nextCandidate.stem === deposit.stem.toBigInt(),
+  );
+  const floorAvailable = Boolean(autoConvertWell && autoConvertWell.priority.minPositionLp > 0n);
+  const isQueueSelectable = Boolean(
+    autoConvertWell &&
+      floorAvailable &&
+      !deposit.isGerminating &&
+      deposit.depositBdv.gt(0) &&
+      deposit.amount.toBigInt() >= autoConvertWell.priority.minPositionLp,
+  );
+
+  const formatLp = (amount: bigint) => formatQueueLpAmount(amount, token.decimals);
+  const effectiveNext = Boolean(isNextForAutoConvert || queueEta?.status === "next");
+  const fullQueueEta =
+    queueEta?.estSeasonsStart !== undefined
+      ? formatSeasonsEta(queueEta.estSeasonsStart, queueEta.estSeasonsEnd)
+      : undefined;
 
   const depositIdHex = truncateHex(deposit.idHex);
   const depositBdv = formatter.twoDec(deposit.depositBdv);
@@ -35,7 +97,14 @@ export default function DepositDialog({ open, onOpenChange, deposit, token, pric
     ? 0
     : formatter.twoDec(deposit.stalk.grown, { showPositiveSign: true });
 
-  const bdvToUse = token.isWhitelisted ? deposit.currentBdv : deposit.depositBdv;
+  const usdValue = getSiloDepositUsdValue({
+    isWhitelisted: token.isWhitelisted,
+    amount: deposit.amount,
+    currentBdv: deposit.currentBdv,
+    depositBdv: deposit.depositBdv,
+    bdvPrice: price,
+    tokenUsdPrice,
+  });
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
@@ -95,6 +164,25 @@ export default function DepositDialog({ open, onOpenChange, deposit, token, pric
                     {`${truncateHex(address ?? "0x0")}`} <span className="text-pinto-gray-4">{`${"(me)"}`}</span>
                   </span>
                 </div>
+                {autoConvertOrigin && (
+                  <div className="flex justify-between min-h-6 items-start gap-4">
+                    <span className="text-pinto-gray-4">Origin</span>
+                    <div className="flex flex-col items-end text-right">
+                      <span className="text-pinto-green-4 font-medium">
+                        AutoConverted
+                        {autoConvertOrigin.averagePriceWad > 0n
+                          ? ` at ${formatPriceWad(autoConvertOrigin.averagePriceWad)}`
+                          : ""}
+                      </span>
+                      {autoConvertOrigin.latestSeason > 0 && (
+                        <span className="text-xs text-pinto-gray-4">
+                          Season {autoConvertOrigin.latestSeason}
+                          {sourceWellLabel ? ` · from ${sourceWellLabel}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="flex justify-between min-h-6 items-center">
                   <span className="text-pinto-gray-4 flex flex-row gap-1 items-center">
                     {" "}
@@ -159,11 +247,7 @@ export default function DepositDialog({ open, onOpenChange, deposit, token, pric
                 <div className="flex justify-between min-h-6 items-center">
                   <span className="text-pinto-gray-4">Current Value</span>
                   <span className="text-primary">
-                    {`${
-                      denomination === "USD"
-                        ? formatter.usd((bdvToUse || TokenValue.ZERO).mul(price))
-                        : formatter.pdv(deposit.depositBdv)
-                    }`}
+                    {`${denomination === "USD" ? formatter.usd(usdValue) : formatter.pdv(deposit.depositBdv)}`}
                   </span>
                 </div>
                 <div className="flex justify-between min-h-12 items-start">
@@ -193,6 +277,90 @@ export default function DepositDialog({ open, onOpenChange, deposit, token, pric
                     {formatter.twoDec(deposit.seeds)}
                   </span>
                 </div>
+                {(redemptionEligibility.supported ||
+                  (autoConvert?.supported && (token.isMain || autoConvertWell?.redemptionEnabled))) && (
+                  <div className="flex justify-between min-h-6 items-center">
+                    <span className="text-pinto-gray-4">Fee-Free Exit</span>
+                    <span className={feeFreeEligible ? "text-pinto-green-4 font-medium" : "text-pinto-gray-5"}>
+                      {deposit.isGerminating
+                        ? "Germinating"
+                        : redemptionEligibility.isLoading
+                          ? "Checking on-chain…"
+                          : redemptionEligibility.isError
+                            ? "Unable to verify"
+                            : feeFreeEligible
+                              ? "Eligible"
+                              : redemptionEligibility.warmingUp
+                                ? "Warming up"
+                                : redemptionEligibility.supported && !redemptionEligibility.enabled
+                                  ? "Disabled for this Well"
+                                  : redemptionThreshold > 0n
+                                    ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        <span>
+                                          Requires{" "}
+                                          {autoConvert?.redemption
+                                            ? formatFeeFreeExitThreshold(autoConvert.redemption)
+                                            : `≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`}
+                                        </span>
+                                        <TooltipSimple
+                                          variant="outlined"
+                                          showOnMobile
+                                          content={`Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} eligible Grown Stalk per PDV.`}
+                                        />
+                                      </span>
+                                    )
+                                    : "Unavailable"}
+                    </span>
+                  </div>
+                )}
+                {isAutoConvertActive && autoConvertWell && (
+                  <div className="flex justify-between min-h-6 items-start gap-4">
+                    <span className="text-pinto-gray-4 flex flex-row gap-1 items-center">
+                      AutoConvert Queue
+                      <TooltipSimple
+                        variant="outlined"
+                        showOnMobile
+                        content="Estimated conversion timing is calculated from LP ahead in this Well's priority queue divided by the current per-Sunrise conversion pace, assuming no other buying or selling."
+                      />
+                    </span>
+                    <div className="flex flex-col items-end text-right">
+                      <span
+                        className={
+                          effectiveNext
+                            ? "text-amber-700 font-medium"
+                            : queueEta?.status === "queued"
+                              ? "text-sky-800 font-medium"
+                              : "text-primary"
+                        }
+                      >
+                        {effectiveNext
+                          ? `Next in Queue${fullQueueEta ? ` (${fullQueueEta})` : ""}`
+                          : queueEta?.status === "queued"
+                            ? `#${queueEta.queueRank} in Queue${fullQueueEta ? ` (${fullQueueEta})` : ""}`
+                            : deposit.isGerminating || queueEta?.status === "germinating"
+                              ? "Germinating (enters queue after germination)"
+                              : !deposit.depositBdv.gt(0)
+                                ? "Zero PDV (ineligible)"
+                                : !floorAvailable
+                                  ? "Queue floor unavailable"
+                                  : isQueueSelectable
+                                    ? `Eligible (${autoConvertWell.priority.newestFirst ? "Newest First" : "Oldest First"})`
+                                    : "Below Min Position Floor (skipped)"}
+                      </span>
+                      {(effectiveNext || queueEta?.status === "queued") && (
+                        <span className="text-xs text-pinto-gray-4">
+                          {queueEta && queueEta.lpAhead > 0n ? `~${formatLp(queueEta.lpAhead)} LP ahead · ` : ""}
+                          {fullQueueEta
+                            ? `${queueLpPerSeason && queueLpPerSeason > 0n ? `~${formatLp(queueLpPerSeason)} LP/Season · ` : ""}assuming no other buying or selling`
+                            : !queueActive
+                              ? "AutoConvert currently paused"
+                              : "Pace unavailable"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
