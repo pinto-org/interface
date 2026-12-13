@@ -90,7 +90,10 @@ const transformAPIOrderbookData =
       const availableAmount = TV.fromBlockchain(bd.cascadeAmountFunded, mainToken.decimals);
 
       const decodedData = decodeBlueprintCallData(order.data) ?? undefined;
-      const transformed = transformConvertUpRequisitionEvent(decodedData?.params, chainId);
+      const transformed = transformConvertUpRequisitionEvent(
+        decodedData?.type === "convertUp" ? decodedData.params : null,
+        chainId,
+      );
 
       return {
         requisitionType: "convertUpBlueprint",

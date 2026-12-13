@@ -3,12 +3,12 @@ import {
   SOW_BLUEPRINT_REFERRAL_V0_SELECTOR,
   SOW_BLUEPRINT_V0_SELECTOR,
 } from "@/constants/address";
+import { SOW_RELEASE_SELECTOR } from "@/utils/tractorSowABI";
 import { extractTractorBlueprintCall } from "../requisitions/tractor-requisition";
 import { convertUpBlueprintDecoder } from "./convert-up-decoder";
 import { genericBlueprintDecoder } from "./generic-decoder";
 import { sowBlueprintDecoder } from "./sow-decoder";
 import { sowBlueprintReferralDecoder } from "./sow-referral-decoder";
-import { SOW_RELEASE_SELECTOR } from "@/utils/tractorSowABI";
 
 export interface BlueprintDecoder {
   selector: string;
@@ -31,11 +31,11 @@ export const BLUEPRINT_REGISTRY: Record<string, BlueprintDecoder> = {
 } as const;
 
 export function getBlueprintDecoder(selector: string): BlueprintDecoder | null {
-  return BLUEPRINT_REGISTRY[selector] || null;
+  return BLUEPRINT_REGISTRY[selector.toLowerCase()] || null;
 }
 
 export function extractSelector(callData: string): string {
-  return callData.slice(0, 10);
+  return callData.slice(0, 10).toLowerCase();
 }
 
 export function decodeBlueprintCallData(callData: string): DecodedBlueprintResult | null {
@@ -53,24 +53,9 @@ export function decodeBlueprintCallData(callData: string): DecodedBlueprintResul
     return decoder.decode(blueprintCall);
   }
 
-  // fail safe for decoding tractor orders
-  try {
-    const convertDecoded = convertUpBlueprintDecoder.decode(blueprintCall);
-    return convertDecoded;
-  } catch (error) {
-    // do nothing
-  }
-
-  try {
-    const sowDecoded = sowBlueprintDecoder.decode(blueprintCall);
-    return sowDecoded;
-  } catch (error) {
-    // do nothing
-  }
-
-  // Fallback to generic decoder
-  const genericResult = genericBlueprintDecoder.decode(blueprintCall);
-  return genericResult;
+  // Unregistered/custom blueprint selectors fall back directly to the generic decoder
+  // without invoking incompatible typed ABI decoders or spamming console.error.
+  return genericBlueprintDecoder.decode(blueprintCall);
 }
 
 export type BlueprintType = "sow" | "convertUp" | "auto";
