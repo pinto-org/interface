@@ -6,16 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const supportState = vi.hoisted(() => ({
   autoConvertSupported: false,
+  autoConvertData: false as boolean | undefined,
   autoConvertLoading: false,
+  autoConvertError: false,
   redemptionSupported: false,
 }));
 
 vi.mock("@/state/useAutoConvertData", () => ({
   useAutoConvertSupported: () => ({
     isSupported: supportState.autoConvertSupported,
-    data: supportState.autoConvertLoading ? undefined : supportState.autoConvertSupported,
+    data: supportState.autoConvertData,
     isLoading: supportState.autoConvertLoading,
-    isError: false,
+    isError: supportState.autoConvertError,
     errorUpdatedAt: 0,
   }),
   useSiloRedemptionSupported: () => ({
@@ -82,8 +84,15 @@ vi.mock("@/state/useTokenData", () => ({
 }));
 
 vi.mock("@/pages/silo/actions/Withdraw", () => ({
-  default: ({ unified }: { unified?: unknown }) => (
-    <div data-testid={unified ? "unified-withdraw-mode" : "legacy-withdraw-mode"} />
+  default: ({ unified, onBusyChange }: { unified?: unknown; onBusyChange?: (busy: boolean) => void }) => (
+    <div data-testid={unified ? "unified-withdraw-mode" : "legacy-withdraw-mode"}>
+      <button type="button" data-testid="set-busy" onClick={() => onBusyChange?.(true)}>
+        Busy
+      </button>
+      <button type="button" data-testid="set-idle" onClick={() => onBusyChange?.(false)}>
+        Idle
+      </button>
+    </div>
   ),
 }));
 
@@ -116,7 +125,9 @@ describe("AutoConvert pre-deployment gating and post-deployment auto-detection",
 
   beforeEach(() => {
     supportState.autoConvertSupported = false;
+    supportState.autoConvertData = false;
     supportState.autoConvertLoading = false;
+    supportState.autoConvertError = false;
     supportState.redemptionSupported = false;
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     container = document.createElement("div");
@@ -147,6 +158,7 @@ describe("AutoConvert pre-deployment gating and post-deployment auto-detection",
 
   it("shows the AutoConvert tab and renders AutoConvertExplorer automatically once deployed onchain", () => {
     supportState.autoConvertSupported = true;
+    supportState.autoConvertData = true;
 
     act(() => {
       root.render(
@@ -162,6 +174,25 @@ describe("AutoConvert pre-deployment gating and post-deployment auto-detection",
     expect(container.querySelector('[data-testid="auto-convert-explorer"]')).toBeTruthy();
   });
 
+  it("does not redirect /explorer/auto-convert away on a transient RPC probe error", () => {
+    supportState.autoConvertSupported = false;
+    supportState.autoConvertData = undefined;
+    supportState.autoConvertError = true;
+
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/explorer/auto-convert"]}>
+          <Routes>
+            <Route path="/explorer/:tab" element={<Explorer />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    });
+
+    expect(container.querySelector('[data-testid="auto-convert-explorer"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="pinto-explorer"]')).toBeNull();
+  });
+
   it("uses legacy Withdraw before SiloRedemption is deployed and switches to unified mode once deployed", () => {
     act(() => {
       root.render(<UnifiedWithdrawal siloToken={mockToken} onBusyChange={vi.fn()} />);
@@ -173,6 +204,32 @@ describe("AutoConvert pre-deployment gating and post-deployment auto-detection",
     supportState.redemptionSupported = true;
     act(() => {
       root.render(<UnifiedWithdrawal siloToken={mockToken} onBusyChange={vi.fn()} />);
+    });
+
+    expect(container.querySelector('[data-testid="unified-withdraw-mode"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="legacy-withdraw-mode"]')).toBeNull();
+  });
+
+  it("pins legacy Withdraw mode while a transaction is busy and switches only after it settles", () => {
+    act(() => {
+      root.render(<UnifiedWithdrawal siloToken={mockToken} onBusyChange={vi.fn()} />);
+    });
+
+    act(() => {
+      (container.querySelector('[data-testid="set-busy"]') as HTMLButtonElement).click();
+    });
+
+    supportState.redemptionSupported = true;
+    act(() => {
+      root.render(<UnifiedWithdrawal siloToken={mockToken} onBusyChange={vi.fn()} />);
+    });
+
+    // Must remain mounted in legacy mode while busy so the in-flight tx is never dropped.
+    expect(container.querySelector('[data-testid="legacy-withdraw-mode"]')).toBeTruthy();
+    expect(container.querySelector('[data-testid="unified-withdraw-mode"]')).toBeNull();
+
+    act(() => {
+      (container.querySelector('[data-testid="set-idle"]') as HTMLButtonElement).click();
     });
 
     expect(container.querySelector('[data-testid="unified-withdraw-mode"]')).toBeTruthy();

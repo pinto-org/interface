@@ -84,12 +84,14 @@ export async function createConvertUpTractorData({
   }
 
   guardDecimals(args, chainId);
+  const hasTractorHelpers = Boolean(import.meta.env.VITE_TRACTOR_HELPERS_ADDRESS);
+  const hasSiloHelpers = Boolean(import.meta.env.VITE_SILO_HELPERS_ADDRESS);
+  const hasConvertUpBlueprint = Boolean(import.meta.env.VITE_CONVERT_UP_BLUEPRINT_ADDRESS);
+  const explicit = hasTractorHelpers && hasSiloHelpers && hasConvertUpBlueprint;
+  const partial = (hasTractorHelpers || hasSiloHelpers || hasConvertUpBlueprint) && !explicit;
   await assertTractorDeploymentReady(publicClient, protocolAddress, {
-    explicit: Boolean(
-      import.meta.env.VITE_TRACTOR_HELPERS_ADDRESS &&
-        import.meta.env.VITE_SILO_HELPERS_ADDRESS &&
-        import.meta.env.VITE_CONVERT_UP_BLUEPRINT_ADDRESS,
-    ),
+    explicit,
+    partial,
     blueprint: CONVERT_UP_BLUEPRINT_V0_ADDRESS,
     silo: SILO_HELPERS_ADDRESS,
     tractor: TRACTOR_HELPERS_ADDRESS,

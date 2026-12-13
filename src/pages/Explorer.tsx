@@ -59,20 +59,23 @@ const routerTabsOptions: UseRouterTabsOptions = {
   pathname: "/explorer/:tab",
 };
 const Explorer = () => {
-  const { isSupported: isAutoConvertSupported, isLoading: isAutoConvertLoading } = useAutoConvertSupported();
+  const {
+    isSupported: isAutoConvertSupported,
+    data: autoConvertProbeData,
+    isError: isAutoConvertError,
+  } = useAutoConvertSupported();
 
   const visibleTabs = useMemo(
     () => (isAutoConvertSupported ? TABS : TABS.filter((t) => t.urlSlug !== "auto-convert")),
     [isAutoConvertSupported],
   );
-  // Keep "auto-convert" routable while the facet probe is still loading so deep links
-  // on upgraded chains don't redirect away before detection completes.
+  // Only redirect /explorer/auto-convert away on a definitive negative facet probe
+  // (autoConvertProbeData === false). Keep it routable while loading or on transient RPC error
+  // so upgraded users with deep links aren't redirected away by a temporary RPC blip.
+  const confirmedUnsupported = autoConvertProbeData === false;
   const routerSlugs = useMemo(
-    () =>
-      isAutoConvertSupported || isAutoConvertLoading
-        ? TABS.map((t) => t.urlSlug)
-        : visibleTabs.map((t) => t.urlSlug),
-    [isAutoConvertSupported, isAutoConvertLoading, visibleTabs],
+    () => (confirmedUnsupported ? visibleTabs.map((t) => t.urlSlug) : TABS.map((t) => t.urlSlug)),
+    [confirmedUnsupported, visibleTabs],
   );
 
   const [tab, handleChangeTab] = useRouterTabs(routerSlugs, routerTabsOptions);
@@ -80,7 +83,7 @@ const Explorer = () => {
 
   const activeTab =
     visibleTabs.find((t) => t.urlSlug === tab) ??
-    (tab === "auto-convert" && isAutoConvertLoading ? TABS.find((t) => t.urlSlug === "auto-convert") : undefined) ??
+    (tab === "auto-convert" && !confirmedUnsupported ? TABS.find((t) => t.urlSlug === "auto-convert") : undefined) ??
     visibleTabs[0];
 
   const handleMainTabClickFactory = useCallback(
@@ -148,7 +151,9 @@ const Explorer = () => {
           {activeTab.urlSlug === "field" && <FieldExplorer />}
           {activeTab.urlSlug === "seasons" && <SeasonsExplorer />}
           {activeTab.urlSlug === "tractor" && <TractorExplorer />}
-          {activeTab.urlSlug === "auto-convert" && isAutoConvertSupported && <AutoConvertExplorer />}
+          {activeTab.urlSlug === "auto-convert" && (isAutoConvertSupported || isAutoConvertError) && (
+            <AutoConvertExplorer />
+          )}
           {activeTab.urlSlug === "farmer" && <FarmerExplorer />}
           {activeTab.urlSlug === "all" && <AllExplorer />}
         </div>

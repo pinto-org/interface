@@ -3,7 +3,7 @@ import { useFarmerSilo } from "@/state/useFarmerSilo";
 import useTokenData from "@/state/useTokenData";
 import { parseRedemptionAmount } from "@/utils/siloRedemption";
 import type { Token } from "@/utils/types";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import RoutedRedemption from "./RoutedRedemption";
 import Withdraw from "./Withdraw";
 import WithdrawAs from "./WithdrawAs";
@@ -21,6 +21,16 @@ export default function UnifiedWithdrawal({
   const [amount, setAmount] = useState("");
   const [output, setOutput] = useState(siloToken);
   const [busy, setBusy] = useState(false);
+  // Pin the rendered withdrawal mode while a transaction is preparing, signing, or confirming
+  // so a facet-detection transition can never unmount an in-flight withdrawal.
+  const [activeMode, setActiveMode] = useState<"legacy" | "unified">(() =>
+    redemptionSupported ? "unified" : "legacy",
+  );
+  useEffect(() => {
+    if (!busy) {
+      setActiveMode(redemptionSupported ? "unified" : "legacy");
+    }
+  }, [busy, redemptionSupported]);
   const updateBusy = useCallback(
     (value: boolean) => {
       setBusy(value);
@@ -47,7 +57,7 @@ export default function UnifiedWithdrawal({
   const selectOutput = (token: Token) => {
     if (!busy) setOutput(token);
   };
-  if (!redemptionSupported) {
+  if (activeMode === "legacy") {
     return <Withdraw key="legacy" siloToken={siloToken} onBusyChange={updateBusy} />;
   }
   return sameToken ? (

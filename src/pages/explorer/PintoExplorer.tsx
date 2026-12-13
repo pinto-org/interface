@@ -9,6 +9,7 @@ import {
   useSeasonalSupply,
   useSeasonalTotalLiquidity,
 } from "@/state/seasonal/seasonalDataHooks";
+import { useAutoConvertSupported } from "@/state/useAutoConvertData";
 import { useSunData } from "@/state/useSunData";
 import { chartFormatters as f } from "@/utils/format";
 import React from "react";
@@ -25,6 +26,7 @@ const CHART_CONSTANTS = {
 
 const PintoExplorer = () => {
   const season = useSunData().current;
+  const { isSupported: isAutoConvertSupported } = useAutoConvertSupported();
 
   return (
     <>
@@ -44,9 +46,11 @@ const PintoExplorer = () => {
           <MarketCapChart season={season} />
         </div>
       </div>
-      <div className="w-full py-4">
-        <SwapFeesBurnedPanel />
-      </div>
+      {isAutoConvertSupported && (
+        <div className="w-full py-4">
+          <SwapFeesBurnedPanel />
+        </div>
+      )}
       <MarketPerformanceChart season={season} size="huge" />
     </>
   );

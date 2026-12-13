@@ -4,6 +4,7 @@ import { getAnvilForkFloorBlock, useAutoConvertSupported } from "@/state/useAuto
 import { useSeason } from "@/state/useSunData";
 import type { Token } from "@/utils/types";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { type Address, type Client, parseAbiItem } from "viem";
 import { getBlock, getLogs } from "viem/actions";
 import { useAccount, useChainId, useConfig } from "wagmi";
@@ -363,8 +364,13 @@ export function useAutoConvertedPintoDeposits(token: Token, enabled = true) {
     refetchOnWindowFocus: false,
   });
 
+  const originsByStem = useMemo(
+    () => (shouldFetch && !query.isError && query.data ? query.data : new Map<string, AutoConvertedDepositOrigin>()),
+    [shouldFetch, query.isError, query.data],
+  );
+
   return {
-    originsByStem: query.data ?? new Map<string, AutoConvertedDepositOrigin>(),
+    originsByStem,
     isLoading: shouldFetch && query.isLoading,
   };
 }

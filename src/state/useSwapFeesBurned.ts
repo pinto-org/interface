@@ -1,4 +1,4 @@
-import { getAnvilForkFloorBlock, useAutoConvertData } from "@/state/useAutoConvertData";
+import { getAnvilForkFloorBlock, useAutoConvertData, useAutoConvertSupported } from "@/state/useAutoConvertData";
 import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
 import { useQuery } from "@tanstack/react-query";
@@ -336,6 +336,7 @@ export function useSwapFeesBurned(enabledOverride = true) {
   const config = useConfig();
   const season = useSeason();
   const { lpTokens } = useTokenData();
+  const { isSupported: autoConvertSupported } = useAutoConvertSupported();
   const { data: autoConvert } = useAutoConvertData();
 
   const wells = useMemo(() => {
@@ -351,9 +352,14 @@ export function useSwapFeesBurned(enabledOverride = true) {
     return Array.from(seen.values());
   }, [autoConvert?.state.wells, lpTokens]);
 
-  const enabled = Boolean(enabledOverride && wells.length > 0 && [8453, 1337, 31337, 41337].includes(chainId));
+  const enabled = Boolean(
+    enabledOverride &&
+      autoConvertSupported &&
+      wells.length > 0 &&
+      [8453, 1337, 31337, 41337].includes(chainId),
+  );
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ["swapFeesBurned", chainId, wells.map((w) => w.toLowerCase()).sort().join(","), season],
     enabled,
     queryFn: async () => {
@@ -364,4 +370,9 @@ export function useSwapFeesBurned(enabledOverride = true) {
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
+
+  return {
+    ...query,
+    data: enabled && !query.isError ? query.data : undefined,
+  };
 }

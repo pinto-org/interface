@@ -91,8 +91,8 @@ export default function SwapFeesBurnedPanel() {
     ? tokenByAddress.get(selectedWell)?.name ?? truncateHex(selectedWell)
     : undefined;
 
-  // Hide completely on legacy deployments that do not have PintoFeeWell pools.
-  if (!isLoading && !isError && !hasFeeWells) {
+  // Hide completely until at least one PintoFeeWell is confirmed (never flash during loading or RPC errors pre-upgrade).
+  if (!hasFeeWells) {
     return null;
   }
 

@@ -145,7 +145,13 @@ export default function RoutedRedemption({
     successCallback: () => {
       setAmount("0");
       setQuote(undefined);
-      for (const queryKey of [...farmer.queryKeys, ...balances.queryKeys, ["siloRedemption"], ["siloRoutedRedemption"]])
+      for (const queryKey of [
+        ...farmer.queryKeys,
+        ...balances.queryKeys,
+        ["siloRedemption", "availability"],
+        ["siloRedemption", chainId, diamond, "eligibility"],
+        ["siloRoutedRedemption"],
+      ])
         void queryClient.invalidateQueries({ queryKey, refetchType: "active" });
       invalidateSun("all", { refetchType: "active" });
     },

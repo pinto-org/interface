@@ -220,8 +220,7 @@ const useFarmerSiloDepositsQuery = (farmerAddress?: Address) => {
     queryFn: () =>
       readDepositsWithLocks(config.getClient({ chainId }), diamond, farmerAddress!, mainToken.address, tokens),
     enabled: !!farmerAddress,
-    staleTime: 10_000,
-    refetchInterval: 15_000,
+    ...QUERY_SETTINGS,
     refetchOnWindowFocus: true,
   });
   return { ...query, queryKey };
@@ -264,6 +263,7 @@ export function useFarmerSilo(address?: `0x${string}`, shouldLog?: boolean) {
 
   // Fetch deposit data
   const depositsQuery = useFarmerSiloDepositsQuery(farmerAddress);
+  const depositsUnavailable = depositsQuery.isError && !depositsQuery.data;
   const depositsByToken = useMemo(
     () => (depositsQuery.data ? mapDeposits(depositsQuery.data, maybeWLTokens) : undefined),
     [depositsQuery.data, maybeWLTokens],
@@ -369,7 +369,7 @@ export function useFarmerSilo(address?: `0x${string}`, shouldLog?: boolean) {
           deposit.depositedAmount,
           lock,
           depositsQuery.data?.timestamp ?? 0,
-          depositsQuery.isError,
+          depositsUnavailable,
         );
         const lockedAmount = TokenValue.fromBlockchain(availability.locked, token.decimals);
         // Preserve last known ownership on RPC failure, but do not spend stale crates.
@@ -629,7 +629,7 @@ export function useFarmerSilo(address?: `0x${string}`, shouldLog?: boolean) {
       // Query management
       queryKeys,
       refetch: refetch,
-      depositsError: depositsQuery.error,
+      depositsError: depositsUnavailable ? depositsQuery.error : null,
       autoConvertSupported: depositsQuery.data?.supported ?? false,
       isRefreshingDeposits: depositsQuery.isFetching,
     }),
@@ -650,6 +650,7 @@ export function useFarmerSilo(address?: `0x${string}`, shouldLog?: boolean) {
       queriesLessFloodInfoLoading,
       queryKeys,
       refetch,
+      depositsUnavailable,
       depositsQuery.error,
       depositsQuery.data?.supported,
       depositsQuery.isFetching,

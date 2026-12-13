@@ -95,14 +95,16 @@ export async function createSowTractorData({
   referralAddress?: `0x${string}`; // Optional referral address
 }): Promise<CreateTractorDataReturnType> {
   if (!protocolAddress) throw new Error("Protocol address is required to prepare an order");
+  const hasTractorHelpers = Boolean(import.meta.env.VITE_TRACTOR_HELPERS_ADDRESS);
+  const hasSiloHelpers = Boolean(import.meta.env.VITE_SILO_HELPERS_ADDRESS);
+  const hasSowBlueprint = Boolean(
+    referralAddress ? import.meta.env.VITE_SOW_REFERRAL_BLUEPRINT_ADDRESS : import.meta.env.VITE_SOW_BLUEPRINT_ADDRESS,
+  );
+  const explicitSowRelease = hasTractorHelpers && hasSiloHelpers && hasSowBlueprint;
+  const partialSowRelease = (hasTractorHelpers || hasSiloHelpers || hasSowBlueprint) && !explicitSowRelease;
   await assertTractorDeploymentReady(publicClient, protocolAddress, {
-    explicit: Boolean(
-      import.meta.env.VITE_TRACTOR_HELPERS_ADDRESS &&
-        import.meta.env.VITE_SILO_HELPERS_ADDRESS &&
-        (referralAddress
-          ? import.meta.env.VITE_SOW_REFERRAL_BLUEPRINT_ADDRESS
-          : import.meta.env.VITE_SOW_BLUEPRINT_ADDRESS),
-    ),
+    explicit: explicitSowRelease,
+    partial: partialSowRelease,
     blueprint: referralAddress ? SOW_BLUEPRINT_REFERRAL_V0_ADDRESS : SOW_BLUEPRINT_V0_ADDRESS,
     silo: SILO_HELPERS_ADDRESS,
     tractor: TRACTOR_HELPERS_ADDRESS,
@@ -207,7 +209,7 @@ export async function createSowTractorData({
       })
     : encodeFunctionData({
         abi: sowCompatibleABI,
-        functionName: sowEntryPoint(Boolean(import.meta.env.VITE_SOW_BLUEPRINT_ADDRESS)),
+        functionName: sowEntryPoint(explicitSowRelease),
         args: [sowBlueprintStruct],
       });
 

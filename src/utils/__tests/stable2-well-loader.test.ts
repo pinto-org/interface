@@ -74,8 +74,16 @@ describe("Well loader with explicit replacement Stable2", () => {
     mocks.multicall.mockResolvedValue(wellResult(replacement));
     await expect(ExchangeWell.loadWells([well], config())).rejects.toThrow("runtime does not match");
   });
-  it("does not hide an unavailable runtime read", async () => {
+  it("preserves legacy Wells when replacement Stable2 is pre-configured before deployment", async () => {
     configure();
+    mocks.getBytecode.mockResolvedValue("0x");
+    mocks.multicall.mockResolvedValue(wellResult(legacy));
+    expect((await ExchangeWell.loadWells([well], config()))[well].wellFunctionType).toBe("stable2");
+    expect(mocks.getBytecode).not.toHaveBeenCalled();
+  });
+  it("does not hide an unavailable runtime read when a Well uses the replacement Stable2", async () => {
+    configure();
+    mocks.multicall.mockResolvedValue(wellResult(replacement));
     mocks.getBytecode.mockRejectedValue(new Error("RPC unavailable"));
     await expect(ExchangeWell.loadWells([well], config())).rejects.toThrow("RPC unavailable");
   });

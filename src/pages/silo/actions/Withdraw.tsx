@@ -327,7 +327,7 @@ function Withdraw({
       const transferData = sortAndPickCrates("withdraw", amountTV, deposits);
 
       if (shouldConvertWithdraw) {
-        return handleWithdrawConvert(convertQuote);
+        return await handleWithdrawConvert(convertQuote);
       }
 
       const stems = transferData.crates.map((crate) => crate.stem);
@@ -337,14 +337,14 @@ function Withdraw({
 
       if (!shouldSwap) {
         if (transferData.crates.length === 1) {
-          return writeWithEstimateGas({
+          return await writeWithEstimateGas({
             address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
             abi: beanstalkAbi,
             functionName: "withdrawDeposit",
             args: [siloToken.address, stems[0].toBigInt(), amounts[0].toBigInt(), Number(mode)],
           });
         }
-        return writeWithEstimateGas({
+        return await writeWithEstimateGas({
           address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
           abi: beanstalkAbi,
           functionName: "withdrawDeposits",
@@ -354,7 +354,7 @@ function Withdraw({
 
       if (!swapData || !swapBuild || !withdrawFarm) throw new Error("No swap data");
 
-      return writeWithEstimateGas({
+      return await writeWithEstimateGas({
         address: beanstalkAddress[chainId as keyof typeof beanstalkAddress],
         abi: beanstalkAbi,
         functionName: "advancedFarm",

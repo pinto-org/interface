@@ -46,14 +46,16 @@ export class ExchangeWell {
       };
     });
 
-    const [data] = await Promise.all([
-      multicall(config, { contracts, allowFailure: true, chainId, blockNumber }),
-      deployment
-        ? getBytecode(config, { address: deployment.address, chainId, blockNumber }).then((code) =>
-            assertStable2Runtime(code, deployment),
-          )
-        : undefined,
-    ]);
+    const data = await multicall(config, { contracts, allowFailure: true, chainId, blockNumber });
+
+    const usesReplacementStable2 =
+      deployment !== undefined &&
+      data.some((datum) => datum.result && stringEq(datum.result[1].target, deployment.address));
+
+    if (deployment && usesReplacementStable2) {
+      const code = await getBytecode(config, { address: deployment.address, chainId, blockNumber });
+      assertStable2Runtime(code, deployment);
+    }
 
     const wells = data.reduce<AddressLookup<ExtendedRawWellData>>((acc, datum, i) => {
       if (!datum.result) return acc;

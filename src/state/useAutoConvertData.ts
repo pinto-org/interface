@@ -849,7 +849,7 @@ export async function readAutoConvertSnapshot(
   };
 }
 
-export function useAutoConvertHistory(enabledOverride = true) {
+export function useAutoConvertHistory(enabledOverride = false) {
   const chainId = useChainId();
   const config = useConfig();
   const diamond = useProtocolAddress();
@@ -889,7 +889,7 @@ export function useAutoConvertSupported() {
       return facet !== zeroAddress;
     },
     staleTime: 60_000,
-    refetchInterval: (q) => (q.state.data === true ? false : 15_000),
+    refetchInterval: (q) => (q.state.data === true ? 120_000 : 60_000),
     refetchOnWindowFocus: true,
   });
 
@@ -922,7 +922,7 @@ export function useSiloRedemptionSupported() {
       return facet !== zeroAddress;
     },
     staleTime: 60_000,
-    refetchInterval: (q) => (q.state.data === true ? false : 15_000),
+    refetchInterval: (q) => (q.state.data === true ? 120_000 : 60_000),
     refetchOnWindowFocus: true,
   });
 
@@ -945,7 +945,7 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
 
   const snapshotQuery = useQuery({
     queryKey: ["autoConvert", chainId, diamond, season],
-    enabled: Boolean(enabled && facetQuery.data !== false),
+    enabled: Boolean(enabled && facetQuery.data === true),
     queryFn: async () => {
       const client = config.getClient({ chainId });
       return readAutoConvertSnapshot(client, diamond);
@@ -955,13 +955,9 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     refetchOnWindowFocus: true,
   });
 
-  // An explicit negative facet probe takes precedence over any cached snapshot for this
-  // season (e.g. after an Anvil reset). Only fall back to the snapshot when the probe has
-  // no definitive result yet.
-  const confirmedSupported =
-    facetQuery.data === true || (facetQuery.data === undefined && Boolean(snapshotQuery.data?.supported));
+  const confirmedSupported = facetQuery.data === true;
   const needsTransitionCheck = Boolean(
-    facetQuery.data !== false &&
+    confirmedSupported &&
       snapshotQuery.data?.supported &&
       snapshotQuery.data.state.active &&
       !snapshotQuery.data.flow.counter.activated,
@@ -974,7 +970,7 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
 
   const mergedData = useMemo(() => {
     const snap = snapshotQuery.data;
-    if (!snap || facetQuery.data === false) return null;
+    if (!snap || !confirmedSupported) return null;
     const latestFlowTransition = historyQuery.data?.latestFlowTransition;
     const latestDecision = historyQuery.data?.latestDecision;
     if (!latestFlowTransition && !latestDecision) return snap;
@@ -992,29 +988,23 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
         limits: snap.limits,
         resetPause: snap.resetPause,
         outflowMultiplierBps: snap.outflowMultiplierBps,
+        pricePolicy: snap.pricePolicy,
         wells: snap.wells,
         basketPlan: snap.basketPlan,
         latestFlowTransition,
         latestDecision,
       }),
     };
-  }, [facetQuery.data, snapshotQuery.data, historyQuery.data?.latestFlowTransition, historyQuery.data?.latestDecision]);
-
-  const snapshotConfirmedAbsent =
-    snapshotQuery.data === null &&
-    !snapshotQuery.isError &&
-    snapshotQuery.dataUpdatedAt >= facetQuery.errorUpdatedAt;
+  }, [confirmedSupported, snapshotQuery.data, historyQuery.data?.latestFlowTransition, historyQuery.data?.latestDecision]);
 
   return {
     data: mergedData,
     history: confirmedSupported ? (historyQuery.data?.rows ?? []) : [],
-    isLoading: snapshotQuery.isLoading,
+    isLoading: facetQuery.isLoading || (confirmedSupported && snapshotQuery.isLoading),
     isHistoryLoading: historyEnabled && historyQuery.isLoading,
-    isError: snapshotQuery.isError,
+    isError: confirmedSupported && snapshotQuery.isError,
     isHistoryError: historyEnabled && historyQuery.isError,
-    isFacetProbeError: Boolean(
-      options.includeHistory && !confirmedSupported && !snapshotConfirmedAbsent && facetQuery.isError,
-    ),
+    isFacetProbeError: Boolean(options.includeHistory && !confirmedSupported && facetQuery.isError),
     refetch: snapshotQuery.refetch,
   };
 }

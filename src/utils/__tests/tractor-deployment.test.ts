@@ -63,6 +63,19 @@ describe("new Tractor release configuration", () => {
     expect(() => configuredTractorAddress("bad", tractor)).toThrow();
     expect(() => configuredTractorAddress(zeroAddress, tractor)).toThrow();
   });
+  it.each([true, false])(
+    "rejects partially configured Tractor env vars regardless of Diamond upgrade (%s)",
+    async (upgraded) => {
+      await expect(
+        assertTractorDeploymentReady(fixture({ upgraded }), diamond, {
+          ...deployment,
+          explicit: false,
+          partial: true,
+          requiredVersion: "1.1",
+        }),
+      ).rejects.toThrow("incomplete");
+    },
+  );
   it("retains legacy Convert Up support before the Diamond upgrade when unconfigured", async () => {
     await expect(
       assertTractorDeploymentReady(fixture({ upgraded: false }), diamond, {

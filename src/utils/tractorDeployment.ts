@@ -19,14 +19,28 @@ const deploymentABI = parseAbi([
 export async function assertTractorDeploymentReady(
   client: PublicClient,
   diamond: Address,
-  deployment: { explicit: boolean; blueprint: Address; silo: Address; tractor: Address; requiredVersion?: string },
+  deployment: {
+    explicit: boolean;
+    partial?: boolean;
+    blueprint: Address;
+    silo: Address;
+    tractor: Address;
+    requiredVersion?: string;
+  },
 ) {
+  // Never allow a mixed/partially-configured Tractor env var set to bypass validation
+  // and sign against an unverified blueprint or mismatched helper pair.
+  if (deployment.partial) {
+    throw new Error("Tractor deployment configuration is incomplete. New orders are temporarily unavailable.");
+  }
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const read = (address: Address, functionName: "beanstalk" | "siloHelpers" | "tractorHelpers" | "version") =>
     client.readContract({ address, abi: deploymentABI, functionName, blockNumber });
   // Before the Diamond upgrade, preserve legacy mainnet Sow and ConvertUp order paths
-  // when no explicit release Tractor deployment is configured yet. Once the Diamond is
-  // upgraded OR explicit release env vars are configured, enforce full binding & version checks.
+  // ONLY when zero release Tractor env vars are configured (all legacy addresses intact).
+  // Legacy ConvertUp 1.0 on pre-upgrade mainnet matches pinto-org/main; the 1.1 fix applies
+  // to the upgraded AutoConvert ConvertUpBlueprint release and is enforced whenever explicit
+  // release env vars are set or once the Diamond upgrade lands.
   if (!deployment.explicit) {
     const facet = await client.readContract({
       address: diamond,

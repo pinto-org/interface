@@ -91,22 +91,24 @@ export function useTokenRedemptionEligibility(token: Token, hasDeposits: boolean
     refetchOnWindowFocus: true,
   });
 
+  const activeSnapshot = queryEnabled && !query.isError ? query.data : null;
+
   const eligibleStems = useMemo(() => {
     const set = new Set<string>();
-    if (!query.data?.enabled) return set;
-    for (const d of query.data.deposits) {
+    if (!activeSnapshot?.enabled) return set;
+    for (const d of activeSnapshot.deposits) {
       if (d.eligible && d.available > 0n) {
         set.add(d.stem.toString());
       }
     }
     return set;
-  }, [query.data]);
+  }, [activeSnapshot]);
 
   return {
-    supported: Boolean(query.data?.supported),
-    enabled: Boolean(query.data?.enabled),
-    warmingUp: Boolean(query.data?.warmingUp),
-    threshold: query.data?.threshold ?? 0n,
+    supported: Boolean(activeSnapshot?.supported),
+    enabled: Boolean(activeSnapshot?.enabled),
+    warmingUp: Boolean(activeSnapshot?.warmingUp),
+    threshold: activeSnapshot?.threshold ?? 0n,
     eligibleStems,
     isLoading: queryEnabled && query.isLoading,
     isError: queryEnabled && query.isError,
