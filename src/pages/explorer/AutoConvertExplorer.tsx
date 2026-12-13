@@ -949,6 +949,7 @@ export default function AutoConvertExplorer() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const clampedPage = Math.min(page, totalPages - 1);
   const pageRows = filtered.slice(clampedPage * PAGE_SIZE, (clampedPage + 1) * PAGE_SIZE);
+  const showExplorerDetails = Boolean(snapshot?.supported || history.length > 0 || isHistoryLoading);
 
   return (
     <div className="flex flex-col gap-6 w-full pb-10">
@@ -966,7 +967,9 @@ export default function AutoConvertExplorer() {
         </div>
       ) : null}
 
-      {/* History summary counters (strictly scoped to the scanned log window) */}
+      {showExplorerDetails && (
+        <>
+          {/* History summary counters (strictly scoped to the scanned log window) */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
           <div className="pinto-xs text-pinto-gray-4">Observed Seasons</div>
@@ -1314,6 +1317,8 @@ export default function AutoConvertExplorer() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

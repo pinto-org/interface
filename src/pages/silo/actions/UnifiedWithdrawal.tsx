@@ -1,3 +1,4 @@
+import { useSiloRedemptionSupported } from "@/state/useAutoConvertData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import useTokenData from "@/state/useTokenData";
 import { parseRedemptionAmount } from "@/utils/siloRedemption";
@@ -16,6 +17,7 @@ export default function UnifiedWithdrawal({
 }) {
   const tokens = useTokenData();
   const farmer = useFarmerSilo();
+  const { isSupported: redemptionSupported } = useSiloRedemptionSupported();
   const [amount, setAmount] = useState("");
   const [output, setOutput] = useState(siloToken);
   const [busy, setBusy] = useState(false);
@@ -45,8 +47,12 @@ export default function UnifiedWithdrawal({
   const selectOutput = (token: Token) => {
     if (!busy) setOutput(token);
   };
+  if (!redemptionSupported) {
+    return <Withdraw key="legacy" siloToken={siloToken} onBusyChange={updateBusy} />;
+  }
   return sameToken ? (
     <Withdraw
+      key="unified"
       siloToken={siloToken}
       onBusyChange={updateBusy}
       unified={{

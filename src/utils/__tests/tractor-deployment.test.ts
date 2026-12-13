@@ -63,20 +63,26 @@ describe("new Tractor release configuration", () => {
     expect(() => configuredTractorAddress("bad", tractor)).toThrow();
     expect(() => configuredTractorAddress(zeroAddress, tractor)).toThrow();
   });
+  it("retains legacy Convert Up support before the Diamond upgrade when unconfigured", async () => {
+    await expect(
+      assertTractorDeploymentReady(fixture({ upgraded: false }), diamond, {
+        ...deployment,
+        explicit: false,
+        requiredVersion: "1.1",
+      }),
+    ).resolves.toBeUndefined();
+  });
+  it("refuses unconfigured Convert Up helpers once the Diamond is upgraded", async () => {
+    await expect(
+      assertTractorDeploymentReady(fixture({ upgraded: true }), diamond, {
+        ...deployment,
+        explicit: false,
+        requiredVersion: "1.1",
+      }),
+    ).rejects.toThrow("not configured");
+  });
   it.each([true, false])(
-    "requires explicit Convert Up configuration regardless of Diamond upgrade (%s)",
-    async (upgraded) => {
-      await expect(
-        assertTractorDeploymentReady(fixture({ upgraded }), diamond, {
-          ...deployment,
-          explicit: false,
-          requiredVersion: "1.1",
-        }),
-      ).rejects.toThrow("not configured");
-    },
-  );
-  it.each([true, false])(
-    "rejects the legacy Convert Up version regardless of Diamond upgrade (%s)",
+    "rejects the legacy Convert Up version whenever explicit configuration is provided (%s)",
     async (upgraded) => {
       await expect(
         assertTractorDeploymentReady(fixture({ upgraded, version: "1.0" }), diamond, {

@@ -1,4 +1,5 @@
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import { useSiloRedemptionSupported } from "@/state/useAutoConvertData";
 import useTokenData from "@/state/useTokenData";
 import { readRedemptionSnapshot } from "@/utils/siloRedemption";
 import type { Token } from "@/utils/types";
@@ -12,12 +13,19 @@ export default function useSiloRedemptionAvailability(token: Token, hasDeposits:
   const config = useConfig();
   const diamond = useProtocolAddress();
   const tokens = useTokenData();
+  const { isSupported: redemptionSupported } = useSiloRedemptionSupported();
   const isPinto = token.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
   const wells = isPinto
     ? tokens.lpTokens.filter((well) => well.isWhitelisted).map((well) => well.address)
     : token.isLP ? [token.address] : [];
-  const enabled = Boolean(account.address && hasDeposits && !token.isSiloWrapped && wells.length &&
-    [8453, 1337, 41337].includes(chainId));
+  const enabled = Boolean(
+    redemptionSupported &&
+      account.address &&
+      hasDeposits &&
+      !token.isSiloWrapped &&
+      wells.length &&
+      [8453, 1337, 41337].includes(chainId),
+  );
   const query = useQuery({
     queryKey: ["siloRedemption", "availability", chainId, diamond, account.address, token.address, wells.join(",")],
     enabled,

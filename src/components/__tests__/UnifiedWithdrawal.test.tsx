@@ -6,6 +6,9 @@ import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const pinto = { address: "0x0000000000000000000000000000000000000001", symbol: "PINTO", decimals: 6, isMain: true };
 const usdc = { ...pinto, address: "0x0000000000000000000000000000000000000002", symbol: "USDC", isMain: false };
+vi.mock("@/state/useAutoConvertData", () => ({
+  useSiloRedemptionSupported: () => ({ isSupported: true, data: true, isLoading: false, isError: false }),
+}));
 vi.mock("@/state/useTokenData", () => ({ default: () => ({ preferredTokens: [pinto, usdc] }) }));
 vi.mock("@/state/useFarmerSilo", () => ({
   useFarmerSilo: () => ({ deposits: new Map([[pinto, { amount: TokenValue.fromHuman("100", 6) }]]) }),

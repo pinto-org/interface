@@ -6,6 +6,7 @@ import {
   navigationMenuTriggerStyle,
 } from "@/components/ui/NavigationMenu";
 import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
+import { useAutoConvertSupported } from "@/state/useAutoConvertData";
 import { trackClick } from "@/utils/analytics";
 import { stringEq } from "@/utils/string";
 import { isDev } from "@/utils/utils";
@@ -135,6 +136,8 @@ const AppNavi = () => {
 };
 
 const DataNavi = ({ setNaviTab }) => {
+  const { isSupported: isAutoConvertSupported } = useAutoConvertSupported();
+
   return (
     <motion.div
       initial={{ opacity: 0, y: -20 }}
@@ -176,9 +179,11 @@ const DataNavi = ({ setNaviTab }) => {
               Tractor
             </Link>
           </NavigationMenuItem>
-          <NavigationMenuItem>
-            <Link href={navLinks.explorer_auto_convert}>AutoConvert</Link>
-          </NavigationMenuItem>
+          {isAutoConvertSupported && (
+            <NavigationMenuItem>
+              <Link href={navLinks.explorer_auto_convert}>AutoConvert</Link>
+            </NavigationMenuItem>
+          )}
           <NavigationMenuItem>
             <Link
               href={navLinks.explorer_farmer}

@@ -24,9 +24,10 @@ export async function assertTractorDeploymentReady(
   const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
   const read = (address: Address, functionName: "beanstalk" | "siloHelpers" | "tractorHelpers" | "version") =>
     client.readContract({ address, abi: deploymentABI, functionName, blockNumber });
-  // A required blueprint version applies even before (or without) the Diamond upgrade.
-  // Existing orders never use this creation guard; their signed targets remain authoritative.
-  if (!deployment.requiredVersion) {
+  // Before the Diamond upgrade, preserve legacy mainnet Sow and ConvertUp order paths
+  // when no explicit release Tractor deployment is configured yet. Once the Diamond is
+  // upgraded OR explicit release env vars are configured, enforce full binding & version checks.
+  if (!deployment.explicit) {
     const facet = await client.readContract({
       address: diamond,
       abi: deploymentABI,
@@ -34,10 +35,9 @@ export async function assertTractorDeploymentReady(
       args: [toFunctionSelector("getSiloRedemptionPolicy()")],
       blockNumber,
     });
-    if (facet === zeroAddress) return; // Preserve the existing Sow creation policy.
-  }
-  if (!deployment.explicit)
+    if (facet === zeroAddress) return;
     throw new Error("The updated Tractor deployment is not configured. New orders are temporarily unavailable.");
+  }
   const [protocol, silo, tractor, siloCode, tractorCode, version] = await Promise.all([
     read(deployment.blueprint, "beanstalk"),
     read(deployment.blueprint, "siloHelpers"),

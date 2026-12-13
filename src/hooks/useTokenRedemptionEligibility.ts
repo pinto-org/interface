@@ -1,4 +1,5 @@
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import { useSiloRedemptionSupported } from "@/state/useAutoConvertData";
 import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
 import { type RedemptionSnapshot, readRedemptionSnapshot } from "@/utils/siloRedemption";
@@ -30,6 +31,7 @@ export function useTokenRedemptionEligibility(token: Token, hasDeposits: boolean
   const diamond = useProtocolAddress();
   const season = useSeason();
   const tokens = useTokenData();
+  const { isSupported: redemptionSupported } = useSiloRedemptionSupported();
 
   const isPinto = token.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
   const candidateWells = isPinto
@@ -39,7 +41,12 @@ export function useTokenRedemptionEligibility(token: Token, hasDeposits: boolean
       : [];
 
   const queryEnabled = Boolean(
-    address && hasDeposits && !token.isSiloWrapped && candidateWells.length > 0 && [8453, 1337, 31337, 41337].includes(chainId),
+    redemptionSupported &&
+      address &&
+      hasDeposits &&
+      !token.isSiloWrapped &&
+      candidateWells.length > 0 &&
+      [8453, 1337, 31337, 41337].includes(chainId),
   );
 
   const query = useQuery({

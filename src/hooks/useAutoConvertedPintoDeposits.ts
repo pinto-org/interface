@@ -1,6 +1,6 @@
 import { autoConvertABI } from "@/constants/abi/autoConvertABI";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
-import { getAnvilForkFloorBlock } from "@/state/useAutoConvertData";
+import { getAnvilForkFloorBlock, useAutoConvertSupported } from "@/state/useAutoConvertData";
 import { useSeason } from "@/state/useSunData";
 import type { Token } from "@/utils/types";
 import { useQuery } from "@tanstack/react-query";
@@ -341,9 +341,11 @@ export function useAutoConvertedPintoDeposits(token: Token, enabled = true) {
   const diamond = useProtocolAddress();
   const season = useSeason();
   const { address } = useAccount();
+  const { isSupported: autoConvertSupported } = useAutoConvertSupported();
 
   const shouldFetch = Boolean(
     enabled &&
+      autoConvertSupported &&
       token.isMain &&
       address &&
       diamond &&

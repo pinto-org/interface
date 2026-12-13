@@ -869,14 +869,13 @@ export function useAutoConvertHistory(enabledOverride = true) {
   });
 }
 
-export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
+export function useAutoConvertSupported() {
   const chainId = useChainId();
   const config = useConfig();
   const diamond = useProtocolAddress();
-  const season = useSeason();
   const enabled = Boolean(diamond && [8453, 1337, 31337, 41337].includes(chainId));
 
-  const facetQuery = useQuery({
+  const query = useQuery({
     queryKey: ["autoConvert", chainId, diamond, "facetSupported"],
     enabled,
     queryFn: async () => {
@@ -890,9 +889,59 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
       return facet !== zeroAddress;
     },
     staleTime: 60_000,
-    refetchInterval: (query) => (query.state.data === true ? false : 15_000),
+    refetchInterval: (q) => (q.state.data === true ? false : 15_000),
     refetchOnWindowFocus: true,
   });
+
+  return {
+    isSupported: enabled && query.data === true,
+    data: query.data,
+    isLoading: enabled && query.isLoading,
+    isError: enabled && query.isError,
+    errorUpdatedAt: query.errorUpdatedAt,
+  };
+}
+
+export function useSiloRedemptionSupported() {
+  const chainId = useChainId();
+  const config = useConfig();
+  const diamond = useProtocolAddress();
+  const enabled = Boolean(diamond && [8453, 1337, 31337, 41337].includes(chainId));
+
+  const query = useQuery({
+    queryKey: ["siloRedemption", chainId, diamond, "facetSupported"],
+    enabled,
+    queryFn: async () => {
+      const client = config.getClient({ chainId });
+      const facet = await readContract(client, {
+        address: diamond,
+        abi: AUX_VIEWS_ABI,
+        functionName: "facetAddress",
+        args: [toFunctionSelector("getSiloRedemptionPolicy()")],
+      });
+      return facet !== zeroAddress;
+    },
+    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data === true ? false : 15_000),
+    refetchOnWindowFocus: true,
+  });
+
+  return {
+    isSupported: enabled && query.data === true,
+    data: query.data,
+    isLoading: enabled && query.isLoading,
+    isError: enabled && query.isError,
+  };
+}
+
+export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
+  const chainId = useChainId();
+  const config = useConfig();
+  const diamond = useProtocolAddress();
+  const season = useSeason();
+  const enabled = Boolean(diamond && [8453, 1337, 31337, 41337].includes(chainId));
+
+  const facetQuery = useAutoConvertSupported();
 
   const snapshotQuery = useQuery({
     queryKey: ["autoConvert", chainId, diamond, season],
