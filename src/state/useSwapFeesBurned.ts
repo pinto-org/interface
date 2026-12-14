@@ -1,4 +1,4 @@
-import { getAnvilForkFloorBlock, useAutoConvertData, useAutoConvertSupported } from "@/state/useAutoConvertData";
+import { getAnvilForkFloorBlock, useAutoConvertData } from "@/state/useAutoConvertData";
 import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +9,9 @@ import { useChainId, useConfig } from "wagmi";
 
 const PINTO_FEE_BURNED_EVENT = parseAbiItem("event PintoFeeBurned(uint256 amount)");
 const FEE_WELL_VIEW_ABI = parseAbi(["function swapFeeBps() view returns (uint256)"]);
+
+/** Base mainnet block where PINTOUSDC, PINTOcbBTC, and PINTOcbETH upgraded to PintoFeeWell. */
+export const BASE_FEE_WELL_UPGRADE_BLOCK = 69_998_926n;
 
 export type FeeBurnTimeframe = "1D" | "1W" | "1M" | "1Y" | "ALL";
 
@@ -45,6 +48,7 @@ export interface SwapFeesBurnedData {
   feeBpsByWell: Record<string, number>;
   scannedFromBlock: bigint;
   scannedToBlock: bigint;
+  logError?: boolean;
 }
 
 type BurnLogCacheEntry = {
@@ -68,9 +72,6 @@ function formatBucketLabel(timestampSec: number, timeframe: FeeBurnTimeframe): s
   const date = new Date(timestampSec * 1000);
   if (timeframe === "1D") {
     return date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  }
-  if (timeframe === "1Y" || timeframe === "ALL") {
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
@@ -178,6 +179,57 @@ export function summarizeSwapFeesBurned(
   };
 }
 
+type RawBurnLog = {
+  address: Address;
+  amount: bigint;
+  blockNumber: bigint;
+  txHash?: string;
+};
+
+const MIN_ADAPTIVE_CHUNK = 500n;
+
+async function fetchBurnRangeAdaptive(
+  client: Client,
+  wells: Address[],
+  fromBlock: bigint,
+  toBlock: bigint,
+  retriesLeft = 1,
+): Promise<RawBurnLog[]> {
+  try {
+    const chunk = await getLogs(client, {
+      address: wells,
+      event: PINTO_FEE_BURNED_EVENT,
+      fromBlock,
+      toBlock,
+    });
+    const parsed: RawBurnLog[] = [];
+    for (const log of chunk) {
+      const amount = BigInt(log.args.amount ?? 0n);
+      if (amount <= 0n || log.blockNumber === null) continue;
+      parsed.push({
+        address: log.address,
+        amount,
+        blockNumber: log.blockNumber,
+        txHash: log.transactionHash ?? undefined,
+      });
+    }
+    return parsed;
+  } catch (err) {
+    const span = toBlock - fromBlock + 1n;
+    if (span > MIN_ADAPTIVE_CHUNK) {
+      const mid = fromBlock + (toBlock - fromBlock) / 2n;
+      const left = await fetchBurnRangeAdaptive(client, wells, fromBlock, mid, retriesLeft);
+      const right = await fetchBurnRangeAdaptive(client, wells, mid + 1n, toBlock, retriesLeft);
+      return [...left, ...right];
+    }
+    if (retriesLeft > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return fetchBurnRangeAdaptive(client, wells, fromBlock, toBlock, retriesLeft - 1);
+    }
+    throw err;
+  }
+}
+
 async function fetchBurnLogsChunked(
   client: Client,
   wells: Address[],
@@ -187,27 +239,23 @@ async function fetchBurnLogsChunked(
   chainId: number,
 ): Promise<FeeBurnEvent[]> {
   if (fromBlock > toBlock || wells.length === 0) return [];
-  const rawLogs: { address: Address; amount: bigint; blockNumber: bigint; txHash?: string }[] = [];
+
+  const ranges: Array<[bigint, bigint]> = [];
   let cursor = fromBlock;
   while (cursor <= toBlock) {
     const end = cursor + chunkSize - 1n < toBlock ? cursor + chunkSize - 1n : toBlock;
-    const chunk = await getLogs(client, {
-      address: wells,
-      event: PINTO_FEE_BURNED_EVENT,
-      fromBlock: cursor,
-      toBlock: end,
-    });
-    for (const log of chunk) {
-      const amount = BigInt(log.args.amount ?? 0n);
-      if (amount <= 0n || log.blockNumber === null) continue;
-      rawLogs.push({
-        address: log.address,
-        amount,
-        blockNumber: log.blockNumber,
-        txHash: log.transactionHash ?? undefined,
-      });
-    }
+    ranges.push([cursor, end]);
     cursor = end + 1n;
+  }
+
+  const rawLogs: RawBurnLog[] = [];
+  const concurrency = 3;
+  for (let i = 0; i < ranges.length; i += concurrency) {
+    const batch = ranges.slice(i, i + concurrency);
+    const results = await Promise.all(batch.map(([start, end]) => fetchBurnRangeAdaptive(client, wells, start, end)));
+    for (const part of results) {
+      rawLogs.push(...part);
+    }
   }
 
   if (rawLogs.length === 0) return [];
@@ -233,6 +281,31 @@ async function fetchBurnLogsChunked(
   }));
 }
 
+export async function readFeeWellRates(
+  client: Client,
+  wells: Address[],
+  blockNumber?: bigint,
+): Promise<Record<string, number>> {
+  const entries = await Promise.all(
+    wells.map(async (well) => {
+      const bps = await readContract(client, {
+        address: well,
+        abi: FEE_WELL_VIEW_ABI,
+        functionName: "swapFeeBps",
+        ...(blockNumber !== undefined ? { blockNumber } : {}),
+      }).catch(() => undefined);
+      return [well.toLowerCase(), typeof bps === "bigint" ? Number(bps) : -1] as const;
+    }),
+  );
+  const feeBpsByWell: Record<string, number> = {};
+  for (const [key, bps] of entries) {
+    if (bps >= 0) {
+      feeBpsByWell[key] = bps;
+    }
+  }
+  return feeBpsByWell;
+}
+
 export async function readSwapFeesBurned(
   client: Client,
   wells: Address[],
@@ -241,38 +314,29 @@ export async function readSwapFeesBurned(
   const latestBlock = await getBlock(client, { blockTag: "latest" });
   const nowSec = Number(latestBlock.timestamp);
   const isLocal = chainId === 1337 || chainId === 31337 || chainId === 41337;
-  // Base blocks are ~2s: 20,000 blocks on mainnet (~11h default chunked scan; wider on local fork).
-  const lookback = isLocal ? 100_000n : 100_000n;
-  const chunkSize = isLocal ? 50_000n : 5_000n;
+  const fallbackLookback = 100_000n;
+  const chunkSize = isLocal ? 20_000n : 5_000n;
 
-  let targetFrom = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
+  let targetFrom: bigint;
   if (isLocal) {
     const forkFloor = await getAnvilForkFloorBlock(client);
-    if (forkFloor !== null && forkFloor > targetFrom) {
+    if (forkFloor !== null && forkFloor >= BASE_FEE_WELL_UPGRADE_BLOCK) {
+      // Fork of post-upgrade Base mainnet: include real mainnet burns since Well upgrade + local fork burns.
+      targetFrom = BASE_FEE_WELL_UPGRADE_BLOCK;
+    } else if (forkFloor !== null) {
+      // Pre-upgrade QA fork: keep scans strictly inside local Anvil state.
       targetFrom = forkFloor;
+    } else {
+      targetFrom = latestBlock.number > fallbackLookback ? latestBlock.number - fallbackLookback : 0n;
     }
+  } else if (chainId === 8453 && latestBlock.number >= BASE_FEE_WELL_UPGRADE_BLOCK) {
+    targetFrom = BASE_FEE_WELL_UPGRADE_BLOCK;
+  } else {
+    targetFrom = latestBlock.number > fallbackLookback ? latestBlock.number - fallbackLookback : 0n;
   }
 
-  const feeEntries = await Promise.all(
-    wells.map(async (well) => {
-      const bps = await readContract(client, {
-        address: well,
-        abi: FEE_WELL_VIEW_ABI,
-        functionName: "swapFeeBps",
-        blockNumber: latestBlock.number,
-      }).catch(() => undefined);
-      return [well.toLowerCase(), typeof bps === "bigint" ? Number(bps) : -1] as const;
-    }),
-  );
-  const feeBpsByWell: Record<string, number> = {};
-  const feeWells: Address[] = [];
-  for (let i = 0; i < wells.length; i++) {
-    const [key, bps] = feeEntries[i];
-    if (bps >= 0) {
-      feeBpsByWell[key] = bps;
-      feeWells.push(wells[i]);
-    }
-  }
+  const feeBpsByWell = await readFeeWellRates(client, wells, latestBlock.number);
+  const feeWells = wells.filter((w) => feeBpsByWell[w.toLowerCase()] !== undefined);
 
   if (feeWells.length === 0 || targetFrom > latestBlock.number) {
     return {
@@ -289,45 +353,95 @@ export async function readSwapFeesBurned(
     .sort()
     .join(",")}`;
   const cached = burnLogCache.get(cacheKey);
-  let events: FeeBurnEvent[];
+  let events: FeeBurnEvent[] = [];
   let canExtend = false;
 
   if (cached && latestBlock.number >= cached.toBlock && targetFrom >= cached.fromBlock && cached.toBlockHash) {
     try {
       const checkBlock =
-        cached.toBlock === latestBlock.number
-          ? latestBlock
-          : await getBlock(client, { blockNumber: cached.toBlock });
+        cached.toBlock === latestBlock.number ? latestBlock : await getBlock(client, { blockNumber: cached.toBlock });
       canExtend = checkBlock.hash === cached.toBlockHash;
     } catch {
       canExtend = false;
     }
   }
 
-  if (canExtend && cached) {
-    const incrementalFrom = cached.toBlock + 1n > targetFrom ? cached.toBlock + 1n : targetFrom;
-    const newer =
-      latestBlock.number >= incrementalFrom
-        ? await fetchBurnLogsChunked(client, feeWells, incrementalFrom, latestBlock.number, chunkSize, chainId)
-        : [];
-    events = [...cached.events.filter((e) => e.blockNumber >= targetFrom), ...newer];
-  } else {
-    events = await fetchBurnLogsChunked(client, feeWells, targetFrom, latestBlock.number, chunkSize, chainId);
-  }
+  try {
+    if (canExtend && cached) {
+      const incrementalFrom = cached.toBlock + 1n > targetFrom ? cached.toBlock + 1n : targetFrom;
+      const newer =
+        latestBlock.number >= incrementalFrom
+          ? await fetchBurnLogsChunked(client, feeWells, incrementalFrom, latestBlock.number, chunkSize, chainId)
+          : [];
+      events = [...cached.events.filter((e) => e.blockNumber >= targetFrom), ...newer];
+    } else {
+      events = await fetchBurnLogsChunked(client, feeWells, targetFrom, latestBlock.number, chunkSize, chainId);
+    }
 
-  burnLogCache.set(cacheKey, {
-    fromBlock: targetFrom,
-    toBlock: latestBlock.number,
-    toBlockHash: latestBlock.hash,
-    events,
+    burnLogCache.set(cacheKey, {
+      fromBlock: targetFrom,
+      toBlock: latestBlock.number,
+      toBlockHash: latestBlock.hash,
+      events,
+    });
+
+    return {
+      events,
+      nowSec,
+      feeBpsByWell,
+      scannedFromBlock: targetFrom,
+      scannedToBlock: latestBlock.number,
+      logError: false,
+    };
+  } catch {
+    // Keep feeBpsByWell and any cached events intact so the panel degrades gracefully instead of vanishing.
+    return {
+      events: cached ? cached.events.filter((e) => e.blockNumber >= targetFrom) : [],
+      nowSec,
+      feeBpsByWell,
+      scannedFromBlock: cached?.fromBlock ?? targetFrom,
+      scannedToBlock: cached?.toBlock ?? latestBlock.number,
+      logError: true,
+    };
+  }
+}
+
+export function useFeeWellsSupported() {
+  const chainId = useChainId();
+  const config = useConfig();
+  const { lpTokens } = useTokenData();
+
+  const candidateWells = useMemo(() => lpTokens.filter((t) => t.isWhitelisted).map((t) => t.address), [lpTokens]);
+  const wellKey = useMemo(
+    () =>
+      candidateWells
+        .map((w) => w.toLowerCase())
+        .sort()
+        .join(","),
+    [candidateWells],
+  );
+  const enabled = Boolean(candidateWells.length > 0 && [8453, 1337, 31337, 41337].includes(chainId));
+
+  const query = useQuery({
+    queryKey: ["feeWellsSupported", chainId, wellKey],
+    enabled,
+    queryFn: async () => {
+      const client = config.getClient({ chainId });
+      return readFeeWellRates(client, candidateWells);
+    },
+    staleTime: 60_000,
+    refetchInterval: (q) => (q.state.data && Object.keys(q.state.data).length > 0 ? 120_000 : 60_000),
+    refetchOnWindowFocus: true,
   });
 
+  const feeBpsByWell = enabled && !query.isError && query.data ? query.data : {};
+  const isSupported = Object.keys(feeBpsByWell).length > 0;
+
   return {
-    events,
-    nowSec,
+    isSupported,
     feeBpsByWell,
-    scannedFromBlock: targetFrom,
-    scannedToBlock: latestBlock.number,
+    isLoading: enabled && query.isLoading,
+    isError: enabled && query.isError,
   };
 }
 
@@ -336,7 +450,7 @@ export function useSwapFeesBurned(enabledOverride = true) {
   const config = useConfig();
   const season = useSeason();
   const { lpTokens } = useTokenData();
-  const { isSupported: autoConvertSupported } = useAutoConvertSupported();
+  const { isSupported: feeWellsSupported } = useFeeWellsSupported();
   const { data: autoConvert } = useAutoConvertData();
 
   const wells = useMemo(() => {
@@ -353,14 +467,19 @@ export function useSwapFeesBurned(enabledOverride = true) {
   }, [autoConvert?.state.wells, lpTokens]);
 
   const enabled = Boolean(
-    enabledOverride &&
-      autoConvertSupported &&
-      wells.length > 0 &&
-      [8453, 1337, 31337, 41337].includes(chainId),
+    enabledOverride && feeWellsSupported && wells.length > 0 && [8453, 1337, 31337, 41337].includes(chainId),
   );
 
   const query = useQuery({
-    queryKey: ["swapFeesBurned", chainId, wells.map((w) => w.toLowerCase()).sort().join(","), season],
+    queryKey: [
+      "swapFeesBurned",
+      chainId,
+      wells
+        .map((w) => w.toLowerCase())
+        .sort()
+        .join(","),
+      season,
+    ],
     enabled,
     queryFn: async () => {
       const client = config.getClient({ chainId });
@@ -375,4 +494,58 @@ export function useSwapFeesBurned(enabledOverride = true) {
     ...query,
     data: enabled && !query.isError ? query.data : undefined,
   };
+}
+
+export function useWellSwapFeesBurned(wellAddress?: string) {
+  const { data, isLoading, isError } = useSwapFeesBurned(Boolean(wellAddress));
+
+  return useMemo(() => {
+    const key = wellAddress?.toLowerCase();
+    if (!key || !data) {
+      return {
+        isFeeWell: false,
+        feeBps: undefined as number | undefined,
+        totalPinto: 0n,
+        past24hPinto: 0n,
+        past7dPinto: 0n,
+        eventCount: 0,
+        sharePct: 0,
+        allWellsTotalPinto: 0n,
+        scannedFromBlock: undefined as bigint | undefined,
+        scannedToBlock: undefined as bigint | undefined,
+        logError: false,
+        isLoading,
+        isError,
+      };
+    }
+
+    const feeBps = data.feeBpsByWell[key];
+    const isFeeWell = feeBps !== undefined;
+    const allSummary = summarizeSwapFeesBurned(data.events, data.nowSec, "ALL");
+    const daySummary = summarizeSwapFeesBurned(data.events, data.nowSec, "1D");
+    const weekSummary = summarizeSwapFeesBurned(data.events, data.nowSec, "1W");
+
+    const wellAll = allSummary.byWell[key];
+    const totalPinto = wellAll?.amount ?? 0n;
+    const eventCount = wellAll?.count ?? 0;
+    const past24hPinto = daySummary.byWell[key]?.amount ?? 0n;
+    const past7dPinto = weekSummary.byWell[key]?.amount ?? 0n;
+    const sharePct = allSummary.totalPinto > 0n ? Number((totalPinto * 10_000n) / allSummary.totalPinto) / 100 : 0;
+
+    return {
+      isFeeWell,
+      feeBps,
+      totalPinto,
+      past24hPinto,
+      past7dPinto,
+      eventCount,
+      sharePct,
+      allWellsTotalPinto: allSummary.totalPinto,
+      scannedFromBlock: data.scannedFromBlock,
+      scannedToBlock: data.scannedToBlock,
+      logError: Boolean(data.logError),
+      isLoading,
+      isError,
+    };
+  }, [wellAddress, data, isLoading, isError]);
 }

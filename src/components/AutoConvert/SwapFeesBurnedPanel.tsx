@@ -1,11 +1,7 @@
 import TooltipSimple from "@/components/TooltipSimple";
 import IconImage from "@/components/ui/IconImage";
 import { usePriceData } from "@/state/usePriceData";
-import {
-  type FeeBurnTimeframe,
-  summarizeSwapFeesBurned,
-  useSwapFeesBurned,
-} from "@/state/useSwapFeesBurned";
+import { type FeeBurnTimeframe, summarizeSwapFeesBurned, useSwapFeesBurned } from "@/state/useSwapFeesBurned";
 import useTokenData from "@/state/useTokenData";
 import { truncateHex } from "@/utils/format";
 import { cn } from "@/utils/utils";
@@ -23,12 +19,28 @@ function getWellColor(address: string, tokenName?: string, index = 0): string {
   return FALLBACK_WELL_COLORS[index % FALLBACK_WELL_COLORS.length];
 }
 
-function formatPinto6(value: bigint): string {
+export function formatCleanPct(pct: number, maxDecimals = 1): string {
+  return `${Number(pct.toFixed(maxDecimals))}%`;
+}
+
+export function formatBurnedPinto(value: bigint): string {
   const num = Number(value) / 1e6;
+  if (num === 0) return "0";
+  if (num < 0.0001) return "<0.0001";
+  if (num < 1) {
+    return num.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 4,
+    });
+  }
   return num.toLocaleString("en-US", {
-    minimumFractionDigits: num > 0 && num < 10 ? 2 : 0,
-    maximumFractionDigits: num > 0 && num < 10 ? 2 : 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   });
+}
+
+function formatPinto6(value: bigint): string {
+  return formatBurnedPinto(value);
 }
 
 function formatUsdFromPinto(value: bigint, pintoPriceUsd: number): string {
@@ -44,7 +56,7 @@ export default function SwapFeesBurnedPanel() {
   const { data, isLoading, isError } = useSwapFeesBurned();
   const { lpTokens } = useTokenData();
   const { price } = usePriceData();
-  const [timeframe, setTimeframe] = useState<FeeBurnTimeframe>("1M");
+  const [timeframe, setTimeframe] = useState<FeeBurnTimeframe>("ALL");
   const [mode, setMode] = useState<"period" | "cumulative">("period");
   const [selectedWell, setSelectedWell] = useState<string | null>(null);
   const [activeBucketIndex, setActiveBucketIndex] = useState<number | null>(null);
@@ -68,11 +80,12 @@ export default function SwapFeesBurnedPanel() {
     [allEvents, selectedWell],
   );
 
-  // Per-Well cards always reflect all tracked Wells for the chosen timeframe so users can click between them.
+  // Per-Well cards always reflect all tracked Wells for the chosen timeframe (plus all-time total).
   const allWellsTimeframeSummary = useMemo(
     () => summarizeSwapFeesBurned(allEvents, nowSec, timeframe),
     [allEvents, nowSec, timeframe],
   );
+  const allWellsAllTimeSummary = useMemo(() => summarizeSwapFeesBurned(allEvents, nowSec, "ALL"), [allEvents, nowSec]);
 
   const summaries = useMemo(
     () => ({
@@ -98,7 +111,8 @@ export default function SwapFeesBurnedPanel() {
 
   const buckets = activeSummary.buckets;
   const values = buckets.map((b) => Number(mode === "cumulative" ? b.cumulativeAmount : b.amount) / 1e6);
-  const maxY = Math.max(...values, 1);
+  const peakVal = values.reduce((m, v) => (v > m ? v : m), 0);
+  const maxY = peakVal > 0 ? peakVal : 1;
 
   const width = 920;
   const height = 200;
@@ -107,11 +121,9 @@ export default function SwapFeesBurnedPanel() {
   const innerW = width - padX * 2;
   const innerH = height - padY * 2;
 
-  const toX = (i: number) =>
-    buckets.length <= 1 ? padX + innerW / 2 : padX + (i / (buckets.length - 1)) * innerW;
+  const toX = (i: number) => (buckets.length <= 1 ? padX + innerW / 2 : padX + (i / (buckets.length - 1)) * innerW);
   const toY = (v: number) => padY + innerH - (v / maxY) * innerH;
-  const barWidth =
-    buckets.length > 0 ? Math.max(4, Math.min(28, innerW / Math.max(buckets.length, 1) - 4)) : 12;
+  const barWidth = buckets.length > 0 ? Math.max(4, Math.min(28, innerW / Math.max(buckets.length, 1) - 4)) : 12;
 
   const linePath =
     mode === "cumulative" && buckets.length > 0
@@ -119,30 +131,36 @@ export default function SwapFeesBurnedPanel() {
       : "";
 
   const formatAxis = (val: number) => {
-    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
-    if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k`;
-    if (val > 0 && val < 10) return val.toFixed(2);
+    if (val >= 1_000_000) return `${Number((val / 1_000_000).toFixed(1))}M`;
+    if (val >= 1_000) return `${Number((val / 1_000).toFixed(1))}k`;
+    if (val > 0 && val < 0.1) return String(Number(val.toFixed(4)));
+    if (val > 0 && val < 10) return String(Number(val.toFixed(2)));
     return val.toFixed(0);
   };
 
-  const wellEntries = Object.entries(data?.feeBpsByWell ?? {}).map(([addr, bps], idx) => {
-    const token = tokenByAddress.get(addr);
-    const burned = allWellsTimeframeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
-    const sharePct =
-      allWellsTimeframeSummary.totalPinto > 0n
-        ? Number((burned.amount * 10_000n) / allWellsTimeframeSummary.totalPinto) / 100
-        : 0;
-    return {
-      address: addr,
-      token,
-      label: token?.name ?? truncateHex(addr),
-      color: getWellColor(addr, token?.name, idx),
-      bps,
-      amount: burned.amount,
-      count: burned.count,
-      sharePct,
-    };
-  });
+  const wellEntries = Object.entries(data?.feeBpsByWell ?? {})
+    .map(([addr, bps], idx) => {
+      const token = tokenByAddress.get(addr);
+      const burned = allWellsTimeframeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
+      const allTimeBurned = allWellsAllTimeSummary.byWell[addr] ?? { amount: 0n, count: 0 };
+      const sharePct =
+        allWellsTimeframeSummary.totalPinto > 0n
+          ? Number((burned.amount * 10_000n) / allWellsTimeframeSummary.totalPinto) / 100
+          : 0;
+      return {
+        address: addr,
+        token,
+        label: token?.name ?? truncateHex(addr),
+        color: getWellColor(addr, token?.name, idx),
+        bps,
+        amount: burned.amount,
+        allTimeAmount: allTimeBurned.amount,
+        count: burned.count,
+        allTimeCount: allTimeBurned.count,
+        sharePct,
+      };
+    })
+    .sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.label.localeCompare(b.label)));
   const selectedWellEntry = selectedWell ? wellEntries.find((w) => w.address === selectedWell) : undefined;
   const activeStrokeColor = selectedWellEntry?.color ?? "#246645";
 
@@ -169,21 +187,22 @@ export default function SwapFeesBurnedPanel() {
   const renderBucketDetails = (b: (typeof buckets)[number]) => {
     const totalAmt = mode === "cumulative" ? b.cumulativeAmount : b.amount;
     const usd = formatUsdFromPinto(totalAmt, pintoPriceUsd);
-    const wellBreakdown = !selectedWell && wellEntries.length > 1
-      ? wellEntries
-          .map((w) => {
-            const amt = mode === "cumulative" ? b.cumulativeByWell[w.address] ?? 0n : b.byWell[w.address] ?? 0n;
-            const sharePct = totalAmt > 0n ? Math.round(Number((amt * 1000n) / totalAmt)) / 10 : 0;
-            return {
-              ...w,
-              amt,
-              usd: formatUsdFromPinto(amt, pintoPriceUsd),
-              sharePct,
-            };
-          })
-          .filter((w) => w.amt > 0n)
-          .sort((a, bItem) => (bItem.amt > a.amt ? 1 : bItem.amt < a.amt ? -1 : 0))
-      : [];
+    const wellBreakdown =
+      !selectedWell && wellEntries.length > 1
+        ? wellEntries
+            .map((w) => {
+              const amt = mode === "cumulative" ? b.cumulativeByWell[w.address] ?? 0n : b.byWell[w.address] ?? 0n;
+              const sharePct = totalAmt > 0n ? Math.round(Number((amt * 1000n) / totalAmt)) / 10 : 0;
+              return {
+                ...w,
+                amt,
+                usd: formatUsdFromPinto(amt, pintoPriceUsd),
+                sharePct,
+              };
+            })
+            .filter((w) => w.amt > 0n)
+            .sort((a, bItem) => (bItem.amt > a.amt ? 1 : bItem.amt < a.amt ? -1 : 0))
+        : [];
 
     return (
       <>
@@ -276,9 +295,9 @@ export default function SwapFeesBurnedPanel() {
         </div>
       </div>
 
-      {isError && (
-        <div className="rounded-xl border border-red-200 bg-red-50/70 px-4 py-3 text-sm text-red-900">
-          Unable to load PintoFeeBurned logs from the RPC.
+      {(isError || data?.logError) && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+          Unable to load complete PintoFeeBurned logs from the RPC. Showing any available cached burn history.
         </div>
       )}
 
@@ -540,19 +559,27 @@ export default function SwapFeesBurnedPanel() {
       {/* Per-Well Breakdown & Filter */}
       {wellEntries.length > 0 && (
         <div className="pt-5 mt-1 border-t border-pinto-gray-2/70 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="pinto-xs font-medium text-pinto-gray-4">
-              Fees Burned by Well (click a Well to filter)
+              PINTO Burned by Well (click a Well to filter)
             </span>
-            {selectedWell && (
-              <button
-                type="button"
-                onClick={() => setSelectedWell(null)}
-                className="pinto-xs text-pinto-green-4 hover:underline"
-              >
-                Show all Wells
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {data && data.scannedToBlock >= data.scannedFromBlock && (
+                <span className="text-[11px] text-pinto-gray-4">
+                  Onchain logs · Blocks {data.scannedFromBlock.toLocaleString("en-US")}–
+                  {data.scannedToBlock.toLocaleString("en-US")}
+                </span>
+              )}
+              {selectedWell && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedWell(null)}
+                  className="pinto-xs text-pinto-green-4 hover:underline"
+                >
+                  Show all Wells
+                </button>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {wellEntries.map((entry) => {
@@ -566,34 +593,54 @@ export default function SwapFeesBurnedPanel() {
                   aria-pressed={isWellSelected}
                   onClick={() => setSelectedWell((prev) => (prev === entry.address ? null : entry.address))}
                   className={cn(
-                    "text-left rounded-xl border px-3.5 py-3 flex items-center justify-between gap-2 transition-colors",
+                    "text-left rounded-xl border px-3.5 py-3 flex flex-col gap-2 transition-colors",
                     isWellSelected
                       ? "border-pinto-green-4 bg-pinto-green-1/40"
                       : "border-pinto-gray-2 bg-pinto-off-white/40 hover:bg-pinto-gray-1/60",
                   )}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: entry.color }}
-                    />
-                    {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-medium text-pinto-primary truncate">{label}</div>
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: entry.color }}
+                      />
+                      {entry.token?.logoURI && <IconImage src={entry.token.logoURI} size={5} alt={label} />}
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-medium text-pinto-primary truncate">{label}</div>
+                        <div className="text-[11px] text-pinto-gray-4">
+                          {formatCleanPct(entry.bps / 100, 2)} fee · {entry.count}{" "}
+                          {entry.count === 1 ? "burn" : "burns"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-xs sm:text-sm font-medium text-pinto-green-4">
+                        {formatPinto6(entry.amount)} PINTO
+                      </div>
                       <div className="text-[11px] text-pinto-gray-4">
-                        {(entry.bps / 100).toFixed(2)}% fee · {entry.count} {entry.count === 1 ? "burn" : "burns"}
+                        {usd ? `${usd} · ` : ""}
+                        {formatCleanPct(entry.sharePct, 1)}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-xs sm:text-sm font-medium text-pinto-green-4">
-                      {formatPinto6(entry.amount)} PINTO
-                    </div>
-                    <div className="text-[11px] text-pinto-gray-4">
-                      {usd ? `${usd} · ` : ""}
-                      {entry.sharePct.toFixed(0)}%
-                    </div>
+                  <div className="w-full h-1.5 rounded-full bg-pinto-gray-2/70 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.min(100, Math.max(entry.amount > 0n ? 3 : 0, entry.sharePct))}%`,
+                        backgroundColor: entry.color,
+                      }}
+                    />
                   </div>
+                  {timeframe !== "ALL" && entry.allTimeAmount !== entry.amount && (
+                    <div className="text-[11px] text-pinto-gray-4 flex items-center justify-between">
+                      <span>Total burned so far</span>
+                      <span className="font-medium text-pinto-secondary">
+                        {formatPinto6(entry.allTimeAmount)} PINTO ({entry.allTimeCount})
+                      </span>
+                    </div>
+                  )}
                 </button>
               );
             })}

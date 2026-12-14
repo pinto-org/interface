@@ -363,13 +363,13 @@ export function formatPriceWad(value: bigint): string {
 export function formatPdv6(value: bigint): string {
   const num = Number(value) / 1e6;
   return num.toLocaleString("en-US", {
-    minimumFractionDigits: num >= 1000 ? 0 : 2,
+    minimumFractionDigits: 0,
     maximumFractionDigits: num >= 1000 ? 0 : 2,
   });
 }
 
 export function formatBps(bps: number): string {
-  return `${(bps / 100).toFixed(2)}%`;
+  return `${Number((bps / 100).toFixed(2))}%`;
 }
 
 export function formatSignedPct(pct: number): string {
@@ -464,8 +464,9 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       ? Math.min(100, Math.round((Number(eligibility) / Number(required)) * 100))
       : 0;
 
-  const windowElapsedSeconds = flowWindow.closedAt > flowWindow.openedAt ? flowWindow.closedAt - flowWindow.openedAt : 0;
-  const windowElapsedHours = Math.min(24, Math.round((windowElapsedSeconds / 3600) * 10) / 10);
+  const windowElapsedSeconds =
+    flowWindow.closedAt > flowWindow.openedAt ? flowWindow.closedAt - flowWindow.openedAt : 0;
+  const windowElapsedHours = Math.min(24, Math.round(windowElapsedSeconds / 3600));
 
   const effectiveResetPaused =
     state.active &&
@@ -677,10 +678,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   // 9. Peg-cycle completed — strictly tied to a current-cycle CycleCompleted (status=7) observation
   // so an adverse ExcessiveOutflow observation at eligibility 0 or a prior cycle's event is never misclassified.
   const isCompletedCycle =
-    !flow.counter.activated &&
-    schedule.hourlyPriceFactor === 0n &&
-    eligibility === 0n &&
-    currentCycleFlowStatus === 7;
+    !flow.counter.activated && schedule.hourlyPriceFactor === 0n && eligibility === 0n && currentCycleFlowStatus === 7;
 
   if (isCompletedCycle) {
     return {
@@ -726,7 +724,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       ? flow.launchCreditPending
         ? "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline (launch credit pending)."
         : "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline."
-      : `Accumulating the 24-hour rolling flow window (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours.toFixed(1)}h / 24h elapsed). Chill Factor begins counting once the 24-hour window is ready.`;
+      : `Accumulating the 24-hour rolling flow window (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours}h / 24h elapsed). Chill Factor begins counting once the 24-hour window is ready.`;
     return {
       ...base,
       phase: "warming_up",
@@ -736,7 +734,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       shortLabel: `Warming Up (${flowWindow.samples}/24)`,
       headline: !flow.counter.initialized
         ? "AutoConvert is initializing its flow baseline"
-        : `AutoConvert flow window warming up (${windowElapsedHours.toFixed(1)}h / 24h)`,
+        : `AutoConvert flow window warming up (${windowElapsedHours}h / 24h)`,
       detail,
       isActive: false,
       isStopped: false,
@@ -799,28 +797,33 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   const policyMaxBps = pricePolicy?.maxStepBps && pricePolicy.maxStepBps > 0 ? pricePolicy.maxStepBps : 0;
   const scheduledStepBps =
     schedule.hourlyPriceFactor > 1_000_000_000_000_000_000n
-      ? Number(((schedule.hourlyPriceFactor - 1_000_000_000_000_000_000n) * 10_000n + 500_000_000_000_000_000n) / 1_000_000_000_000_000_000n)
+      ? Number(
+          ((schedule.hourlyPriceFactor - 1_000_000_000_000_000_000n) * 10_000n + 500_000_000_000_000_000n) /
+            1_000_000_000_000_000_000n,
+        )
       : limits.maxPriceImpactBps;
   const effectiveMaxBps = policyMaxBps > 0 ? policyMaxBps : limits.maxPriceImpactBps;
-  const maxStepLabel = effectiveMaxBps > 0 ? formatBps(effectiveMaxBps) : "0.00%";
+  const maxStepLabel = effectiveMaxBps > 0 ? formatBps(effectiveMaxBps) : "0%";
   const scheduleStepLabel = scheduledStepBps > 0 ? formatBps(scheduledStepBps) : maxStepLabel;
   const stepPhrase =
     policyMaxBps > 0 && scheduledStepBps > 0 && scheduledStepBps < policyMaxBps
       ? `schedule ${scheduleStepLabel}/Season, max ${maxStepLabel}/Season`
       : `max step ${maxStepLabel}/Season`;
-  const hasBasketPlan = Boolean(basketPlan && basketPlan.targetPriceWad > 0n);
+  const basketTargetPriceWad = basketPlan && basketPlan.targetPriceWad > 0n ? basketPlan.targetPriceWad : null;
+  const hasBasketPlan = basketTargetPriceWad !== null;
 
-  let headline = hasBasketPlan
-    ? `AutoConvert is active — targeting ${formatPriceWad(basketPlan!.targetPriceWad)} next Sunrise`
-    : `AutoConvert is active — next Sunrise target unavailable (schedule ref ${formatPriceUsd6(schedule.referencePriceUsd)})`;
+  let headline =
+    basketTargetPriceWad !== null
+      ? `AutoConvert is active — targeting ${formatPriceWad(basketTargetPriceWad)} next Sunrise`
+      : `AutoConvert is active — next Sunrise target unavailable (schedule ref ${formatPriceUsd6(schedule.referencePriceUsd)})`;
 
   let detail =
     policyMaxBps > 0 && scheduledStepBps > 0 && scheduledStepBps < policyMaxBps
       ? `Scheduled ${scheduleStepLabel}/Season (max ${maxStepLabel}/Season) over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`
       : `Max step ${maxStepLabel}/Season over ${schedule.durationSeasons.toString()}-Season schedule. Total converted in Cycle #${state.autoConvertCycleId}: ${formatPdv6(state.totalBdvConverted)} PDV.`;
 
-  if (hasBasketPlan && allTargetsMet) {
-    headline = `AutoConvert is active — current Well prices meet target (${formatPriceWad(basketPlan!.targetPriceWad)})`;
+  if (basketTargetPriceWad !== null && allTargetsMet) {
+    headline = `AutoConvert is active — current Well prices meet target (${formatPriceWad(basketTargetPriceWad)})`;
     detail = `No conversion is needed at current pool prices. ${formatPdv6(state.totalBdvConverted)} PDV converted so far in Cycle #${state.autoConvertCycleId}.`;
   } else if (hasBasketPlan && plannedTotalValueUsd > 0n) {
     const activeWellCount = planWells.filter((w) => w.lpAmount > 0n).length;

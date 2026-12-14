@@ -38,20 +38,14 @@ interface AutoConvertStatusPanelProps {
   snapshotOverride?: AutoConvertSnapshot | null;
 }
 
-export default function AutoConvertStatusPanel({
-  variant = "silo",
-  snapshotOverride,
-}: AutoConvertStatusPanelProps) {
+export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverride }: AutoConvertStatusPanelProps) {
   const live = useAutoConvertData();
   const snapshot = snapshotOverride !== undefined ? snapshotOverride : live.data;
   const { address } = useAccount();
   const { lpTokens } = useTokenData();
   const [expanded, setExpanded] = useState(variant === "explorer");
 
-  const tokenByAddress = useMemo(
-    () => new Map(lpTokens.map((t) => [t.address.toLowerCase(), t])),
-    [lpTokens],
-  );
+  const tokenByAddress = useMemo(() => new Map(lpTokens.map((t) => [t.address.toLowerCase(), t])), [lpTokens]);
 
   if (snapshotOverride === undefined && live.isError) {
     if (variant === "explorer") {
@@ -90,8 +84,18 @@ export default function AutoConvertStatusPanel({
     return null;
   }
 
-  const { state, flow, window: flowWindow, schedule, limits, resetPause, resetPolicy, redemption, status, wells } =
-    snapshot;
+  const {
+    state,
+    flow,
+    window: flowWindow,
+    schedule,
+    limits,
+    resetPause,
+    resetPolicy,
+    redemption,
+    status,
+    wells,
+  } = snapshot;
   const effectiveAllowance = flow.outflowAllowanceUsd > 0n ? flow.outflowAllowanceUsd : flow.values.allowanceUsd;
   const showProgressBar =
     status.phase === "qualifying" || status.phase === "about_to_start" || status.phase === "warming_up";
@@ -172,7 +176,7 @@ export default function AutoConvertStatusPanel({
               <div className="flex items-center justify-between text-xs font-medium">
                 <span>
                   {status.phase === "warming_up"
-                    ? `24h Flow Window: ${status.windowElapsedHours.toFixed(1)}h / 24h (${flowWindow.samples} samples)`
+                    ? `24h Flow Window: ${Math.round(status.windowElapsedHours)}h / 24h (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"})`
                     : flow.counter.activated
                       ? "Qualification Complete — Awaiting Schedule Capture"
                       : `Chill Factor: ${flow.counter.eligibility.toString()} / ${flow.requiredChillFactor.toString()} Seasons`}
@@ -196,9 +200,7 @@ export default function AutoConvertStatusPanel({
               <span>Converted This Cycle</span>
               <TooltipSimple content="Total Pinto Denominated Value automatically converted from LP to Pinto during the current AutoConvert cycle." />
             </div>
-            <div className="pinto-body font-medium text-pinto-primary">
-              {formatPdv6(state.totalBdvConverted)} PDV
-            </div>
+            <div className="pinto-body font-medium text-pinto-primary">{formatPdv6(state.totalBdvConverted)} PDV</div>
             <div className="pinto-xs text-pinto-gray-4">
               {state.lastUsedObservationSeason > 0
                 ? `Last ran Season ${state.lastUsedObservationSeason}`
@@ -255,9 +257,7 @@ export default function AutoConvertStatusPanel({
             <div
               className="pinto-sm sm:pinto-body font-medium text-pinto-primary leading-snug"
               title={
-                redemption.warmingUp
-                  ? undefined
-                  : `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`
+                redemption.warmingUp ? undefined : `${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV`
               }
             >
               {redemption.warmingUp ? "Warming up" : formatFeeFreeExitThreshold(redemption)}
@@ -313,12 +313,8 @@ export default function AutoConvertStatusPanel({
 
               <div>
                 <div className="text-pinto-gray-4">Min Position Floor</div>
-                <div className="font-medium text-pinto-primary mt-0.5">
-                  {formatUsd6(snapshot.minPositionValueUsd)}
-                </div>
-                <div className="text-xs text-pinto-gray-4">
-                  Max {limits.maxPositions} positions / Sunrise
-                </div>
+                <div className="font-medium text-pinto-primary mt-0.5">{formatUsd6(snapshot.minPositionValueUsd)}</div>
+                <div className="text-xs text-pinto-gray-4">Max {limits.maxPositions} positions / Sunrise</div>
               </div>
 
               <div>
@@ -404,8 +400,9 @@ export default function AutoConvertStatusPanel({
                                 )}
                               </div>
                               <div className="text-[11px] text-pinto-gray-4">
-                                Min {minLpNum > 0 ? minLpNum.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "0"}{" "}
-                                LP · {w.priority.indexedCount.toString()} crates
+                                Min{" "}
+                                {minLpNum > 0 ? minLpNum.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "0"} LP
+                                · {w.priority.indexedCount.toString()} crates
                               </div>
                             </TableCell>
                             <TableCell className="text-xs sm:text-sm text-pinto-secondary">
