@@ -22,7 +22,11 @@ export const Sidebar = ({ isOpen, side, className, fitHeight = true, ...props }:
     return isOpen ? `translate-x-6` : `translate-x-full`;
   }, [isOpen, side]);
 
-  const heightClasses = fitHeight ? `top-4 max-h-[calc(100vh-${renderAnnouncement ? 8 : 6}rem)] h-fit` : "";
+  const heightClasses = fitHeight
+    ? renderAnnouncement
+      ? "top-4 max-h-[calc(100dvh-8rem)] h-fit"
+      : "top-4 max-h-[calc(100dvh-6rem)] h-fit"
+    : "";
 
   return (
     <Card

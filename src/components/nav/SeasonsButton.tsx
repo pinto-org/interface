@@ -88,8 +88,7 @@ export function buildAutoConvertBySeason(
       bdvConverted: existing.bdvConverted + row.bdvConverted,
       valueUsd: existing.valueUsd + rowUsd,
       priceDeltaPct: combinedPriceDeltaPct,
-      pintoPriceUsd:
-        row.pintoPriceUsd && row.pintoPriceUsd > 0n ? row.pintoPriceUsd : existing.pintoPriceUsd,
+      pintoPriceUsd: row.pintoPriceUsd && row.pintoPriceUsd > 0n ? row.pintoPriceUsd : existing.pintoPriceUsd,
       postConvertPriceWad:
         row.postConvertPriceWad && row.postConvertPriceWad > 0n
           ? row.postConvertPriceWad
@@ -143,14 +142,8 @@ const PanelContent = ({
     ? data.minBeanMaxLpGpPerBdvRatio / BigInt(1e18)
     : undefined;
 
-  const supplyBySeason = useMemo(
-    () => new Map(supplySnapshots.data.map((s) => [s.season, s])),
-    [supplySnapshots.data],
-  );
-  const siloBySeason = useMemo(
-    () => new Map(siloSnapshots.data.map((s) => [s.season, s])),
-    [siloSnapshots.data],
-  );
+  const supplyBySeason = useMemo(() => new Map(supplySnapshots.data.map((s) => [s.season, s])), [supplySnapshots.data]);
+  const siloBySeason = useMemo(() => new Map(siloSnapshots.data.map((s) => [s.season, s])), [siloSnapshots.data]);
   const isLocalFork = Boolean(supplySnapshots.isLocalFork);
 
   const getSeasonPrice = (targetSeason: number): number | undefined => {
@@ -231,7 +224,10 @@ const PanelContent = ({
         : "w-[max(680px,calc(100vw-48px))]";
 
   return (
-    <div className="grid grid-rows-[auto_1fr]" style={{ height: `calc(100vh - ${renderAnnouncement ? 9 : 6.5}rem)` }}>
+    <div
+      className="grid grid-rows-[auto_1fr]"
+      style={{ height: `calc(100dvh - ${renderAnnouncement ? 8.25 : 6.25}rem)` }}
+    >
       <CardHeader className="p-0">
         <div className="flex flex-row w-full justify-between p-4 box-border gap-2">
           <div className="flex flex-col gap-2">
@@ -373,13 +369,11 @@ const PanelContent = ({
                 const siloSnapshot = siloBySeason.get(snapshot.season) ?? siloSnapshots.data[i];
                 const mints = siloSnapshot?.deltaBeanMints ?? TokenValue.ZERO;
                 const totalMint =
-                  supplySnapshot?.rewardBeans.add(
-                    supplySnapshot.floodSiloBeans.add(supplySnapshot.floodFieldBeans),
-                  ) ?? TokenValue.ZERO;
+                  supplySnapshot?.rewardBeans.add(supplySnapshot.floodSiloBeans.add(supplySnapshot.floodFieldBeans)) ??
+                  TokenValue.ZERO;
 
                 const floodBeans =
-                  supplySnapshot?.floodSiloBeans.add(supplySnapshot.floodFieldBeans) ??
-                  TokenValue.ZERO;
+                  supplySnapshot?.floodSiloBeans.add(supplySnapshot.floodFieldBeans) ?? TokenValue.ZERO;
                 const twaDeltaPBeans = supplySnapshot?.rewardBeans ?? TokenValue.ZERO;
 
                 const seasonPrice = getSeasonPrice(snapshot.season);
@@ -451,7 +445,10 @@ const PanelContent = ({
                             {formatSeasonPrice(seasonPrice)}
                           </div>
                           {priceDeltaPct !== undefined && (
-                            <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap" title={priceDeltaTitle}>
+                            <div
+                              className="pinto-sm leading-tight text-pinto-light whitespace-nowrap"
+                              title={priceDeltaTitle}
+                            >
                               ({formatSeasonDeltaPct(priceDeltaPct)})
                             </div>
                           )}
@@ -539,17 +536,17 @@ const PanelContent = ({
                                   {hasUsd || hasImpact ? (
                                     <>
                                       {hasUsd && <span>{formatUsd6(effectiveUsd6)}</span>}
-                                      {hasImpact && (
+                                      {hasImpact && ac.priceDeltaPct !== undefined && (
                                         <span
                                           className={
-                                            ac.priceDeltaPct! > 0.005
+                                            ac.priceDeltaPct > 0.005
                                               ? "text-pinto-green-4"
-                                              : ac.priceDeltaPct! < -0.005
+                                              : ac.priceDeltaPct < -0.005
                                                 ? "text-pinto-red-2"
                                                 : "text-pinto-light"
                                           }
                                         >
-                                          ({formatSignedPct(ac.priceDeltaPct!)})
+                                          ({formatSignedPct(ac.priceDeltaPct)})
                                         </span>
                                       )}
                                     </>
@@ -633,10 +630,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
     () => new Map(newPintoSupplySnapshots.data.map((s) => [s.season, s])),
     [newPintoSupplySnapshots.data],
   );
-  const siloBySeason = useMemo(
-    () => new Map(siloSnapshots.data.map((s) => [s.season, s])),
-    [siloSnapshots.data],
-  );
+  const siloBySeason = useMemo(() => new Map(siloSnapshots.data.map((s) => [s.season, s])), [siloSnapshots.data]);
 
   const hasNewSupply = useMemo(
     () =>
@@ -674,7 +668,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
       isOpen={isOpen}
       side="left"
       panelProps={{
-        className: `${hasNewSupply || hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} top-full mt-1`,
+        className: `${hasNewSupply || hasFloodOrRain || hasAutoConvert ? "max-w-panel-seasons w-panel-seasons" : "max-w-panel-seasons-sm w-panel-seasons-sm"} top-[4rem] sm:top-[4.5rem]`,
       }}
       screenReaderTitle="Seasons Panel"
       trigger={
