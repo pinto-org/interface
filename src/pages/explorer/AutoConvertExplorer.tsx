@@ -14,6 +14,7 @@ import {
   getAutoConvertOutcomeLabel,
   getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
+import { findNearestObservedSvgIndex, svgXToContainerPct, useResponsiveChartSize } from "@/utils/svgChartGeometry";
 import { cn } from "@/utils/utils";
 import { useMemo, useRef, useState } from "react";
 
@@ -136,23 +137,6 @@ function outcomePillClass(row: AutoConvertSeasonHistoryRow): string {
   return "bg-pinto-gray-1 text-pinto-gray-5 border-pinto-gray-2";
 }
 
-function findNearestPointIndex(
-  clientX: number,
-  svg: SVGSVGElement | null,
-  count: number,
-  width: number,
-  padX: number,
-): number | null {
-  if (!svg || count <= 0) return null;
-  const rect = svg.getBoundingClientRect();
-  if (rect.width <= 0) return null;
-  const svgX = ((clientX - rect.left) / rect.width) * width;
-  const innerW = width - padX * 2;
-  if (count === 1) return 0;
-  const clamped = Math.max(0, Math.min(1, (svgX - padX) / innerW));
-  return Math.round(clamped * (count - 1));
-}
-
 function AutoConvertHistoryChart({
   rows,
   metric,
@@ -163,6 +147,7 @@ function AutoConvertHistoryChart({
   onMetricChange: (m: ChartMetric) => void;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const { containerRef, width, height } = useResponsiveChartSize(760, 220);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [timeframe, setTimeframe] = useState<SeasonChartTimeframe>("ALL");
 
@@ -191,12 +176,10 @@ function AutoConvertHistoryChart({
     });
   }, [ascending, metric]);
 
-  const width = 760;
-  const height = 220;
   const padX = 56;
   const padY = 20;
-  const innerW = width - padX * 2;
-  const innerH = height - padY * 2;
+  const innerW = Math.max(1, width - padX * 2);
+  const innerH = Math.max(1, height - padY * 2);
 
   const observedValues = points.map((p) => p.y).filter((v): v is number => v !== null && Number.isFinite(v));
   const minObserved = observedValues.length > 0 ? Math.min(...observedValues) : 0;
@@ -227,9 +210,9 @@ function AutoConvertHistoryChart({
       drawing = true;
     });
     return parts.join(" ");
-  }, [points, minY, maxY]);
+  }, [points, minY, maxY, width, height]);
 
-  const barWidth = points.length > 0 ? Math.max(3, Math.min(14, innerW / Math.max(points.length, 1) - 1.5)) : 4;
+  const barWidth = points.length > 0 ? Math.max(1, Math.min(14, (innerW / Math.max(points.length, 1)) * 0.8)) : 4;
 
   const formatAxis = (val: number) => {
     if (metric === "price") {
@@ -242,27 +225,24 @@ function AutoConvertHistoryChart({
   };
 
   const handlePointer = (clientX: number) => {
-    const idx = findNearestPointIndex(clientX, svgRef.current, points.length, width, padX);
-    if (idx === null) return;
-    if (points[idx]?.y !== null) {
-      setActiveIndex(idx);
-      return;
-    }
-    // Snap to nearest observed index if cursor lands on a gap
-    let best: number | null = null;
-    let bestDist = Infinity;
-    for (let i = 0; i < points.length; i++) {
-      if (points[i].y !== null && Math.abs(i - idx) < bestDist) {
-        best = i;
-        bestDist = Math.abs(i - idx);
-      }
-    }
-    setActiveIndex(best);
+    const idx = findNearestObservedSvgIndex(
+      clientX,
+      svgRef.current,
+      points.length,
+      width,
+      height,
+      padX,
+      (i) => points[i]?.y !== null,
+    );
+    if (idx !== null) setActiveIndex(idx);
   };
 
   const activePoint = activeIndex !== null && activeIndex < points.length ? points[activeIndex] : null;
   const activeX = activeIndex !== null ? toX(activeIndex) : 0;
-  const activeXPct = activeIndex !== null ? (activeX / width) * 100 : 0;
+  const activeXPct =
+    activeIndex !== null
+      ? svgXToContainerPct(activeX, svgRef.current?.getBoundingClientRect() ?? null, width, height)
+      : 0;
   const tooltipOnLeft = activeXPct > 55;
 
   const renderActiveDetails = (p: (typeof points)[number]) => {
@@ -390,11 +370,11 @@ function AutoConvertHistoryChart({
       )}
 
       {points.length > 0 && observedValues.length > 0 ? (
-        <div className="relative w-full">
+        <div ref={containerRef} className="relative w-full h-[190px] sm:h-[220px]">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-[190px] sm:h-[220px] select-none touch-pan-y cursor-crosshair"
+            className="w-full h-full select-none touch-pan-y cursor-crosshair"
             role="img"
             aria-label="AutoConvert Season Timeline Chart"
             onMouseMove={(e) => handlePointer(e.clientX)}
@@ -540,6 +520,7 @@ function AutoConvertHistoryChart({
 
 function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const { containerRef, width, height } = useResponsiveChartSize(760, 210);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [timeframe, setTimeframe] = useState<SeasonChartTimeframe>("ALL");
 
@@ -570,12 +551,10 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const observedReq = points.map((p) => p.required).filter((v): v is number => v !== null && Number.isFinite(v));
   const latestWithChill = [...points].reverse().find((p) => p.chill !== null);
 
-  const width = 760;
-  const height = 210;
   const padX = 56;
   const padY = 20;
-  const innerW = width - padX * 2;
-  const innerH = height - padY * 2;
+  const innerW = Math.max(1, width - padX * 2);
+  const innerH = Math.max(1, height - padY * 2);
 
   const maxY = Math.max(...observedChill, ...observedReq, 1);
   const toX = (i: number) => (points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW);
@@ -596,30 +575,28 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
     return parts.join(" ");
   };
 
-  const chillPath = useMemo(() => buildPath((p) => p.chill), [points, maxY]);
-  const reqPath = useMemo(() => buildPath((p) => p.required), [points, maxY]);
+  const chillPath = useMemo(() => buildPath((p) => p.chill), [points, maxY, width, height]);
+  const reqPath = useMemo(() => buildPath((p) => p.required), [points, maxY, width, height]);
 
   const handlePointer = (clientX: number) => {
-    const idx = findNearestPointIndex(clientX, svgRef.current, points.length, width, padX);
-    if (idx === null) return;
-    if (points[idx]?.chill !== null) {
-      setActiveIndex(idx);
-      return;
-    }
-    let best: number | null = null;
-    let bestDist = Infinity;
-    for (let i = 0; i < points.length; i++) {
-      if (points[i].chill !== null && Math.abs(i - idx) < bestDist) {
-        best = i;
-        bestDist = Math.abs(i - idx);
-      }
-    }
-    setActiveIndex(best);
+    const idx = findNearestObservedSvgIndex(
+      clientX,
+      svgRef.current,
+      points.length,
+      width,
+      height,
+      padX,
+      (i) => points[i]?.chill !== null,
+    );
+    if (idx !== null) setActiveIndex(idx);
   };
 
   const activePoint = activeIndex !== null && activeIndex < points.length ? points[activeIndex] : null;
   const activeX = activeIndex !== null ? toX(activeIndex) : 0;
-  const activeXPct = activeIndex !== null ? (activeX / width) * 100 : 0;
+  const activeXPct =
+    activeIndex !== null
+      ? svgXToContainerPct(activeX, svgRef.current?.getBoundingClientRect() ?? null, width, height)
+      : 0;
   const tooltipOnLeft = activeXPct > 55;
 
   return (
@@ -681,11 +658,11 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
       )}
 
       {points.length > 0 && observedChill.length > 0 ? (
-        <div className="relative w-full">
+        <div ref={containerRef} className="relative w-full h-[185px] sm:h-[210px]">
           <svg
             ref={svgRef}
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-[185px] sm:h-[210px] select-none touch-pan-y cursor-crosshair"
+            className="w-full h-full select-none touch-pan-y cursor-crosshair"
             role="img"
             aria-label="Chill Factor Over Time Chart"
             onMouseMove={(e) => handlePointer(e.clientX)}

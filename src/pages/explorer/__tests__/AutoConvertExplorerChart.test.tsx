@@ -158,6 +158,60 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
     expect(touchedReadout?.textContent).toContain("$0.0390");
   });
 
+  it("aligns hover selection precisely over rendered points on wide pillarboxed desktop containers", () => {
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertExplorer />
+        </MemoryRouter>,
+      );
+    });
+
+    const priceBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.trim() === "Opening Price",
+    );
+    act(() => {
+      priceBtn?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const svg = container.querySelector('svg[aria-label="AutoConvert Season Timeline Chart"]') as SVGSVGElement;
+    // Simulate a 1200x220 desktop SVG hosting the default 760x220 viewBox:
+    // scale = 1, offsetX = (1200 - 760) / 2 = 220px.
+    // Point 0 (Season 17310) renders at clientX = 220 + 56 = 276px.
+    // Point 1 (Season 17311) renders at clientX = 220 + 380 = 600px.
+    // Point 2 (Season 17312) renders at clientX = 220 + 704 = 924px.
+    // At clientX = 400 (closer to 276 than 600) and clientX = 800 (closer to 924 than 600),
+    // the old width-only formula selected Season 17311 for BOTH; exact geometry selects 17310 and 17312.
+    svg.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 1200,
+        height: 220,
+        right: 1200,
+        bottom: 220,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+
+    act(() => {
+      svg.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 400 }));
+    });
+    const leftTooltip = container.querySelector('[data-testid="autoconvert-chart-tooltip"]') as HTMLDivElement;
+    expect(leftTooltip?.textContent).toContain("Season 17310");
+    // Rendered X for point 0 is 276 / 1200 = 23%, so tooltip left = 24.5% (not naive 56/760 + 1.5 = 8.87%)
+    expect(Number.parseFloat(leftTooltip.style.left)).toBeCloseTo(24.5, 1);
+
+    act(() => {
+      svg.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 800 }));
+    });
+    const rightTooltip = container.querySelector('[data-testid="autoconvert-chart-tooltip"]') as HTMLDivElement;
+    expect(rightTooltip?.textContent).toContain("Season 17312");
+    // Rendered X for point 2 is 924 / 1200 = 77%, so tooltip right = 100 - 77 + 1.5 = 24.5%
+    expect(Number.parseFloat(rightTooltip.style.right)).toBeCloseTo(24.5, 1);
+  });
+
   it("renders timeframe selector buttons on both charts and filters Seasons accurately", () => {
     const wideRows: AutoConvertSeasonHistoryRow[] = [
       { season: 20_000, blockNumber: 4n, bdvConverted: 100n },

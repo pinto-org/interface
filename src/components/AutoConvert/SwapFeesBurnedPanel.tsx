@@ -4,6 +4,7 @@ import { usePriceData } from "@/state/usePriceData";
 import { type FeeBurnTimeframe, summarizeSwapFeesBurned, useSwapFeesBurned } from "@/state/useSwapFeesBurned";
 import useTokenData from "@/state/useTokenData";
 import { truncateHex } from "@/utils/format";
+import { findNearestSvgIndex, svgXToContainerPct, useResponsiveChartSize } from "@/utils/svgChartGeometry";
 import { cn } from "@/utils/utils";
 import { useMemo, useRef, useState } from "react";
 
@@ -61,6 +62,7 @@ export default function SwapFeesBurnedPanel() {
   const [selectedWell, setSelectedWell] = useState<string | null>(null);
   const [activeBucketIndex, setActiveBucketIndex] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const { containerRef, width, height } = useResponsiveChartSize(920, 200);
 
   const pintoPriceUsd = price ? price.toNumber() : 0;
 
@@ -114,16 +116,14 @@ export default function SwapFeesBurnedPanel() {
   const peakVal = values.reduce((m, v) => (v > m ? v : m), 0);
   const maxY = peakVal > 0 ? peakVal : 1;
 
-  const width = 920;
-  const height = 200;
   const padX = 56;
   const padY = 18;
-  const innerW = width - padX * 2;
-  const innerH = height - padY * 2;
+  const innerW = Math.max(1, width - padX * 2);
+  const innerH = Math.max(1, height - padY * 2);
 
   const toX = (i: number) => (buckets.length <= 1 ? padX + innerW / 2 : padX + (i / (buckets.length - 1)) * innerW);
   const toY = (v: number) => padY + innerH - (v / maxY) * innerH;
-  const barWidth = buckets.length > 0 ? Math.max(4, Math.min(28, innerW / Math.max(buckets.length, 1) - 4)) : 12;
+  const barWidth = buckets.length > 0 ? Math.max(1.5, Math.min(28, (innerW / Math.max(buckets.length, 1)) * 0.78)) : 12;
 
   const linePath =
     mode === "cumulative" && buckets.length > 0
@@ -165,23 +165,19 @@ export default function SwapFeesBurnedPanel() {
   const activeStrokeColor = selectedWellEntry?.color ?? "#246645";
 
   const handleChartPointer = (clientX: number) => {
-    const svg = svgRef.current;
-    if (!svg || buckets.length <= 0) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const svgX = ((clientX - rect.left) / rect.width) * width;
-    if (buckets.length === 1) {
-      setActiveBucketIndex(0);
-      return;
+    const idx = findNearestSvgIndex(clientX, svgRef.current, buckets.length, width, height, padX);
+    if (idx !== null) {
+      setActiveBucketIndex(idx);
     }
-    const clamped = Math.max(0, Math.min(1, (svgX - padX) / innerW));
-    setActiveBucketIndex(Math.round(clamped * (buckets.length - 1)));
   };
 
   const activeBucket =
     activeBucketIndex !== null && activeBucketIndex < buckets.length ? buckets[activeBucketIndex] : null;
   const activeBucketX = activeBucketIndex !== null ? toX(activeBucketIndex) : 0;
-  const activeBucketXPct = activeBucketIndex !== null ? (activeBucketX / width) * 100 : 0;
+  const activeBucketXPct =
+    activeBucketIndex !== null
+      ? svgXToContainerPct(activeBucketX, svgRef.current?.getBoundingClientRect() ?? null, width, height)
+      : 0;
   const tooltipOnLeft = activeBucketXPct > 55;
 
   const renderBucketDetails = (b: (typeof buckets)[number]) => {
@@ -383,11 +379,11 @@ export default function SwapFeesBurnedPanel() {
               </button>
             </div>
           )}
-          <div className="relative w-full">
+          <div ref={containerRef} className="relative w-full h-[185px] sm:h-[200px]">
             <svg
               ref={svgRef}
               viewBox={`0 0 ${width} ${height}`}
-              className="w-full h-[185px] sm:h-[200px] select-none touch-pan-y cursor-crosshair"
+              className="w-full h-full select-none touch-pan-y cursor-crosshair"
               role="img"
               aria-label="Swap Fees Burned Chart"
               onMouseMove={(e) => handleChartPointer(e.clientX)}
