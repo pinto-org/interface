@@ -1,5 +1,12 @@
 import { autoConvertABI } from "@/constants/abi/autoConvertABI";
+import { SG_FETCH_DISABLED, subgraphs } from "@/constants/subgraph";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import {
+  type AutoConvertDecodedEntry,
+  BASE_AUTO_CONVERT_UPGRADE_BLOCK,
+  fetchAutoConvertSubgraphHistory,
+  fetchBaseSunriseBlocks,
+} from "@/state/autoConvertSubgraph";
 import { useSeason } from "@/state/useSunData";
 import {
   type AutoConvertFlowStateData,
@@ -19,15 +26,7 @@ import {
 } from "@/utils/autoConvertStatus";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import {
-  type Address,
-  type Client,
-  type Log,
-  decodeEventLog,
-  parseAbi,
-  toFunctionSelector,
-  zeroAddress,
-} from "viem";
+import { type Address, type Client, type Log, decodeEventLog, parseAbi, toFunctionSelector, zeroAddress } from "viem";
 import { getBlock, getLogs, readContract } from "viem/actions";
 import { useChainId, useConfig } from "wagmi";
 
@@ -77,6 +76,10 @@ type HistoryCacheEntry = {
 };
 
 const historyLogCache = new Map<string, HistoryCacheEntry>();
+const sunriseBlockLogCache = new Map<string, Log[]>();
+const SUNRISE_FETCH_CONCURRENCY = 6;
+const FINALIZED_CONFIRMATIONS = 256n;
+const MAX_SUBGRAPH_TAIL_BLOCKS = 20_000n;
 
 export async function getAnvilForkFloorBlock(client: Client): Promise<bigint | null> {
   try {
@@ -124,19 +127,8 @@ async function fetchAutoConvertLogsRange(
   return allLogs;
 }
 
-export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<AutoConvertHistoryResult, "scannedFromBlock" | "scannedToBlock"> {
-  type DecodedEntry = {
-    eventName: string;
-    args: Record<string, unknown>;
-    blockNumber: bigint;
-    logIndex: number;
-    txHash?: string;
-  };
-
-  const entries: DecodedEntry[] = [];
-  const txToSeason = new Map<string, number>();
-  const blockToSeason = new Map<bigint, number>();
-
+function decodeRawLogsToEntries(rawLogs: readonly Log[]): AutoConvertDecodedEntry[] {
+  const entries: AutoConvertDecodedEntry[] = [];
   for (const log of rawLogs) {
     let decoded: { eventName: string; args: Record<string, unknown> };
     try {
@@ -151,19 +143,38 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
     }
     if (!AUTO_CONVERT_EVENT_NAMES.has(decoded.eventName)) continue;
 
-    const args = decoded.args ?? {};
-    const blockNumber = log.blockNumber ?? 0n;
-    const logIndex = log.logIndex ?? 0;
-    const txHash = log.transactionHash ?? undefined;
-    entries.push({ eventName: decoded.eventName, args, blockNumber, logIndex, txHash });
+    entries.push({
+      eventName: decoded.eventName,
+      args: decoded.args ?? {},
+      blockNumber: log.blockNumber ?? 0n,
+      logIndex: log.logIndex ?? 0,
+      txHash: log.transactionHash ?? undefined,
+    });
+  }
+  return entries;
+}
+
+export function reduceAutoConvertHistoryEntries(
+  rawEntries: readonly AutoConvertDecodedEntry[],
+): Omit<AutoConvertHistoryResult, "scannedFromBlock" | "scannedToBlock"> {
+  const seen = new Set<string>();
+  const entries: AutoConvertDecodedEntry[] = [];
+  const txToSeason = new Map<string, number>();
+  const blockToSeason = new Map<bigint, number>();
+
+  for (const entry of rawEntries) {
+    const dedupeKey = `${entry.blockNumber.toString()}:${entry.logIndex}:${entry.eventName}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    entries.push(entry);
 
     // Record authoritative Season numbers per tx/block so Season-less lifecycle events bind accurately.
     const explicitSeason = Number(
-      args.season ?? args.observationSeason ?? args.activationSeason ?? 0,
+      entry.args.season ?? entry.args.observationSeason ?? entry.args.activationSeason ?? 0,
     );
     if (explicitSeason > 0) {
-      if (txHash) txToSeason.set(txHash, explicitSeason);
-      blockToSeason.set(blockNumber, explicitSeason);
+      if (entry.txHash) txToSeason.set(entry.txHash, explicitSeason);
+      blockToSeason.set(entry.blockNumber, explicitSeason);
     }
   }
 
@@ -173,10 +184,7 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
   );
 
   const byKey = new Map<string, AutoConvertSeasonHistoryRow>();
-  const wellPriceAccum = new Map<
-    string,
-    { preWeighted: bigint; postWeighted: bigint; totalWeight: bigint }
-  >();
+  const wellPriceAccum = new Map<string, { preWeighted: bigint; postWeighted: bigint; totalWeight: bigint }>();
   let latestFlowTransition: AutoConvertFlowTransitionMeta | undefined;
   let latestDecision: { cycleId: number; season: number; outcome: number; reason: number } | undefined;
   let lastSeenSeason = 0;
@@ -208,9 +216,13 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
     return row;
   };
 
-  const resolveSeasonForEvent = (entry: DecodedEntry, fallbackSeason?: number): number => {
-    if (entry.txHash && txToSeason.has(entry.txHash)) return txToSeason.get(entry.txHash)!;
-    if (blockToSeason.has(entry.blockNumber)) return blockToSeason.get(entry.blockNumber)!;
+  const resolveSeasonForEvent = (entry: AutoConvertDecodedEntry, fallbackSeason?: number): number => {
+    if (entry.txHash) {
+      const txSeason = txToSeason.get(entry.txHash);
+      if (txSeason !== undefined) return txSeason;
+    }
+    const blockSeason = blockToSeason.get(entry.blockNumber);
+    if (blockSeason !== undefined) return blockSeason;
     if (fallbackSeason && fallbackSeason > 0) return fallbackSeason;
     return lastSeenSeason;
   };
@@ -408,6 +420,106 @@ export function decodeAutoConvertHistoryLogs(rawLogs: readonly Log[]): Omit<Auto
   };
 }
 
+export function decodeAutoConvertHistoryLogs(
+  rawLogs: readonly Log[],
+): Omit<AutoConvertHistoryResult, "scannedFromBlock" | "scannedToBlock"> {
+  return reduceAutoConvertHistoryEntries(decodeRawLogsToEntries(rawLogs));
+}
+
+async function verifyCanonicalSubgraphBlock(
+  client: Client,
+  indexedBlock: bigint,
+  indexedBlockHash: `0x${string}` | null,
+  latestBlock: { number: bigint; hash: `0x${string}` | null },
+): Promise<boolean> {
+  if (indexedBlock <= 0n || indexedBlock > latestBlock.number) return false;
+  if (!indexedBlockHash) return true;
+  try {
+    const rpcBlock =
+      indexedBlock === latestBlock.number ? latestBlock : await getBlock(client, { blockNumber: indexedBlock });
+    return Boolean(rpcBlock.hash && rpcBlock.hash.toLowerCase() === indexedBlockHash);
+  } catch {
+    return false;
+  }
+}
+
+async function fetchAutoConvertLogsBySunriseBlocks(
+  client: Client,
+  diamond: Address,
+  chainId: number,
+  sunriseBlocks: readonly bigint[],
+  latestBlockNumber: bigint,
+): Promise<{ logs: Log[]; fromBlock: bigint; toBlock: bigint }> {
+  const uniqueBlocks = Array.from(
+    new Set<bigint>([
+      ...(latestBlockNumber >= BASE_AUTO_CONVERT_UPGRADE_BLOCK ? [BASE_AUTO_CONVERT_UPGRADE_BLOCK] : []),
+      ...sunriseBlocks.filter((bn) => bn > 0n && bn <= latestBlockNumber),
+    ]),
+  ).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+  if (uniqueBlocks.length === 0) {
+    return { logs: [], fromBlock: latestBlockNumber, toBlock: latestBlockNumber };
+  }
+
+  const cachePrefix = `${chainId}:${diamond.toLowerCase()}`;
+  const allLogs: Log[] = [];
+  const missingBlocks: bigint[] = [];
+
+  for (const bn of uniqueBlocks) {
+    const cached = sunriseBlockLogCache.get(`${cachePrefix}:${bn.toString()}`);
+    if (cached) {
+      allLogs.push(...cached);
+    } else {
+      missingBlocks.push(bn);
+    }
+  }
+
+  for (let i = 0; i < missingBlocks.length; i += SUNRISE_FETCH_CONCURRENCY) {
+    const batch = missingBlocks.slice(i, i + SUNRISE_FETCH_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (bn) => {
+        const logs = (await getLogs(client, {
+          address: diamond,
+          events: AUTO_CONVERT_ABI_EVENTS,
+          fromBlock: bn,
+          toBlock: bn,
+        })) as unknown as Log[];
+        if (bn + FINALIZED_CONFIRMATIONS <= latestBlockNumber) {
+          sunriseBlockLogCache.set(`${cachePrefix}:${bn.toString()}`, logs);
+        }
+        return logs;
+      }),
+    );
+    for (const part of results) {
+      allLogs.push(...part);
+    }
+  }
+
+  const latestSunriseBlock = uniqueBlocks[uniqueBlocks.length - 1];
+  let actualToBlock = latestSunriseBlock;
+  if (latestBlockNumber > latestSunriseBlock && latestBlockNumber - latestSunriseBlock <= MAX_SUBGRAPH_TAIL_BLOCKS) {
+    try {
+      const tailLogs = await fetchAutoConvertLogsRange(
+        client,
+        diamond,
+        latestSunriseBlock + 1n,
+        latestBlockNumber,
+        2_000n,
+      );
+      allLogs.push(...tailLogs);
+      actualToBlock = latestBlockNumber;
+    } catch {
+      // Keep the Sunrise-block history intact and report the verified latestSunriseBlock upper bound.
+    }
+  }
+
+  return {
+    logs: allLogs,
+    fromBlock: uniqueBlocks[0],
+    toBlock: actualToBlock,
+  };
+}
+
 export async function readAutoConvertHistory(
   client: Client,
   diamond: Address,
@@ -415,6 +527,76 @@ export async function readAutoConvertHistory(
 ): Promise<AutoConvertHistoryResult> {
   const latestBlock = await getBlock(client, { blockTag: "latest" });
   const isLocal = chainId === 1337 || chainId === 31337 || chainId === 41337;
+
+  // Base mainnet: prefer upgraded pintostalk subgraph entities (O(1) all-time history),
+  // falling back to Sunrise-block targeted 1-block eth_getLogs when subgraph entities aren't deployed yet.
+  const beanstalkSubgraphUrl = !isLocal && !SG_FETCH_DISABLED ? subgraphs[chainId]?.beanstalk : undefined;
+  if (chainId === 8453 && beanstalkSubgraphUrl) {
+    const sgHistory = await fetchAutoConvertSubgraphHistory(beanstalkSubgraphUrl);
+    if (
+      sgHistory &&
+      !sgHistory.truncated &&
+      sgHistory.indexedBlock >= BASE_AUTO_CONVERT_UPGRADE_BLOCK &&
+      sgHistory.indexedBlock <= latestBlock.number &&
+      latestBlock.number - sgHistory.indexedBlock <= MAX_SUBGRAPH_TAIL_BLOCKS
+    ) {
+      const canonical = await verifyCanonicalSubgraphBlock(
+        client,
+        sgHistory.indexedBlock,
+        sgHistory.indexedBlockHash,
+        latestBlock,
+      );
+      if (canonical) {
+        let combinedEntries = sgHistory.entries;
+        let scannedToBlock = sgHistory.indexedBlock;
+        if (latestBlock.number > sgHistory.indexedBlock) {
+          try {
+            const tailLogs = await fetchAutoConvertLogsRange(
+              client,
+              diamond,
+              sgHistory.indexedBlock + 1n,
+              latestBlock.number,
+              2_000n,
+            );
+            if (tailLogs.length > 0) {
+              combinedEntries = [...sgHistory.entries, ...decodeRawLogsToEntries(tailLogs)];
+            }
+            scannedToBlock = latestBlock.number;
+          } catch {
+            // Keep subgraph history intact and report the verified sgHistory.indexedBlock upper bound.
+          }
+        }
+        const reduced = reduceAutoConvertHistoryEntries(combinedEntries);
+        return {
+          ...reduced,
+          scannedFromBlock: sgHistory.oldestBlock > 0n ? sgHistory.oldestBlock : BASE_AUTO_CONVERT_UPGRADE_BLOCK,
+          scannedToBlock,
+        };
+      }
+    }
+
+    const sunriseBlocks = await fetchBaseSunriseBlocks(beanstalkSubgraphUrl);
+    if (sunriseBlocks.length > 0) {
+      try {
+        const { logs, fromBlock, toBlock } = await fetchAutoConvertLogsBySunriseBlocks(
+          client,
+          diamond,
+          chainId,
+          sunriseBlocks,
+          latestBlock.number,
+        );
+        const decoded = decodeAutoConvertHistoryLogs(logs);
+        return {
+          ...decoded,
+          scannedFromBlock: fromBlock,
+          scannedToBlock: toBlock,
+        };
+      } catch {
+        // Fall through to the short rolling lookback window below.
+      }
+    }
+  }
+
   const lookback = isLocal ? 100_000n : 20_000n;
   const chunkSize = isLocal ? 50_000n : 2_000n;
   let targetFrom = latestBlock.number > lookback ? latestBlock.number - lookback : 0n;
@@ -441,9 +623,7 @@ export async function readAutoConvertHistory(
     // Verify canonicality at cached.toBlock before extending (catches reorgs and same-height Anvil scenario swaps).
     try {
       const checkBlock =
-        cached.toBlock === latestBlock.number
-          ? latestBlock
-          : await getBlock(client, { blockNumber: cached.toBlock });
+        cached.toBlock === latestBlock.number ? latestBlock : await getBlock(client, { blockNumber: cached.toBlock });
       canExtend = checkBlock.hash === cached.toBlockHash;
     } catch {
       canExtend = false;
@@ -741,12 +921,10 @@ export async function readAutoConvertSnapshot(
 
       const openingRef = openingWellMap.get(well.toLowerCase());
       const flowGuardVerified = Boolean(
-        flow.opening.valid &&
-          openingRef !== undefined &&
-          liveTradingFlow !== undefined &&
-          liveTradingFlow[0] === 1n,
+        flow.opening.valid && openingRef !== undefined && liveTradingFlow !== undefined && liveTradingFlow[0] === 1n,
       );
-      const flowInvalidated = flowGuardVerified ? liveTradingFlow![2] !== openingRef!.invalidity : false;
+      const flowInvalidated =
+        flowGuardVerified && liveTradingFlow && openingRef ? liveTradingFlow[2] !== openingRef.invalidity : false;
 
       return {
         well,
@@ -962,9 +1140,7 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
       snapshotQuery.data.state.active &&
       !snapshotQuery.data.flow.counter.activated,
   );
-  const historyEnabled = Boolean(
-    (options.includeHistory && confirmedSupported) || needsTransitionCheck,
-  );
+  const historyEnabled = Boolean((options.includeHistory && confirmedSupported) || needsTransitionCheck);
 
   const historyQuery = useAutoConvertHistory(historyEnabled);
 
@@ -995,11 +1171,16 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
         latestDecision,
       }),
     };
-  }, [confirmedSupported, snapshotQuery.data, historyQuery.data?.latestFlowTransition, historyQuery.data?.latestDecision]);
+  }, [
+    confirmedSupported,
+    snapshotQuery.data,
+    historyQuery.data?.latestFlowTransition,
+    historyQuery.data?.latestDecision,
+  ]);
 
   return {
     data: mergedData,
-    history: confirmedSupported ? (historyQuery.data?.rows ?? []) : [],
+    history: confirmedSupported ? historyQuery.data?.rows ?? [] : [],
     isLoading: facetQuery.isLoading || (confirmedSupported && snapshotQuery.isLoading),
     isHistoryLoading: historyEnabled && historyQuery.isLoading,
     isError: confirmedSupported && snapshotQuery.isError,
