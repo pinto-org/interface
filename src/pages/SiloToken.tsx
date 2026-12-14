@@ -8,6 +8,7 @@ import stalkIcon from "@/assets/protocol/Stalk.png";
 import { TokenValue } from "@/classes/TokenValue";
 import APYTooltip from "@/components/APYTooltip";
 import AutoConvertWellInfo from "@/components/AutoConvert/AutoConvertWellInfo";
+import WellFeesBurnedCard from "@/components/AutoConvert/WellFeesBurnedCard";
 import DepositsTable from "@/components/DepositsTable";
 import GerminationNotice from "@/components/GerminationNotice";
 import { ExternalLinkIcon } from "@/components/Icons";
@@ -429,6 +430,7 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
             : `${siloToken.name} is dewhitelisted. Existing deposits can be withdrawn or converted into supported deposits; new deposits of this token are not supported.`}
         </div>
       )}
+      <WellFeesBurnedCard token={siloToken} />
       <AutoConvertWellInfo token={siloToken} />
       <Link to="/explorer/silo" className="pinto-body text-pinto-green-4 hover:underline transition-all">
         See more data →

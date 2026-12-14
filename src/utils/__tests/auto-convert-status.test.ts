@@ -5,11 +5,13 @@ import {
   type AutoConvertWellSnapshot,
   type DeriveAutoConvertStatusInput,
   deriveAutoConvertStatus,
+  formatBps,
   formatFeeFreeExitThreshold,
   formatGrownStalkPerBdv,
+  formatPdv6,
   getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
-import { type Address, type Log, encodeEventTopics, encodeAbiParameters } from "viem";
+import { type Address, type Log, encodeAbiParameters, encodeEventTopics } from "viem";
 import { describe, expect, it } from "vitest";
 
 const WELL_A: Address = "0x3e111115A82dF6190e36ADf0d552880663A4dBF1";
@@ -159,7 +161,7 @@ function makeInput(overrides: Partial<DeriveAutoConvertStatusInput> = {}): Deriv
     wells: [well],
     basketPlan: {
       targetPriceWad: 972_425_000_000_000_000n,
-      wells: [well.plan!],
+      wells: well.plan ? [well.plan] : [],
     },
     ...overrides,
   };
@@ -306,6 +308,15 @@ describe("deriveAutoConvertStatus", () => {
     expect(warmingUp.phase).toBe("warming_up");
     expect(warmingUp.isAboutToStart).toBe(true);
     expect(warmingUp.windowElapsedHours).toBe(12);
+    expect(warmingUp.headline).toContain("(12h / 24h)");
+    expect(warmingUp.headline).not.toContain("12.0h");
+    expect(warmingUp.detail).toContain("12h / 24h elapsed");
+    expect(formatBps(500)).toBe("5%");
+    expect(formatBps(25)).toBe("0.25%");
+    expect(formatBps(150)).toBe("1.5%");
+    expect(formatPdv6(0n)).toBe("0");
+    expect(formatPdv6(12_500_000n)).toBe("12.5");
+    expect(formatPdv6(12_340_000n)).toBe("12.34");
 
     const qualifying = deriveAutoConvertStatus({
       ...base,
@@ -411,12 +422,15 @@ describe("deriveAutoConvertStatus", () => {
 describe("AutoConvert history decoding and classification", () => {
   it("decodes ABI-exact AutoConvertFlowState, ScheduleStarted, Activated, and tx-correlated lifecycle logs", () => {
     const tx1 = "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
-    const flowEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertFlowState")!;
-    const schedEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertScheduleStarted")!;
-    const actEv = autoConvertABI.find((e) => e.type === "event" && e.name === "AutoConvertActivated")!;
-    const clearedEv = autoConvertABI.find(
-      (e) => e.type === "event" && e.name === "AutoConvertResetPauseClearedByCompletion",
-    )!;
+    const requireEvent = (name: string) => {
+      const ev = autoConvertABI.find((e) => e.type === "event" && e.name === name);
+      if (!ev || ev.type !== "event") throw new Error(`Missing event ${name} in autoConvertABI`);
+      return ev;
+    };
+    const flowEv = requireEvent("AutoConvertFlowState");
+    const schedEv = requireEvent("AutoConvertScheduleStarted");
+    const actEv = requireEvent("AutoConvertActivated");
+    const clearedEv = requireEvent("AutoConvertResetPauseClearedByCompletion");
 
     const flowLog = {
       address: ZERO,
@@ -428,29 +442,26 @@ describe("AutoConvert history decoding and classification", () => {
         eventName: "AutoConvertFlowState",
         args: { autoConvertCycleId: 1, season: 500 },
       }),
-      data: encodeAbiParameters(
-        flowEv.inputs.filter((i) => !i.indexed) as any,
-        [
-          1,
-          0,
-          {
-            requiredChillFactor: 24n,
-            chillFactor: 22n,
-            qualified: false,
-            measurementValid: true,
-            outflowPaused: false,
-            liquidityUsd: 5_000_000_000_000n,
-            supplyUsd: 6_000_000_000_000n,
-            observationProcessed: true,
-            status: 3,
-            observationAllowanceUsd: 1_500_000_000n,
-            adverseUsd: 250_000_000n,
-            openingValid: true,
-            pintoPriceUsd: 985_000n,
-            openingAllowanceUsd: 1_600_000_000n,
-          },
-        ],
-      ),
+      data: encodeAbiParameters(flowEv.inputs.filter((i) => !i.indexed) as any, [
+        1,
+        0,
+        {
+          requiredChillFactor: 24n,
+          chillFactor: 22n,
+          qualified: false,
+          measurementValid: true,
+          outflowPaused: false,
+          liquidityUsd: 5_000_000_000_000n,
+          supplyUsd: 6_000_000_000_000n,
+          observationProcessed: true,
+          status: 3,
+          observationAllowanceUsd: 1_500_000_000n,
+          adverseUsd: 250_000_000n,
+          openingValid: true,
+          pintoPriceUsd: 985_000n,
+          openingAllowanceUsd: 1_600_000_000n,
+        },
+      ]),
     } as unknown as Log;
 
     const schedLog = {
@@ -463,10 +474,11 @@ describe("AutoConvert history decoding and classification", () => {
         eventName: "AutoConvertScheduleStarted",
         args: { autoConvertCycleId: 1, season: 501 },
       }),
-      data: encodeAbiParameters(
-        schedEv.inputs.filter((i) => !i.indexed) as any,
-        [980_000n, 360n, 1_002_500_000_000_000_000n],
-      ),
+      data: encodeAbiParameters(schedEv.inputs.filter((i) => !i.indexed) as any, [
+        980_000n,
+        360n,
+        1_002_500_000_000_000_000n,
+      ]),
     } as unknown as Log;
 
     const actLog = {

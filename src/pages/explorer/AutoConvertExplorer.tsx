@@ -211,8 +211,7 @@ function AutoConvertHistoryChart({
   }
   if (maxY <= minY) maxY = minY + 1;
 
-  const toX = (i: number) =>
-    points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW;
+  const toX = (i: number) => (points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW);
   const toY = (y: number) => padY + innerH - ((y - minY) / (maxY - minY)) * innerH;
 
   // Build segmented SVG path so missing observations (null) render as clean gaps rather than dropping to 0.
@@ -237,8 +236,8 @@ function AutoConvertHistoryChart({
       const decimals = val < 0.1 ? 4 : 3;
       return `$${val.toFixed(decimals)}`;
     }
-    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
-    if (val >= 1_000) return `${(val / 1_000).toFixed(1)}k`;
+    if (val >= 1_000_000) return `${Number((val / 1_000_000).toFixed(1))}M`;
+    if (val >= 1_000) return `${Number((val / 1_000).toFixed(1))}k`;
     return val.toFixed(0);
   };
 
@@ -559,7 +558,8 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
       ascending.map((r) => ({
         season: r.season,
         chill: r.chillFactor !== undefined ? Number(r.chillFactor) : null,
-        required: r.requiredChillFactor !== undefined && r.requiredChillFactor > 0n ? Number(r.requiredChillFactor) : null,
+        required:
+          r.requiredChillFactor !== undefined && r.requiredChillFactor > 0n ? Number(r.requiredChillFactor) : null,
         qualified: Boolean(r.qualified),
         row: r,
       })),
@@ -578,8 +578,7 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
   const innerH = height - padY * 2;
 
   const maxY = Math.max(...observedChill, ...observedReq, 1);
-  const toX = (i: number) =>
-    points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW;
+  const toX = (i: number) => (points.length <= 1 ? padX + innerW / 2 : padX + (i / (points.length - 1)) * innerW);
   const toY = (y: number) => padY + innerH - (y / maxY) * innerH;
 
   const buildPath = (getter: (p: (typeof points)[number]) => number | null) => {
@@ -711,19 +710,9 @@ function ChillFactorChart({ rows }: { rows: AutoConvertSeasonHistoryRow[] }) {
               );
             })}
 
-            {reqPath && (
-              <path
-                d={reqPath}
-                fill="none"
-                stroke="#246645"
-                strokeWidth="1.75"
-                strokeDasharray="5 4"
-              />
-            )}
+            {reqPath && <path d={reqPath} fill="none" stroke="#246645" strokeWidth="1.75" strokeDasharray="5 4" />}
 
-            {chillPath && (
-              <path d={chillPath} fill="none" stroke="#D97706" strokeWidth="2.25" />
-            )}
+            {chillPath && <path d={chillPath} fill="none" stroke="#D97706" strokeWidth="2.25" />}
 
             {points.map((p, i) =>
               p.chill === null ? null : (
@@ -804,7 +793,7 @@ export function describeFlowAllowance(
 ): FlowAllowanceExplanation {
   const multBps = outflowMultiplierBps > 0 ? outflowMultiplierBps : 30_000;
   const multFactor = multBps / 10_000;
-  const multiplierLabel = Number.isInteger(multFactor) ? `${multFactor}×` : `${multFactor.toFixed(2)}×`;
+  const multiplierLabel = `${Number(multFactor.toFixed(2))}×`;
   const allowanceUsd = row.allowanceUsd && row.allowanceUsd > 0n ? row.allowanceUsd : undefined;
   const pauseThresholdUsd = allowanceUsd ? (allowanceUsd * BigInt(multBps)) / 10_000n : undefined;
 
@@ -904,7 +893,13 @@ export function describeFlowAllowance(
 }
 
 export default function AutoConvertExplorer() {
-  const { data: snapshot, history, isHistoryLoading, isHistoryError, isFacetProbeError } = useAutoConvertData({
+  const {
+    data: snapshot,
+    history,
+    isHistoryLoading,
+    isHistoryError,
+    isFacetProbeError,
+  } = useAutoConvertData({
     includeHistory: true,
   });
   const outflowMultiplierBps = snapshot?.outflowMultiplierBps ?? 30_000;
@@ -970,353 +965,363 @@ export default function AutoConvertExplorer() {
       {showExplorerDetails && (
         <>
           {/* History summary counters (strictly scoped to the scanned log window) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
-          <div className="pinto-xs text-pinto-gray-4">Observed Seasons</div>
-          <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.totalSeasons}</div>
-        </div>
-        <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
-          <div className="pinto-xs text-pinto-gray-4">Conversions Executed</div>
-          <div className="pinto-h4 font-medium text-pinto-green-4 mt-0.5">{summary.executedCount}</div>
-        </div>
-        <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
-          <div className="pinto-xs text-pinto-gray-4">Paused / Stopped</div>
-          <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.stoppedCount}</div>
-        </div>
-        <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
-          <div className="pinto-xs text-pinto-gray-4">Peg Completions</div>
-          <div className="pinto-h4 font-medium text-sky-700 mt-0.5">{summary.completedCount}</div>
-        </div>
-        <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5 col-span-2 sm:col-span-1">
-          <div className="pinto-xs text-pinto-gray-4">Logged Volume (Window)</div>
-          <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">
-            {formatPdv6(summary.totalBdv)} PDV
-          </div>
-        </div>
-      </div>
-
-      {/* Season timeline chart */}
-      <AutoConvertHistoryChart rows={history} metric={metric} onMetricChange={setMetric} />
-
-      {/* Dedicated Chill Factor chart */}
-      <ChillFactorChart rows={history} />
-
-      {/* Swap Fees Burned across PintoFeeWells */}
-      <SwapFeesBurnedPanel />
-
-      {/* Season-by-season table */}
-      <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white overflow-hidden">
-        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-pinto-gray-2">
-          <div>
-            <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Season Activity Log</div>
-            <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
-              Live on-chain Sunrise decisions, flow observations, and AutoConvert batches
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
+              <div className="pinto-xs text-pinto-gray-4">Observed Seasons</div>
+              <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.totalSeasons}</div>
+            </div>
+            <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
+              <div className="pinto-xs text-pinto-gray-4">Conversions Executed</div>
+              <div className="pinto-h4 font-medium text-pinto-green-4 mt-0.5">{summary.executedCount}</div>
+            </div>
+            <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
+              <div className="pinto-xs text-pinto-gray-4">Paused / Stopped</div>
+              <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.stoppedCount}</div>
+            </div>
+            <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
+              <div className="pinto-xs text-pinto-gray-4">Peg Completions</div>
+              <div className="pinto-h4 font-medium text-sky-700 mt-0.5">{summary.completedCount}</div>
+            </div>
+            <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5 col-span-2 sm:col-span-1">
+              <div className="pinto-xs text-pinto-gray-4">Logged Volume (Window)</div>
+              <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{formatPdv6(summary.totalBdv)} PDV</div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ["all", `All (${history.length})`],
-                ["executed", `Executed (${summary.executedCount})`],
-                ["stopped", `Paused/Stopped (${summary.stoppedCount})`],
-                ["qualifying", `Qualifying (${summary.qualifyingCount})`],
-                ["completed", `Completed (${summary.completedCount})`],
-                ...(summary.otherCount > 0 ? ([["other", `Other (${summary.otherCount})`]] as [HistoryFilter, string][]) : []),
-              ] as [HistoryFilter, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setFilter(key);
-                  setPage(0);
-                }}
-                className={cn(
-                  "px-3 py-1 rounded-full text-xs border transition-colors",
-                  filter === key
-                    ? "bg-pinto-green-4 text-white border-pinto-green-4"
-                    : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        <div className="overflow-x-auto overscroll-auto">
-          <Table noOverflow className="w-full">
-            <TableHeader className="bg-pinto-gray-1">
-              <TableRow className="hover:bg-pinto-gray-1">
-                <TableHead className="text-black font-normal text-xs sm:text-sm">Season</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">Status / Event</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">Decision / Reason</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">Chill Factor</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm">
-                  <span className="inline-flex items-center gap-1">
-                    <span>Flow / Allowance</span>
-                    <TooltipSimple
-                      showOnMobile
-                      content={
-                        <div className="flex flex-col gap-1 text-xs max-w-[280px] text-left font-normal">
-                          <div className="font-medium text-pinto-primary">Rolling 24h Outflow vs. Thresholds</div>
-                          <div>
-                            Measures rolling 24-hour average hourly net PINTO selling (adverse outflow) across tracked
-                            Wells.
-                          </div>
-                          <div>
-                            <span className="font-medium text-pinto-primary">Allowance (1×):</span> Max outflow allowed
-                            while advancing Chill Factor qualification.
-                          </div>
-                          <div>
-                            <span className="font-medium text-pinto-primary">
-                              Pause Threshold ({outflowMultiplierBps / 10_000}×):
-                            </span>{" "}
-                            Exceeding this pauses AutoConvert until flow recovers.
-                          </div>
-                        </div>
-                      }
-                    />
-                  </span>
-                </TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Opening Price</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Converted PDV</TableHead>
-                <TableHead className="text-black font-normal text-xs sm:text-sm text-right">Cumulative PDV</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isHistoryLoading ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
-                    Loading AutoConvert Season logs…
-                  </TableCell>
-                </TableRow>
-              ) : pageRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
-                    {isFacetProbeError
-                      ? "Unable to verify AutoConvert deployment on the connected RPC."
-                      : isHistoryError
-                        ? "Failed to load AutoConvert Season logs."
-                        : "No matching AutoConvert Seasons found."}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                pageRows.map((row) => (
-                  <TableRow
-                    key={`${row.autoConvertCycleId ?? 0}:${row.season}`}
-                    className="bg-white hover:bg-pinto-gray-1/60"
-                  >
-                    <TableCell className="font-medium text-xs sm:text-sm whitespace-nowrap">
-                      Season {row.season}
-                      {row.autoConvertCycleId ? (
-                        <span className="ml-1.5 text-[11px] text-pinto-gray-4">C{row.autoConvertCycleId}</span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm">
-                      <span
-                        className={cn(
-                          "inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap",
-                          outcomePillClass(row),
-                        )}
-                      >
-                        {row.eventLabel ??
-                          (row.outcome === 3
-                            ? "Converted"
-                            : row.flowStatus !== undefined
-                              ? getAutoConvertFlowStatusLabel(row.flowStatus)
-                              : getAutoConvertOutcomeLabel(row.outcome))}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-pinto-secondary">
-                      {row.outcome !== undefined ? (
-                        <span>
-                          {getAutoConvertOutcomeLabel(row.outcome)}
-                          {row.reason !== undefined && row.reason !== 0
-                            ? ` · ${getAutoConvertReasonLabel(row.reason)}`
-                            : ""}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                      {row.chillFactor !== undefined && row.requiredChillFactor !== undefined ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="font-medium text-pinto-primary">
-                            {row.chillFactor.toString()} / {row.requiredChillFactor.toString()}
-                          </span>
-                          {row.qualified && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-pinto-green-1 text-pinto-green-4 border border-pinto-green-2">
-                              Qualified
-                            </span>
-                          )}
-                        </span>
-                      ) : row.chillFactor !== undefined ? (
-                        <span className="font-medium text-pinto-primary">{row.chillFactor.toString()}</span>
-                      ) : row.qualified ? (
-                        "Qualified"
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                      {(() => {
-                        const flowInfo = describeFlowAllowance(row, outflowMultiplierBps);
-                        const hasTooltip = row.adverseUsd !== undefined || row.measurementValid === false;
-                        return (
-                          <>
-                            <div className="inline-flex items-center gap-1">
-                              {row.adverseUsd !== undefined ? (
-                                <span>Adverse {formatUsd6(row.adverseUsd)}/hr</span>
-                              ) : row.measurementValid === false ? (
-                                <span className="text-pinto-gray-4">Measurement invalid</span>
-                              ) : (
-                                "—"
-                              )}
-                              {hasTooltip && (
-                                <TooltipSimple
-                                  showOnMobile
-                                  content={
-                                    <div className="flex flex-col gap-1 text-xs max-w-[290px] whitespace-normal text-left">
-                                      <div className="font-medium text-pinto-primary">{flowInfo.title}</div>
-                                      <div className="text-pinto-gray-5">{flowInfo.explanation}</div>
-                                      {row.adverseUsd !== undefined && (
-                                        <div>
-                                          24h Avg Adverse Outflow:{" "}
-                                          <span className="font-medium text-pinto-primary">
-                                            {formatUsd6(row.adverseUsd)}/hr
-                                          </span>
-                                        </div>
-                                      )}
-                                      {flowInfo.allowanceUsd !== undefined && (
-                                        <div>
-                                          Qualification Allowance:{" "}
-                                          <span className="font-medium text-pinto-primary">
-                                            {formatUsd6(flowInfo.allowanceUsd)}/hr
-                                          </span>
-                                          {flowInfo.allowanceDiffText ? ` · ${flowInfo.allowanceDiffText}` : ""}
-                                        </div>
-                                      )}
-                                      {flowInfo.pauseThresholdUsd !== undefined && (
-                                        <div>
-                                          Pause Threshold ({flowInfo.multiplierLabel}):{" "}
-                                          <span className="font-medium text-pinto-primary">
-                                            {formatUsd6(flowInfo.pauseThresholdUsd)}/hr
-                                          </span>
-                                          {flowInfo.pauseDiffText ? ` · ${flowInfo.pauseDiffText}` : ""}
-                                        </div>
-                                      )}
-                                      {row.flowStatus !== undefined && (
-                                        <div className="text-pinto-gray-4">
-                                          Flow status: {getAutoConvertFlowStatusLabel(row.flowStatus)}
-                                        </div>
-                                      )}
-                                    </div>
-                                  }
-                                />
-                              )}
-                            </div>
-                            {row.allowanceUsd !== undefined && row.allowanceUsd > 0n && (
-                              <div className="text-[11px] text-pinto-gray-4">
-                                Allow {formatUsd6(row.allowanceUsd)}/hr
-                              </div>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
-                      {row.pintoPriceUsd ? (
-                        <span>
-                          <span>{formatPriceUsd6(row.pintoPriceUsd)}</span>
-                          {row.priceDeltaPct !== undefined && (
-                            <span
-                              className={cn(
-                                "ml-1 text-xs",
-                                row.priceDeltaPct > 0.005
-                                  ? "text-pinto-green-4"
-                                  : row.priceDeltaPct < -0.005
-                                    ? "text-red-700"
-                                    : "text-pinto-gray-4",
-                              )}
-                            >
-                              ({formatSignedPct(row.priceDeltaPct)})
-                            </span>
-                          )}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-right font-medium whitespace-nowrap">
-                      {row.bdvConverted > 0n ? (
-                        <span className="text-pinto-green-4">+{formatPdv6(row.bdvConverted)}</span>
-                      ) : (
-                        <span className="text-pinto-gray-4">0</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
-                      {row.cumulativeBdvConverted !== undefined ? formatPdv6(row.cumulativeBdvConverted) : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+          {/* Season timeline chart */}
+          <AutoConvertHistoryChart rows={history} metric={metric} onMetricChange={setMetric} />
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-pinto-gray-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm">
-            <span className="text-pinto-gray-4">
-              Page {clampedPage + 1} of {totalPages} ({filtered.length} Seasons)
-            </span>
-            <nav aria-label="Season Activity Log pagination" className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                disabled={clampedPage <= 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </Button>
-              <div className="flex flex-wrap items-center gap-1">
-                {buildPaginationItems(clampedPage, totalPages).map((item, idx) =>
-                  item === "ellipsis" ? (
-                    <span key={`ellipsis-${idx}`} className="px-1.5 text-pinto-gray-4 select-none" aria-hidden="true">
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={`page-${item}`}
-                      type="button"
-                      onClick={() => setPage(item)}
-                      aria-current={item === clampedPage ? "page" : undefined}
-                      className={cn(
-                        "min-w-[2rem] h-8 px-2 rounded-lg text-xs border transition-colors",
-                        item === clampedPage
-                          ? "bg-pinto-green-4 text-white border-pinto-green-4 font-medium"
-                          : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
-                      )}
-                    >
-                      {item + 1}
-                    </button>
-                  ),
-                )}
+          {/* Dedicated Chill Factor chart */}
+          <ChillFactorChart rows={history} />
+
+          {/* Swap Fees Burned across PintoFeeWells */}
+          <SwapFeesBurnedPanel />
+
+          {/* Season-by-season table */}
+          <div className="w-full rounded-[1rem] border border-pinto-gray-2 bg-white overflow-hidden">
+            <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-pinto-gray-2">
+              <div>
+                <div className="pinto-body sm:pinto-h4 font-medium text-pinto-primary">Season Activity Log</div>
+                <div className="pinto-xs sm:pinto-sm text-pinto-gray-4">
+                  Live on-chain Sunrise decisions, flow observations, and AutoConvert batches
+                </div>
               </div>
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                disabled={clampedPage >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-              >
-                Next
-              </Button>
-            </nav>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ["all", `All (${history.length})`],
+                    ["executed", `Executed (${summary.executedCount})`],
+                    ["stopped", `Paused/Stopped (${summary.stoppedCount})`],
+                    ["qualifying", `Qualifying (${summary.qualifyingCount})`],
+                    ["completed", `Completed (${summary.completedCount})`],
+                    ...(summary.otherCount > 0
+                      ? ([["other", `Other (${summary.otherCount})`]] as [HistoryFilter, string][])
+                      : []),
+                  ] as [HistoryFilter, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setFilter(key);
+                      setPage(0);
+                    }}
+                    className={cn(
+                      "px-3 py-1 rounded-full text-xs border transition-colors",
+                      filter === key
+                        ? "bg-pinto-green-4 text-white border-pinto-green-4"
+                        : "bg-pinto-gray-1 text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-2/60",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto overscroll-auto">
+              <Table noOverflow className="w-full">
+                <TableHeader className="bg-pinto-gray-1">
+                  <TableRow className="hover:bg-pinto-gray-1">
+                    <TableHead className="text-black font-normal text-xs sm:text-sm">Season</TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm">Status / Event</TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm">Decision / Reason</TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm">Chill Factor</TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm">
+                      <span className="inline-flex items-center gap-1">
+                        <span>Flow / Allowance</span>
+                        <TooltipSimple
+                          showOnMobile
+                          content={
+                            <div className="flex flex-col gap-1 text-xs max-w-[280px] text-left font-normal">
+                              <div className="font-medium text-pinto-primary">Rolling 24h Outflow vs. Thresholds</div>
+                              <div>
+                                Measures rolling 24-hour average hourly net PINTO selling (adverse outflow) across
+                                tracked Wells.
+                              </div>
+                              <div>
+                                <span className="font-medium text-pinto-primary">Allowance (1×):</span> Max outflow
+                                allowed while advancing Chill Factor qualification.
+                              </div>
+                              <div>
+                                <span className="font-medium text-pinto-primary">
+                                  Pause Threshold ({outflowMultiplierBps / 10_000}×):
+                                </span>{" "}
+                                Exceeding this pauses AutoConvert until flow recovers.
+                              </div>
+                            </div>
+                          }
+                        />
+                      </span>
+                    </TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm text-right">
+                      Opening Price
+                    </TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm text-right">
+                      Converted PDV
+                    </TableHead>
+                    <TableHead className="text-black font-normal text-xs sm:text-sm text-right">
+                      Cumulative PDV
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isHistoryLoading ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
+                        Loading AutoConvert Season logs…
+                      </TableCell>
+                    </TableRow>
+                  ) : pageRows.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-pinto-gray-4 text-sm">
+                        {isFacetProbeError
+                          ? "Unable to verify AutoConvert deployment on the connected RPC."
+                          : isHistoryError
+                            ? "Failed to load AutoConvert Season logs."
+                            : "No matching AutoConvert Seasons found."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    pageRows.map((row) => (
+                      <TableRow
+                        key={`${row.autoConvertCycleId ?? 0}:${row.season}`}
+                        className="bg-white hover:bg-pinto-gray-1/60"
+                      >
+                        <TableCell className="font-medium text-xs sm:text-sm whitespace-nowrap">
+                          Season {row.season}
+                          {row.autoConvertCycleId ? (
+                            <span className="ml-1.5 text-[11px] text-pinto-gray-4">C{row.autoConvertCycleId}</span>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm">
+                          <span
+                            className={cn(
+                              "inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap",
+                              outcomePillClass(row),
+                            )}
+                          >
+                            {row.eventLabel ??
+                              (row.outcome === 3
+                                ? "Converted"
+                                : row.flowStatus !== undefined
+                                  ? getAutoConvertFlowStatusLabel(row.flowStatus)
+                                  : getAutoConvertOutcomeLabel(row.outcome))}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-pinto-secondary">
+                          {row.outcome !== undefined ? (
+                            <span>
+                              {getAutoConvertOutcomeLabel(row.outcome)}
+                              {row.reason !== undefined && row.reason !== 0
+                                ? ` · ${getAutoConvertReasonLabel(row.reason)}`
+                                : ""}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
+                          {row.chillFactor !== undefined && row.requiredChillFactor !== undefined ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="font-medium text-pinto-primary">
+                                {row.chillFactor.toString()} / {row.requiredChillFactor.toString()}
+                              </span>
+                              {row.qualified && (
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-pinto-green-1 text-pinto-green-4 border border-pinto-green-2">
+                                  Qualified
+                                </span>
+                              )}
+                            </span>
+                          ) : row.chillFactor !== undefined ? (
+                            <span className="font-medium text-pinto-primary">{row.chillFactor.toString()}</span>
+                          ) : row.qualified ? (
+                            "Qualified"
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
+                          {(() => {
+                            const flowInfo = describeFlowAllowance(row, outflowMultiplierBps);
+                            const hasTooltip = row.adverseUsd !== undefined || row.measurementValid === false;
+                            return (
+                              <>
+                                <div className="inline-flex items-center gap-1">
+                                  {row.adverseUsd !== undefined ? (
+                                    <span>Adverse {formatUsd6(row.adverseUsd)}/hr</span>
+                                  ) : row.measurementValid === false ? (
+                                    <span className="text-pinto-gray-4">Measurement invalid</span>
+                                  ) : (
+                                    "—"
+                                  )}
+                                  {hasTooltip && (
+                                    <TooltipSimple
+                                      showOnMobile
+                                      content={
+                                        <div className="flex flex-col gap-1 text-xs max-w-[290px] whitespace-normal text-left">
+                                          <div className="font-medium text-pinto-primary">{flowInfo.title}</div>
+                                          <div className="text-pinto-gray-5">{flowInfo.explanation}</div>
+                                          {row.adverseUsd !== undefined && (
+                                            <div>
+                                              24h Avg Adverse Outflow:{" "}
+                                              <span className="font-medium text-pinto-primary">
+                                                {formatUsd6(row.adverseUsd)}/hr
+                                              </span>
+                                            </div>
+                                          )}
+                                          {flowInfo.allowanceUsd !== undefined && (
+                                            <div>
+                                              Qualification Allowance:{" "}
+                                              <span className="font-medium text-pinto-primary">
+                                                {formatUsd6(flowInfo.allowanceUsd)}/hr
+                                              </span>
+                                              {flowInfo.allowanceDiffText ? ` · ${flowInfo.allowanceDiffText}` : ""}
+                                            </div>
+                                          )}
+                                          {flowInfo.pauseThresholdUsd !== undefined && (
+                                            <div>
+                                              Pause Threshold ({flowInfo.multiplierLabel}):{" "}
+                                              <span className="font-medium text-pinto-primary">
+                                                {formatUsd6(flowInfo.pauseThresholdUsd)}/hr
+                                              </span>
+                                              {flowInfo.pauseDiffText ? ` · ${flowInfo.pauseDiffText}` : ""}
+                                            </div>
+                                          )}
+                                          {row.flowStatus !== undefined && (
+                                            <div className="text-pinto-gray-4">
+                                              Flow status: {getAutoConvertFlowStatusLabel(row.flowStatus)}
+                                            </div>
+                                          )}
+                                        </div>
+                                      }
+                                    />
+                                  )}
+                                </div>
+                                {row.allowanceUsd !== undefined && row.allowanceUsd > 0n && (
+                                  <div className="text-[11px] text-pinto-gray-4">
+                                    Allow {formatUsd6(row.allowanceUsd)}/hr
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
+                          {row.pintoPriceUsd ? (
+                            <span>
+                              <span>{formatPriceUsd6(row.pintoPriceUsd)}</span>
+                              {row.priceDeltaPct !== undefined && (
+                                <span
+                                  className={cn(
+                                    "ml-1 text-xs",
+                                    row.priceDeltaPct > 0.005
+                                      ? "text-pinto-green-4"
+                                      : row.priceDeltaPct < -0.005
+                                        ? "text-red-700"
+                                        : "text-pinto-gray-4",
+                                  )}
+                                >
+                                  ({formatSignedPct(row.priceDeltaPct)})
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-right font-medium whitespace-nowrap">
+                          {row.bdvConverted > 0n ? (
+                            <span className="text-pinto-green-4">+{formatPdv6(row.bdvConverted)}</span>
+                          ) : (
+                            <span className="text-pinto-gray-4">0</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs sm:text-sm text-right whitespace-nowrap">
+                          {row.cumulativeBdvConverted !== undefined ? formatPdv6(row.cumulativeBdvConverted) : "—"}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="px-4 py-3 border-t border-pinto-gray-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs sm:text-sm">
+                <span className="text-pinto-gray-4">
+                  Page {clampedPage + 1} of {totalPages} ({filtered.length} Seasons)
+                </span>
+                <nav aria-label="Season Activity Log pagination" className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    disabled={clampedPage <= 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {buildPaginationItems(clampedPage, totalPages).map((item, idx) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="px-1.5 text-pinto-gray-4 select-none"
+                          aria-hidden="true"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={`page-${item}`}
+                          type="button"
+                          onClick={() => setPage(item)}
+                          aria-current={item === clampedPage ? "page" : undefined}
+                          className={cn(
+                            "min-w-[2rem] h-8 px-2 rounded-lg text-xs border transition-colors",
+                            item === clampedPage
+                              ? "bg-pinto-green-4 text-white border-pinto-green-4 font-medium"
+                              : "bg-white text-pinto-secondary border-pinto-gray-2 hover:bg-pinto-gray-1",
+                          )}
+                        >
+                          {item + 1}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    disabled={clampedPage >= totalPages - 1}
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </nav>
+              </div>
+            )}
           </div>
-        )}
-      </div>
         </>
       )}
     </div>
