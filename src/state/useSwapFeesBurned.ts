@@ -1,3 +1,5 @@
+import { SG_FETCH_DISABLED, subgraphs } from "@/constants/subgraph";
+import { fetchSwapFeesBurnedFromSubgraph } from "@/state/swapFeesSubgraph";
 import { getAnvilForkFloorBlock, useAutoConvertData } from "@/state/useAutoConvertData";
 import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
@@ -21,6 +23,9 @@ export interface FeeBurnEvent {
   blockNumber: bigint;
   timestamp: number;
   txHash?: string;
+  eventCount?: number;
+  /** Optional UTC bucket width in seconds for aggregated subgraph snapshots (3600 or 86400). */
+  bucketSpanSec?: number;
 }
 
 export interface FeeBurnBucket {
@@ -60,6 +65,8 @@ type BurnLogCacheEntry = {
 
 const burnLogCache = new Map<string, BurnLogCacheEntry>();
 const blockTimestampCache = new Map<string, number>();
+const confirmedFeeRatesCache = new Map<number, Record<string, number>>();
+const MAX_SUBGRAPH_TAIL_BLOCKS = 20_000n;
 
 const TIMEFRAME_SECONDS: Record<Exclude<FeeBurnTimeframe, "ALL">, number> = {
   "1D": 86_400,
@@ -83,17 +90,20 @@ export function summarizeSwapFeesBurned(
 ): FeeBurnWindowSummary {
   const cutoffSec = timeframe === "ALL" ? 0 : Math.max(0, nowSec - TIMEFRAME_SECONDS[timeframe]);
   const filtered = events
-    .filter((e) => e.timestamp >= cutoffSec)
+    .filter((e) => (e.bucketSpanSec ? e.timestamp + e.bucketSpanSec > cutoffSec : e.timestamp >= cutoffSec))
     .sort((a, b) => a.timestamp - b.timestamp || (a.blockNumber < b.blockNumber ? -1 : 1));
 
   let totalPinto = 0n;
+  let totalEventCount = 0;
   const byWell: Record<string, { amount: bigint; count: number }> = {};
   for (const ev of filtered) {
+    const deltaCount = ev.eventCount ?? 1;
     totalPinto += ev.amount;
+    totalEventCount += deltaCount;
     const key = ev.well.toLowerCase();
     const cur = byWell[key] ?? { amount: 0n, count: 0 };
     cur.amount += ev.amount;
-    cur.count += 1;
+    cur.count += deltaCount;
     byWell[key] = cur;
   }
 
@@ -155,7 +165,7 @@ export function summarizeSwapFeesBurned(
       const wellKey = ev.well.toLowerCase();
       buckets[idx].amount += ev.amount;
       buckets[idx].byWell[wellKey] = (buckets[idx].byWell[wellKey] ?? 0n) + ev.amount;
-      buckets[idx].count += 1;
+      buckets[idx].count += ev.eventCount ?? 1;
     }
 
     let running = 0n;
@@ -173,7 +183,7 @@ export function summarizeSwapFeesBurned(
   return {
     timeframe,
     totalPinto,
-    eventCount: filtered.length,
+    eventCount: totalEventCount,
     byWell,
     buckets,
   };
@@ -335,8 +345,80 @@ export async function readSwapFeesBurned(
     targetFrom = latestBlock.number > fallbackLookback ? latestBlock.number - fallbackLookback : 0n;
   }
 
-  const feeBpsByWell = await readFeeWellRates(client, wells, latestBlock.number);
+  const rawFeeBpsByWell = await readFeeWellRates(client, wells, latestBlock.number);
+  const priorRates = confirmedFeeRatesCache.get(chainId) ?? {};
+  const feeBpsByWell: Record<string, number> = { ...priorRates, ...rawFeeBpsByWell };
+  if (Object.keys(rawFeeBpsByWell).length > 0) {
+    confirmedFeeRatesCache.set(chainId, feeBpsByWell);
+  }
   const feeWells = wells.filter((w) => feeBpsByWell[w.toLowerCase()] !== undefined);
+
+  // Base mainnet: prefer upgraded exchange/basin subgraph aggregates (O(1) all-time history),
+  // falling back seamlessly to onchain eth_getLogs scanning until basin 1.4.0 is live.
+  const basinSubgraphUrl = !isLocal && !SG_FETCH_DISABLED ? subgraphs[chainId]?.basin : undefined;
+  if (chainId === 8453 && basinSubgraphUrl && targetFrom <= latestBlock.number) {
+    const sgFees = await fetchSwapFeesBurnedFromSubgraph(basinSubgraphUrl, nowSec);
+    if (
+      sgFees &&
+      sgFees.reconciled &&
+      sgFees.indexedBlock >= BASE_FEE_WELL_UPGRADE_BLOCK &&
+      sgFees.indexedBlock <= latestBlock.number &&
+      latestBlock.number - sgFees.indexedBlock <= MAX_SUBGRAPH_TAIL_BLOCKS
+    ) {
+      let canonical = true;
+      if (sgFees.indexedBlockHash) {
+        try {
+          const rpcBlock =
+            sgFees.indexedBlock === latestBlock.number
+              ? latestBlock
+              : await getBlock(client, { blockNumber: sgFees.indexedBlock });
+          canonical = Boolean(rpcBlock.hash && rpcBlock.hash.toLowerCase() === sgFees.indexedBlockHash);
+        } catch {
+          canonical = false;
+        }
+      }
+
+      if (canonical) {
+        const allowedWellSet = new Set([
+          ...feeWells.map((w) => w.toLowerCase()),
+          ...sgFees.canonicalWells.map((w) => w.toLowerCase()),
+        ]);
+        const tailWells = Array.from(allowedWellSet) as Address[];
+        let combinedEvents = sgFees.events.filter((e) => allowedWellSet.has(e.well.toLowerCase()));
+        let scannedToBlock = sgFees.indexedBlock;
+        let logError = false;
+
+        if (latestBlock.number > sgFees.indexedBlock && tailWells.length > 0) {
+          try {
+            const tail = await fetchBurnLogsChunked(
+              client,
+              tailWells,
+              sgFees.indexedBlock + 1n,
+              latestBlock.number,
+              chunkSize,
+              chainId,
+            );
+            if (tail.length > 0) {
+              combinedEvents = [...combinedEvents, ...tail];
+            }
+            scannedToBlock = latestBlock.number;
+          } catch {
+            // Surface partial-tail failure explicitly so UI/React Query reflects verified coverage.
+            logError = true;
+          }
+        }
+
+        return {
+          events: combinedEvents,
+          nowSec,
+          feeBpsByWell,
+          scannedFromBlock: targetFrom,
+          scannedToBlock,
+          logError,
+        };
+      }
+    }
+  }
 
   if (feeWells.length === 0 || targetFrom > latestBlock.number) {
     return {
