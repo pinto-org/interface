@@ -465,18 +465,25 @@ export function reduceAutoConvertHistoryEntries(
       lastKnownRequiredChillFactor = row.requiredChillFactor;
     }
     const hasInvalidOracle = Boolean(row.invalidOracleWells && row.invalidOracleWells.length > 0);
-    if ((row.measurementValid === false && !row.outflowPaused) || hasInvalidOracle) {
+    if (row.measurementValid === true && !hasInvalidOracle) {
+      latestFlowReset = undefined;
+    } else if ((row.measurementValid === false && !row.outflowPaused) || hasInvalidOracle) {
       const cycleId = row.autoConvertCycleId ?? lastCycle ?? 0;
       const isIntervalIssue =
         row.flowStatus === 2 ||
         (row.oracleLookbackSec !== undefined && (row.oracleLookbackSec > 4500 || row.oracleLookbackSec < 2700));
-      latestFlowReset = {
-        cycleId,
-        season: row.season,
-        kind: hasInvalidOracle ? "well_oracle" : isIntervalIssue ? "sunrise_interval" : "missing_data",
-        oracleLookbackSec: row.oracleLookbackSec,
-        invalidWells: row.invalidOracleWells,
-      };
+      const kind = hasInvalidOracle ? "well_oracle" : isIntervalIssue ? "sunrise_interval" : "missing_data";
+      // Preserve a specific root-cause reset (invalid Well oracle or out-of-tolerance Sunrise interval)
+      // across subsequent normal refilling Seasons until the 24h flow window produces a valid measurement.
+      if (kind !== "missing_data" || !latestFlowReset || latestFlowReset.cycleId !== cycleId) {
+        latestFlowReset = {
+          cycleId,
+          season: row.season,
+          kind,
+          oracleLookbackSec: row.oracleLookbackSec,
+          invalidWells: row.invalidOracleWells,
+        };
+      }
     }
   }
 

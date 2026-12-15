@@ -709,10 +709,46 @@ describe("AutoConvert history decoding and classification", () => {
           },
         },
       },
+      // Subsequent normal ~1h refilling Season (18126) must NOT overwrite Season 18125's specific root cause
+      {
+        eventName: "AutoConvertWellOracle",
+        blockNumber: 300n,
+        logIndex: 0,
+        args: {
+          season: 18126,
+          well: WELL_A,
+          valid: true,
+          details: { reason: 0, lookback: 3600n },
+        },
+      },
+      {
+        eventName: "AutoConvertFlowState",
+        blockNumber: 300n,
+        logIndex: 1,
+        args: {
+          autoConvertCycleId: 1,
+          season: 18126,
+          phase: 0,
+          state: {
+            requiredChillFactor: 288n,
+            chillFactor: 287n,
+            qualified: false,
+            measurementValid: false,
+            outflowPaused: false,
+            observationProcessed: true,
+            status: 1,
+            observationAllowanceUsd: 0n,
+            adverseUsd: 0n,
+            openingValid: false,
+            pintoPriceUsd: 0n,
+            openingAllowanceUsd: 0n,
+          },
+        },
+      },
     ]);
 
     // Must not create duplicate cycle-0 rows for AutoConvertWellOracle events
-    expect(reduced.rows).toHaveLength(2);
+    expect(reduced.rows).toHaveLength(3);
     const s18124 = reduced.rows.find((r) => r.season === 18124);
     const s18125 = reduced.rows.find((r) => r.season === 18125);
     expect(s18124?.oracleLookbackSec).toBe(4506);
