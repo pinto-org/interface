@@ -302,12 +302,12 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
       flowStatus: 1,
       oracleLookbackSec: 4506,
     });
-    expect(lateSunrise.title).toBe("Sunrise Interval Over 75m Limit");
+    expect(lateSunrise.title).toBe("Late Sunrise (Over 75m Limit)");
     expect(lateSunrise.explanation).toContain("1h 15m 6s");
     expect(lateSunrise.explanation).toContain("6s over the 75m maximum");
-    expect(lateSunrise.explanation).toContain("preserving Chill Factor");
+    expect(lateSunrise.explanation).toContain("preserving the Chill Factor");
 
-    // Invalid Well oracle (e.g. PINTO/cbETH reason=5 capture revert)
+    // Short catch-up Sunrise where a Well snapshot hit capture gas cap (PINTO/cbETH reason=5, other Wells lookback=7200)
     const wellNames = new Map([["0x3e111115a82df6190e36adf0d552880663a4dbf1", "PINTOcbETH LP"]]);
     const invalidOracle = describeFlowAllowance(
       {
@@ -317,15 +317,16 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
         measurementValid: false,
         outflowPaused: false,
         flowStatus: 1,
+        oracleLookbackSec: 7200,
         invalidOracleWells: [{ well: "0x3e111115A82dF6190e36ADf0d552880663A4dBF1", reason: 5 }],
       },
       30_000,
       wellNames,
     );
-    expect(invalidOracle.title).toBe("Well Oracle Invalidated");
+    expect(invalidOracle.title).toBe("Short Catch-Up Sunrise (Snapshot Skipped)");
     expect(invalidOracle.explanation).toContain("PINTOcbETH LP");
-    expect(invalidOracle.explanation).toContain("gas limit exceeded");
-    expect(invalidOracle.explanation).toContain("Chill Factor is preserved");
+    expect(invalidOracle.explanation).toContain("capture gas cap");
+    expect(invalidOracle.explanation).toContain("preserving the Chill Factor");
   });
 
   it("builds direct page-number pagination items with up to ~10 visible pages and ellipses", () => {

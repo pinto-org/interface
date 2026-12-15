@@ -836,9 +836,12 @@ export function describeFlowAllowance(
           wellNameByAddress?.get(item.well.toLowerCase()) ?? `${item.well.slice(0, 6)}…${item.well.slice(-4)}`;
         return `${name} (${getAutoConvertOracleReasonLabel(item.reason)})`;
       });
+      const isShortCatchupSunrise = row.oracleLookbackSec !== undefined && row.oracleLookbackSec > 4500;
       return {
-        title: "Well Oracle Invalidated",
-        explanation: `Oracle capture failed for ${wellDetails.join(", ")}. Because all tracked Wells need a valid oracle observation, no flow baseline was opened for this Season and the 24-hour flow window must refill on normal ~1-hour Sunrises. Chill Factor is preserved and no outflow threshold was crossed.`,
+        title: isShortCatchupSunrise ? "Short Catch-Up Sunrise (Snapshot Skipped)" : "Opening Snapshot Skipped",
+        explanation: isShortCatchupSunrise
+          ? `This Season was a short (<45m) catch-up Sunrise following a late Sunrise, which triggered the 2-hour fallback window and skipped the snapshot for ${wellDetails.join(", ")}. Because Sunrises must stay within 45m–75m for a continuous 24-hour flow measurement, the 24h window reset while preserving the Chill Factor. No outflow threshold was crossed.`
+          : `An opening snapshot was skipped for ${wellDetails.join(", ")}, so no flow baseline was opened for this Season and the 24-hour flow measurement must refill on consistent ~1-hour Sunrises. The Chill Factor is preserved and no outflow threshold was crossed.`,
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -849,8 +852,8 @@ export function describeFlowAllowance(
       if (row.oracleLookbackSec > 4500 && row.oracleLookbackSec <= 5400) {
         const overSec = row.oracleLookbackSec - 4500;
         return {
-          title: "Sunrise Interval Over 75m Limit",
-          explanation: `Elapsed time since the prior Sunrise was ${formatElapsedDurationSec(row.oracleLookbackSec)} (${formatElapsedDurationSec(overSec)} over the 75m maximum). AutoConvert requires 45m–75m Sunrise intervals for a continuous 24-hour flow window, so the 24h window reset to 0h / 24h while preserving Chill Factor. No outflow threshold was crossed.`,
+          title: "Late Sunrise (Over 75m Limit)",
+          explanation: `Elapsed time since the prior Sunrise was ${formatElapsedDurationSec(row.oracleLookbackSec)} (${formatElapsedDurationSec(overSec)} over the 75m maximum). AutoConvert requires consistent 45m–75m Sunrise intervals for a continuous 24-hour flow measurement, so the 24h window reset to 0h / 24h while preserving the Chill Factor. No outflow threshold was crossed.`,
           crossedThreshold: false,
           allowanceUsd,
           pauseThresholdUsd,
@@ -858,8 +861,8 @@ export function describeFlowAllowance(
         };
       }
       return {
-        title: "Sunrise Interval Outside 45m–75m Window",
-        explanation: `This Sunrise fell outside the required 45m–75m interval tolerance (oracle lookback ${formatElapsedDurationSec(row.oracleLookbackSec)}), resetting the 24-hour rolling flow window while preserving Chill Factor. No outflow threshold was crossed.`,
+        title: "Inconsistent Sunrise Interval",
+        explanation: `This Sunrise fell outside the required 45m–75m interval tolerance (lookback ${formatElapsedDurationSec(row.oracleLookbackSec)}), resetting the 24-hour flow measurement while preserving the Chill Factor. No outflow threshold was crossed.`,
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -868,9 +871,9 @@ export function describeFlowAllowance(
     }
     if (row.flowStatus === 2) {
       return {
-        title: "Sunrise Interval Out of Tolerance",
+        title: "Inconsistent Sunrise Interval",
         explanation:
-          "The time elapsed between the previous Sunrise opening and this Sunrise fell outside the allowed 45m–75m Sunrise interval tolerance, resetting the 24-hour rolling flow window while preserving Chill Factor. No outflow threshold was crossed.",
+          "The time elapsed between the previous Sunrise opening and this Sunrise fell outside the allowed 45m–75m interval tolerance, resetting the 24-hour flow measurement while preserving the Chill Factor. No outflow threshold was crossed.",
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -879,9 +882,9 @@ export function describeFlowAllowance(
     }
     if (row.flowStatus === 1) {
       return {
-        title: "Flow Window Reset / Missing Data",
+        title: "Flow Window Refilling / Reset",
         explanation:
-          "This Season did not produce a valid 24-hour flow sample — either the Sunrise interval fell outside the 45m–75m window or a tracked Well lacked a valid oracle/flow snapshot. Chill Factor is preserved while the 24-hour rolling flow window refills. No outflow threshold was crossed.",
+          "No complete 24-hour flow measurement was available for this Season — either a recent Sunrise fell outside the consistent 45m–75m window or the 24-hour window is refilling. The Chill Factor is preserved and no outflow threshold was crossed.",
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -1180,7 +1183,7 @@ export default function AutoConvertExplorer() {
                               {row.requiredChillFactor === 0n && (
                                 <TooltipSimple
                                   showOnMobile
-                                  content="Chill Factor was preserved, but the required target could not be evaluated this Season due to an invalid Well oracle observation."
+                                  content={`The Chill Factor stayed preserved at ${row.chillFactor.toString()}. The required target wasn't recalculated this Season because an opening Well snapshot was skipped (for example, during a <45m catch-up Sunrise after a late Sunrise) — it resumes on the next normal Sunrise.`}
                                 />
                               )}
                             </span>

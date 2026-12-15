@@ -589,7 +589,7 @@ describe("AutoConvert history decoding and classification", () => {
     expect(resetStatus.invalidObservationWells).toEqual([WELL_A]);
     expect(resetStatus.headline).toContain("flow window reset (0h / 24h)");
     expect(resetStatus.headline).toContain("Chill Factor preserved at 287 / 288");
-    expect(resetStatus.detail).toContain("Season 18125 lacked a valid oracle observation");
+    expect(resetStatus.detail).toContain("Season 18125 skipped an opening snapshot");
     expect(resetStatus.detail).toContain("automatically re-establish the baseline next Season");
 
     // Case 2: Refilling state after late Sunrise (4506s = 1h 15m 6s, 6s over 75m limit)

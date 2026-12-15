@@ -415,9 +415,9 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
                                   w.observation.season === snapshot.currentSeason &&
                                   !w.observation.valid && (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border border-amber-300 bg-amber-50 text-amber-900">
-                                      <span>Oracle Invalid (S{w.observation.season})</span>
+                                      <span>Snapshot Skipped (S{w.observation.season})</span>
                                       <TooltipSimple
-                                        content={`Season ${w.observation.season} did not capture a valid AutoConvert oracle observation for ${label} (for example, a <45m follow-up Sunrise triggering the 2-hour TWAP fallback). This clears automatically on the next normal ~1-hour Sunrise.`}
+                                        content={`Season ${w.observation.season} skipped capturing an opening snapshot for ${label} (typically caused by an inconsistent Sunrise interval, such as a <45m catch-up Sunrise after a late Sunrise). This clears automatically on the next normal ~1-hour Sunrise.`}
                                       />
                                     </span>
                                   )}

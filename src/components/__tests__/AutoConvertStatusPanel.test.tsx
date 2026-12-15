@@ -381,6 +381,6 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).not.toContain("Initializing");
     expect(container.textContent).toContain("Preserved · target refreshes next Sunrise");
     expect(container.textContent).toContain("Awaiting valid Sunrise");
-    expect(container.textContent).toContain("Oracle Invalid (S18125)");
+    expect(container.textContent).toContain("Snapshot Skipped (S18125)");
   });
 });

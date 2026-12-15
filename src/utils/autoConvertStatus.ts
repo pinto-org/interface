@@ -457,11 +457,11 @@ export function getAutoConvertFlowStatusLabel(status: number | undefined): strin
 
 export const AUTO_CONVERT_ORACLE_REASON_LABELS: Record<number, string> = {
   0: "Valid",
-  1: "Pump or USD oracle unavailable",
-  2: "Long-window lookback unavailable",
-  3: "Invalid TWA reserves",
-  4: "Price calculation failed",
-  5: "Oracle capture reverted (e.g. gas limit exceeded on long-window TWAP)",
+  1: "pump or USD price unavailable",
+  2: "long-window lookback unavailable",
+  3: "incomplete TWA reserves",
+  4: "price quote unavailable",
+  5: "hit capture gas cap on 2h fallback",
 };
 
 export function getAutoConvertOracleReasonLabel(reason: number | undefined): string {
@@ -816,12 +816,16 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     const invalidCount = invalidObservationWells.length;
 
     let resetCauseSentence =
-      "The 24-hour rolling flow window reset because a recent Sunrise fell outside the 45m–75m interval tolerance or lacked a valid Well oracle observation.";
+      "Inconsistent Sunrise timing (outside the required 45m–75m interval) or an incomplete opening snapshot reset the 24-hour flow measurement.";
     if (invalidCount > 0) {
-      resetCauseSentence = `Season ${currentSeason} lacked a valid oracle observation for ${invalidCount} tracked ${invalidCount === 1 ? "Well" : "Wells"} (for example, a short <45m follow-up Sunrise triggering the 2-hour TWAP fallback), so no flow baseline was opened.`;
+      resetCauseSentence = `Season ${currentSeason} skipped an opening snapshot for ${invalidCount} tracked ${invalidCount === 1 ? "Well" : "Wells"} (for example, during a <45m catch-up Sunrise after a late Sunrise), resetting the 24-hour flow measurement.`;
     } else if (currentCycleFlowReset?.kind === "well_oracle") {
-      const wellCount = currentCycleFlowReset.invalidWells?.length ?? 1;
-      resetCauseSentence = `Season ${currentCycleFlowReset.season} lacked a valid oracle observation for ${wellCount} tracked ${wellCount === 1 ? "Well" : "Wells"}, resetting the 24-hour rolling flow window.`;
+      if (currentCycleFlowReset.oracleLookbackSec && currentCycleFlowReset.oracleLookbackSec > 4500) {
+        resetCauseSentence = `Inconsistent Sunrise timing (a late Sunrise followed by a <45m catch-up Sunrise in Season ${currentCycleFlowReset.season}) skipped a Well snapshot and reset the 24-hour flow measurement.`;
+      } else {
+        const wellCount = currentCycleFlowReset.invalidWells?.length ?? 1;
+        resetCauseSentence = `Season ${currentCycleFlowReset.season} skipped an opening snapshot for ${wellCount} tracked ${wellCount === 1 ? "Well" : "Wells"} (for example, after an inconsistent Sunrise interval), resetting the 24-hour flow measurement.`;
+      }
     } else if (
       currentCycleFlowReset?.kind === "sunrise_interval" &&
       currentCycleFlowReset.oracleLookbackSec &&
@@ -829,9 +833,9 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       currentCycleFlowReset.oracleLookbackSec <= 5400
     ) {
       const overSec = currentCycleFlowReset.oracleLookbackSec - 4500;
-      resetCauseSentence = `Season ${currentCycleFlowReset.season} Sunrise ran ${formatElapsedDurationSec(currentCycleFlowReset.oracleLookbackSec)} after the prior Sunrise (${formatElapsedDurationSec(overSec)} over the 75m limit), resetting the 24-hour rolling flow window.`;
+      resetCauseSentence = `Inconsistent Sunrise timing reset the 24-hour flow measurement (Season ${currentCycleFlowReset.season} ran ${formatElapsedDurationSec(currentCycleFlowReset.oracleLookbackSec)} after the prior Sunrise, ${formatElapsedDurationSec(overSec)} over the 75m limit).`;
     } else if (currentCycleFlowReset?.kind === "sunrise_interval") {
-      resetCauseSentence = `Season ${currentCycleFlowReset.season} Sunrise fell outside the required 45m–75m interval, resetting the 24-hour rolling flow window.`;
+      resetCauseSentence = `Inconsistent Sunrise timing in Season ${currentCycleFlowReset.season} (outside the required 45m–75m interval) reset the 24-hour flow measurement.`;
     }
 
     if (isRefillingAfterReset) {
