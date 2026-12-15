@@ -235,6 +235,19 @@ export interface AutoConvertFlowTransitionMeta {
   status: number;
 }
 
+export interface AutoConvertInvalidOracleWell {
+  well: Address;
+  reason: number;
+}
+
+export interface AutoConvertFlowResetMeta {
+  cycleId: number;
+  season: number;
+  kind: "sunrise_interval" | "well_oracle" | "missing_data";
+  oracleLookbackSec?: number;
+  invalidWells?: AutoConvertInvalidOracleWell[];
+}
+
 export interface AutoConvertSeasonHistoryRow {
   season: number;
   blockNumber: bigint;
@@ -262,6 +275,8 @@ export interface AutoConvertSeasonHistoryRow {
   priceDeltaPct?: number;
   gasUsed?: bigint;
   eventLabel?: string;
+  oracleLookbackSec?: number;
+  invalidOracleWells?: AutoConvertInvalidOracleWell[];
 }
 
 export interface AutoConvertDerivedStatus {
@@ -272,6 +287,7 @@ export interface AutoConvertDerivedStatus {
   shortLabel: string;
   headline: string;
   detail: string;
+  effectiveRequiredChillFactor: bigint;
   remainingChillFactor: bigint;
   chillFactorProgressPct: number;
   windowElapsedHours: number;
@@ -279,6 +295,8 @@ export interface AutoConvertDerivedStatus {
   outflowPauseThresholdUsd: bigint;
   effectiveOutflowPaused: boolean;
   anyWellFlowInvalidated: boolean;
+  invalidObservationWells: Address[];
+  isRefillingAfterReset: boolean;
   unverifiedFlowGuardWells: Address[];
   incompleteIndexWells: Address[];
   allTargetsMet: boolean;
@@ -316,6 +334,8 @@ export interface AutoConvertSnapshot {
   redemption: SiloRedemptionSummary;
   latestFlowTransition?: AutoConvertFlowTransitionMeta;
   latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
+  lastKnownRequiredChillFactor?: bigint;
+  latestFlowReset?: AutoConvertFlowResetMeta;
   status: AutoConvertDerivedStatus;
 }
 
@@ -337,6 +357,8 @@ export interface DeriveAutoConvertStatusInput {
   };
   latestFlowTransition?: AutoConvertFlowTransitionMeta;
   latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
+  lastKnownRequiredChillFactor?: bigint;
+  latestFlowReset?: AutoConvertFlowResetMeta;
 }
 
 export function formatUsd6(value: bigint, decimals = 2): string {
@@ -433,6 +455,32 @@ export function getAutoConvertFlowStatusLabel(status: number | undefined): strin
   return AUTO_CONVERT_FLOW_STATUS[status as keyof typeof AUTO_CONVERT_FLOW_STATUS] ?? `Status ${status}`;
 }
 
+export const AUTO_CONVERT_ORACLE_REASON_LABELS: Record<number, string> = {
+  0: "Valid",
+  1: "Pump or USD oracle unavailable",
+  2: "Long-window lookback unavailable",
+  3: "Invalid TWA reserves",
+  4: "Price calculation failed",
+  5: "Oracle capture reverted (e.g. gas limit exceeded on long-window TWAP)",
+};
+
+export function getAutoConvertOracleReasonLabel(reason: number | undefined): string {
+  if (reason === undefined) return "Invalid oracle";
+  return AUTO_CONVERT_ORACLE_REASON_LABELS[reason] ?? `Oracle reason ${reason}`;
+}
+
+export function formatElapsedDurationSec(totalSeconds: number): string {
+  const secs = Math.max(0, Math.round(totalSeconds));
+  const hours = Math.floor(secs / 3600);
+  const minutes = Math.floor((secs % 3600) / 60);
+  const remSeconds = secs % 60;
+  const parts: string[] = [];
+  if (hours > 0) parts.push(`${hours}h`);
+  if (minutes > 0 || (hours > 0 && remSeconds > 0)) parts.push(`${minutes}m`);
+  if (remSeconds > 0 || parts.length === 0) parts.push(`${remSeconds}s`);
+  return parts.join(" ");
+}
+
 /**
  * Derives the canonical UI lifecycle status for AutoConvert from live on-chain state,
  * strictly respecting the protocol's `_skipReason()` priority order and audit fixes
@@ -453,15 +501,24 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     wells,
     basketPlan,
     latestFlowTransition,
+    lastKnownRequiredChillFactor,
+    latestFlowReset,
   } = input;
 
   const required = flow.requiredChillFactor;
+  const effectiveRequiredChillFactor =
+    required > 0n
+      ? required
+      : lastKnownRequiredChillFactor && lastKnownRequiredChillFactor > 0n
+        ? lastKnownRequiredChillFactor
+        : 0n;
   const eligibility = flow.counter.eligibility;
-  const remainingChillFactor = required > eligibility ? required - eligibility : 0n;
+  const remainingChillFactor =
+    effectiveRequiredChillFactor > eligibility ? effectiveRequiredChillFactor - eligibility : 0n;
   const chillFactorProgressPct = flow.counter.activated
     ? 100
-    : required > 0n
-      ? Math.min(100, Math.round((Number(eligibility) / Number(required)) * 100))
+    : effectiveRequiredChillFactor > 0n
+      ? Math.min(100, Math.round((Number(eligibility) / Number(effectiveRequiredChillFactor)) * 100))
       : 0;
 
   const windowElapsedSeconds =
@@ -481,6 +538,12 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
   const outflowPauseThresholdUsd = (effectiveAllowance * multiplier) / 10_000n;
 
   const anyWellFlowInvalidated = wells.some((w) => w.flowInvalidated === true);
+  const invalidObservationWells = wells
+    .filter((w) => w.observation.season > 0 && w.observation.season === currentSeason && !w.observation.valid)
+    .map((w) => w.well);
+  const isRefillingAfterReset = Boolean(
+    !flow.counter.activated && flow.counter.initialized && !flowWindow.ready && eligibility > 0n,
+  );
   const unverifiedFlowGuardWells = wells
     .filter((w) => flow.enabled && w.flowGuardVerified === false)
     .map((w) => w.well);
@@ -498,8 +561,11 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     latestFlowTransition && latestFlowTransition.cycleId === state.autoConvertCycleId
       ? latestFlowTransition.status
       : undefined;
+  const currentCycleFlowReset =
+    latestFlowReset && latestFlowReset.cycleId === state.autoConvertCycleId ? latestFlowReset : undefined;
 
   const base = {
+    effectiveRequiredChillFactor,
     remainingChillFactor,
     chillFactorProgressPct,
     windowElapsedHours,
@@ -507,6 +573,8 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     outflowPauseThresholdUsd,
     effectiveOutflowPaused,
     anyWellFlowInvalidated,
+    invalidObservationWells,
+    isRefillingAfterReset,
     unverifiedFlowGuardWells,
     incompleteIndexWells,
     allTargetsMet,
@@ -718,12 +786,79 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
     };
   }
 
-  // 11. Flow warming up (baseline not initialized or 24-hour rolling window not yet ready)
+  // 11. Flow warming up (baseline not initialized, opening missed, or 24-hour rolling window not yet ready)
   if (!flow.counter.activated && (!flow.counter.initialized || !flowWindow.ready)) {
-    const detail = !flow.counter.initialized
-      ? flow.launchCreditPending
-        ? "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline (launch credit pending)."
-        : "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline."
+    const chillLabel =
+      effectiveRequiredChillFactor > 0n
+        ? `${eligibility.toString()} / ${effectiveRequiredChillFactor.toString()}`
+        : eligibility.toString();
+
+    if (!flow.counter.initialized) {
+      return {
+        ...base,
+        phase: "warming_up",
+        category: "about_to_start",
+        tone: "amber",
+        badgeLabel: "Warming Up",
+        shortLabel: `Warming Up (${flowWindow.samples}/24)`,
+        headline: "AutoConvert is initializing its flow baseline",
+        detail: flow.launchCreditPending
+          ? "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline (launch credit pending)."
+          : "Waiting for the first valid Sunrise opening snapshot to initialize the flow baseline.",
+        isActive: false,
+        isStopped: false,
+        isAboutToStart: true,
+        isCompleted: false,
+      };
+    }
+
+    const openingMissing = !flow.opening.valid;
+    const invalidCount = invalidObservationWells.length;
+
+    let resetCauseSentence =
+      "The 24-hour rolling flow window reset because a recent Sunrise fell outside the 45m–75m interval tolerance or lacked a valid Well oracle observation.";
+    if (invalidCount > 0) {
+      resetCauseSentence = `Season ${currentSeason} lacked a valid oracle observation for ${invalidCount} tracked ${invalidCount === 1 ? "Well" : "Wells"} (for example, a short <45m follow-up Sunrise triggering the 2-hour TWAP fallback), so no flow baseline was opened.`;
+    } else if (currentCycleFlowReset?.kind === "well_oracle") {
+      const wellCount = currentCycleFlowReset.invalidWells?.length ?? 1;
+      resetCauseSentence = `Season ${currentCycleFlowReset.season} lacked a valid oracle observation for ${wellCount} tracked ${wellCount === 1 ? "Well" : "Wells"}, resetting the 24-hour rolling flow window.`;
+    } else if (
+      currentCycleFlowReset?.kind === "sunrise_interval" &&
+      currentCycleFlowReset.oracleLookbackSec &&
+      currentCycleFlowReset.oracleLookbackSec > 4500 &&
+      currentCycleFlowReset.oracleLookbackSec <= 5400
+    ) {
+      const overSec = currentCycleFlowReset.oracleLookbackSec - 4500;
+      resetCauseSentence = `Season ${currentCycleFlowReset.season} Sunrise ran ${formatElapsedDurationSec(currentCycleFlowReset.oracleLookbackSec)} after the prior Sunrise (${formatElapsedDurationSec(overSec)} over the 75m limit), resetting the 24-hour rolling flow window.`;
+    } else if (currentCycleFlowReset?.kind === "sunrise_interval") {
+      resetCauseSentence = `Season ${currentCycleFlowReset.season} Sunrise fell outside the required 45m–75m interval, resetting the 24-hour rolling flow window.`;
+    }
+
+    if (isRefillingAfterReset) {
+      const headline = openingMissing
+        ? `AutoConvert flow window reset (${windowElapsedHours}h / 24h) — Chill Factor preserved at ${chillLabel}`
+        : `AutoConvert flow window refilling (${windowElapsedHours}h / 24h) — Chill Factor preserved at ${chillLabel}`;
+      const detail = openingMissing
+        ? `${resetCauseSentence} Your Chill Factor (${chillLabel}) is preserved — normal ~1-hour Sunrises will automatically re-establish the baseline next Season and refill the 24-hour flow window.`
+        : `${resetCauseSentence} Refilling now (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours}h / 24h elapsed). Your Chill Factor (${chillLabel}) is preserved and will resume advancing once the 24-hour window completes.`;
+      return {
+        ...base,
+        phase: "warming_up",
+        category: "about_to_start",
+        tone: "amber",
+        badgeLabel: "Re-warming Up",
+        shortLabel: `Re-warming (${flowWindow.samples}/24)`,
+        headline,
+        detail,
+        isActive: false,
+        isStopped: false,
+        isAboutToStart: true,
+        isCompleted: false,
+      };
+    }
+
+    const detail = openingMissing
+      ? `${resetCauseSentence} The next normal ~1-hour Sunrise will establish a fresh opening baseline and begin accumulating the 24-hour flow window.`
       : `Accumulating the 24-hour rolling flow window (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours}h / 24h elapsed). Chill Factor begins counting once the 24-hour window is ready.`;
     return {
       ...base,
@@ -732,8 +867,8 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       tone: "amber",
       badgeLabel: "Warming Up",
       shortLabel: `Warming Up (${flowWindow.samples}/24)`,
-      headline: !flow.counter.initialized
-        ? "AutoConvert is initializing its flow baseline"
+      headline: openingMissing
+        ? "AutoConvert awaiting valid Sunrise to open flow baseline"
         : `AutoConvert flow window warming up (${windowElapsedHours}h / 24h)`,
       detail,
       isActive: false,

@@ -10,6 +10,10 @@ import { type Root, createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/state/useTokenData", () => ({
+  default: () => ({ lpTokens: [] }),
+}));
+
 const mockHistory: AutoConvertSeasonHistoryRow[] = [
   {
     season: 17312,
@@ -287,6 +291,41 @@ describe("AutoConvertExplorer interactive timeline chart", () => {
     expect(breached.crossedThreshold).toBe(true);
     expect(breached.allowanceDiffText).toContain("Over allowance by $245.50/hr");
     expect(breached.pauseDiffText).toContain("Crossed pause threshold by $45.50/hr");
+
+    // Late Sunrise (1h 15m 6s -> 6s over 75m max)
+    const lateSunrise = describeFlowAllowance({
+      season: 18124,
+      blockNumber: 4n,
+      bdvConverted: 0n,
+      measurementValid: false,
+      outflowPaused: false,
+      flowStatus: 1,
+      oracleLookbackSec: 4506,
+    });
+    expect(lateSunrise.title).toBe("Sunrise Interval Over 75m Limit");
+    expect(lateSunrise.explanation).toContain("1h 15m 6s");
+    expect(lateSunrise.explanation).toContain("6s over the 75m maximum");
+    expect(lateSunrise.explanation).toContain("preserving Chill Factor");
+
+    // Invalid Well oracle (e.g. PINTO/cbETH reason=5 capture revert)
+    const wellNames = new Map([["0x3e111115a82df6190e36adf0d552880663a4dbf1", "PINTOcbETH LP"]]);
+    const invalidOracle = describeFlowAllowance(
+      {
+        season: 18125,
+        blockNumber: 5n,
+        bdvConverted: 0n,
+        measurementValid: false,
+        outflowPaused: false,
+        flowStatus: 1,
+        invalidOracleWells: [{ well: "0x3e111115A82dF6190e36ADf0d552880663A4dBF1", reason: 5 }],
+      },
+      30_000,
+      wellNames,
+    );
+    expect(invalidOracle.title).toBe("Well Oracle Invalidated");
+    expect(invalidOracle.explanation).toContain("PINTOcbETH LP");
+    expect(invalidOracle.explanation).toContain("gas limit exceeded");
+    expect(invalidOracle.explanation).toContain("Chill Factor is preserved");
   });
 
   it("builds direct page-number pagination items with up to ~10 visible pages and ellipses", () => {

@@ -228,6 +228,8 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
       wells: base.wells,
       basketPlan: base.basketPlan,
       latestFlowTransition: base.latestFlowTransition,
+      lastKnownRequiredChillFactor: base.lastKnownRequiredChillFactor,
+      latestFlowReset: base.latestFlowReset,
     }),
   };
 }
@@ -333,5 +335,52 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Completed — Peg Restored");
     expect(container.textContent).toContain("50,000 PDV");
     expect(container.textContent).not.toContain("Your deposit is next in queue");
+  });
+
+  it("displays preserved Chill Factor and invalid-oracle badge when a Well oracle failed during re-warmup", () => {
+    const base = makeSnapshot();
+    const invalidWell = {
+      ...base.wells[0],
+      observation: {
+        ...base.wells[0].observation,
+        valid: false,
+        season: 18125,
+      },
+    };
+    const rewarming = makeSnapshot({
+      currentSeason: 18125,
+      flow: {
+        ...base.flow,
+        counter: { ...base.flow.counter, initialized: true, activated: false, eligibility: 287n },
+        opening: { ...base.flow.opening, valid: false, season: 0, pintoPriceUsd: 0n },
+        requiredChillFactor: 0n,
+      },
+      window: {
+        ready: false,
+        samples: 0,
+        openedAt: 0,
+        closedAt: 0,
+        netFlowUsd: 0n,
+        averageHourlyFlowUsd: 0n,
+      },
+      schedule: { ...base.schedule, hourlyPriceFactor: 0n },
+      wells: [invalidWell],
+      lastKnownRequiredChillFactor: 288n,
+    });
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertStatusPanel variant="explorer" snapshotOverride={rewarming} />
+        </MemoryRouter>,
+      );
+    });
+
+    expect(container.textContent).toContain("Re-warming Up");
+    expect(container.textContent).toContain("287 / 288");
+    expect(container.textContent).not.toContain("Initializing");
+    expect(container.textContent).toContain("Preserved · target refreshes next Sunrise");
+    expect(container.textContent).toContain("Awaiting valid Sunrise");
+    expect(container.textContent).toContain("Oracle Invalid (S18125)");
   });
 });

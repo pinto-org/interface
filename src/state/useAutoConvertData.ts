@@ -9,9 +9,11 @@ import {
 } from "@/state/autoConvertSubgraph";
 import { useSeason } from "@/state/useSunData";
 import {
+  type AutoConvertFlowResetMeta,
   type AutoConvertFlowStateData,
   type AutoConvertFlowTransitionMeta,
   type AutoConvertFlowWindowData,
+  type AutoConvertInvalidOracleWell,
   type AutoConvertLimitsData,
   type AutoConvertResetPauseData,
   type AutoConvertResetPolicyData,
@@ -44,6 +46,7 @@ const AUTO_CONVERT_EVENT_NAMES = new Set([
   "AutoConvertDecision",
   "AutoConvertBatch",
   "AutoConvertWell",
+  "AutoConvertWellOracle",
   "AutoConvertFlowState",
   "AutoConvertActivated",
   "AutoConvertEnded",
@@ -64,6 +67,8 @@ export interface AutoConvertHistoryResult {
   rows: AutoConvertSeasonHistoryRow[];
   latestFlowTransition?: AutoConvertFlowTransitionMeta;
   latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
+  lastKnownRequiredChillFactor?: bigint;
+  latestFlowReset?: AutoConvertFlowResetMeta;
   scannedFromBlock: bigint;
   scannedToBlock: bigint;
 }
@@ -185,6 +190,10 @@ export function reduceAutoConvertHistoryEntries(
 
   const byKey = new Map<string, AutoConvertSeasonHistoryRow>();
   const wellPriceAccum = new Map<string, { preWeighted: bigint; postWeighted: bigint; totalWeight: bigint }>();
+  const oracleBySeason = new Map<
+    number,
+    { lookbackSec?: number; invalidWells: AutoConvertInvalidOracleWell[]; seenInvalid: Set<string> }
+  >();
   let latestFlowTransition: AutoConvertFlowTransitionMeta | undefined;
   let latestDecision: { cycleId: number; season: number; outcome: number; reason: number } | undefined;
   let lastSeenSeason = 0;
@@ -287,6 +296,30 @@ export function reduceAutoConvertHistoryEntries(
         acc.postWeighted += postWad * weight;
         acc.totalWeight += weight;
         wellPriceAccum.set(key, acc);
+        break;
+      }
+      case "AutoConvertWellOracle": {
+        const season = Number(args.season ?? 0);
+        if (season <= 0) break;
+        const valid = Boolean(args.valid);
+        const well = args.well as Address | undefined;
+        const details = args.details as Record<string, unknown> | undefined;
+        const reason = Number(details?.reason ?? 0);
+        const lookback = Number(details?.lookback ?? 0);
+        let acc = oracleBySeason.get(season);
+        if (!acc) {
+          acc = { invalidWells: [], seenInvalid: new Set() };
+          oracleBySeason.set(season, acc);
+        }
+        if (!valid && well) {
+          const norm = well.toLowerCase();
+          if (!acc.seenInvalid.has(norm)) {
+            acc.seenInvalid.add(norm);
+            acc.invalidWells.push({ well, reason });
+          }
+        } else if (valid && lookback > 0 && (acc.lookbackSec === undefined || lookback > acc.lookbackSec)) {
+          acc.lookbackSec = lookback;
+        }
         break;
       }
       case "AutoConvertFlowState": {
@@ -398,25 +431,61 @@ export function reduceAutoConvertHistoryEntries(
     }
   }
 
+  // Attach per-Season oracle telemetry (invalid Well observations & lookback duration).
+  for (const row of byKey.values()) {
+    const oracle = oracleBySeason.get(row.season);
+    if (!oracle) continue;
+    if (oracle.lookbackSec !== undefined) {
+      row.oracleLookbackSec = oracle.lookbackSec;
+    }
+    if (oracle.invalidWells.length > 0) {
+      row.invalidOracleWells = oracle.invalidWells;
+    }
+  }
+
   // Compute cumulative BDV ascending per cycle, then return descending (most recent first)
   const ascending = Array.from(byKey.values()).sort(
     (a, b) => a.season - b.season || (a.autoConvertCycleId ?? 0) - (b.autoConvertCycleId ?? 0),
   );
   let runningBdv = 0n;
   let lastCycle: number | undefined;
+  let lastKnownRequiredChillFactor: bigint | undefined;
+  let latestFlowReset: AutoConvertFlowResetMeta | undefined;
   for (const row of ascending) {
     if (row.autoConvertCycleId && lastCycle !== undefined && row.autoConvertCycleId !== lastCycle) {
       runningBdv = 0n;
+      lastKnownRequiredChillFactor = undefined;
+      latestFlowReset = undefined;
     }
     if (row.autoConvertCycleId) lastCycle = row.autoConvertCycleId;
     runningBdv += row.bdvConverted;
     row.cumulativeBdvConverted = runningBdv;
+
+    if (row.requiredChillFactor !== undefined && row.requiredChillFactor > 0n) {
+      lastKnownRequiredChillFactor = row.requiredChillFactor;
+    }
+    const hasInvalidOracle = Boolean(row.invalidOracleWells && row.invalidOracleWells.length > 0);
+    if ((row.measurementValid === false && !row.outflowPaused) || hasInvalidOracle) {
+      const cycleId = row.autoConvertCycleId ?? lastCycle ?? 0;
+      const isIntervalIssue =
+        row.flowStatus === 2 ||
+        (row.oracleLookbackSec !== undefined && (row.oracleLookbackSec > 4500 || row.oracleLookbackSec < 2700));
+      latestFlowReset = {
+        cycleId,
+        season: row.season,
+        kind: hasInvalidOracle ? "well_oracle" : isIntervalIssue ? "sunrise_interval" : "missing_data",
+        oracleLookbackSec: row.oracleLookbackSec,
+        invalidWells: row.invalidOracleWells,
+      };
+    }
   }
 
   return {
     rows: ascending.reverse(),
     latestFlowTransition,
     latestDecision,
+    lastKnownRequiredChillFactor,
+    latestFlowReset,
   };
 }
 
@@ -660,7 +729,10 @@ export async function readAutoConvertHistory(
 export async function readAutoConvertSnapshot(
   client: Client,
   diamond: Address,
-  historyMeta?: Pick<AutoConvertHistoryResult, "latestFlowTransition" | "latestDecision">,
+  historyMeta?: Pick<
+    AutoConvertHistoryResult,
+    "latestFlowTransition" | "latestDecision" | "lastKnownRequiredChillFactor" | "latestFlowReset"
+  >,
 ): Promise<AutoConvertSnapshot | null> {
   const block = await getBlock(client, { blockTag: "latest" });
   const options = { address: diamond, blockNumber: block.number };
@@ -999,6 +1071,8 @@ export async function readAutoConvertSnapshot(
     basketPlan,
     latestFlowTransition: historyMeta?.latestFlowTransition,
     latestDecision: historyMeta?.latestDecision,
+    lastKnownRequiredChillFactor: historyMeta?.lastKnownRequiredChillFactor,
+    latestFlowReset: historyMeta?.latestFlowReset,
   });
 
   return {
@@ -1023,6 +1097,8 @@ export async function readAutoConvertSnapshot(
     redemption,
     latestFlowTransition: historyMeta?.latestFlowTransition,
     latestDecision: historyMeta?.latestDecision,
+    lastKnownRequiredChillFactor: historyMeta?.lastKnownRequiredChillFactor,
+    latestFlowReset: historyMeta?.latestFlowReset,
     status,
   };
 }
@@ -1149,11 +1225,15 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     if (!snap || !confirmedSupported) return null;
     const latestFlowTransition = historyQuery.data?.latestFlowTransition;
     const latestDecision = historyQuery.data?.latestDecision;
-    if (!latestFlowTransition && !latestDecision) return snap;
+    const lastKnownRequiredChillFactor = historyQuery.data?.lastKnownRequiredChillFactor;
+    const latestFlowReset = historyQuery.data?.latestFlowReset;
+    if (!latestFlowTransition && !latestDecision && !lastKnownRequiredChillFactor && !latestFlowReset) return snap;
     return {
       ...snap,
       latestFlowTransition,
       latestDecision,
+      lastKnownRequiredChillFactor,
+      latestFlowReset,
       status: deriveAutoConvertStatus({
         currentSeason: snap.currentSeason,
         protocolPaused: snap.protocolPaused,
@@ -1169,6 +1249,8 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
         basketPlan: snap.basketPlan,
         latestFlowTransition,
         latestDecision,
+        lastKnownRequiredChillFactor,
+        latestFlowReset,
       }),
     };
   }, [
@@ -1176,6 +1258,8 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     snapshotQuery.data,
     historyQuery.data?.latestFlowTransition,
     historyQuery.data?.latestDecision,
+    historyQuery.data?.lastKnownRequiredChillFactor,
+    historyQuery.data?.latestFlowReset,
   ]);
 
   return {

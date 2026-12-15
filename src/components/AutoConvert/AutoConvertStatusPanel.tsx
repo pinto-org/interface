@@ -176,10 +176,12 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
               <div className="flex items-center justify-between text-xs font-medium">
                 <span>
                   {status.phase === "warming_up"
-                    ? `24h Flow Window: ${Math.round(status.windowElapsedHours)}h / 24h (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"})`
+                    ? !flow.opening.valid && flow.counter.initialized
+                      ? `24h Flow Window: awaiting next valid Sunrise (${Math.round(status.windowElapsedHours)}h / 24h)`
+                      : `24h Flow Window: ${Math.round(status.windowElapsedHours)}h / 24h (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"})`
                     : flow.counter.activated
                       ? "Qualification Complete — Awaiting Schedule Capture"
-                      : `Chill Factor: ${flow.counter.eligibility.toString()} / ${flow.requiredChillFactor.toString()} Seasons`}
+                      : `Chill Factor: ${flow.counter.eligibility.toString()} / ${status.effectiveRequiredChillFactor.toString()} Seasons`}
                 </span>
                 <span>{progressPct}%</span>
               </div>
@@ -216,17 +218,23 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
               <TooltipSimple content="Required consecutive below-peg observations with acceptable outflow before AutoConvert activates conversions. Resets to 0 when Pinto returns to $1." />
             </div>
             <div className="pinto-body font-medium text-pinto-primary">
-              {flow.requiredChillFactor > 0n
-                ? `${flow.counter.eligibility.toString()} / ${flow.requiredChillFactor.toString()}`
+              {status.effectiveRequiredChillFactor > 0n
+                ? `${flow.counter.eligibility.toString()} / ${status.effectiveRequiredChillFactor.toString()}`
                 : flow.counter.activated
                   ? "Qualified"
-                  : "Initializing"}
+                  : flow.counter.eligibility > 0n
+                    ? flow.counter.eligibility.toString()
+                    : "Initializing"}
             </div>
             <div className="pinto-xs text-pinto-gray-4">
               {flow.counter.activated ? "Qualified · " : ""}
-              {flowWindow.ready
-                ? `24h window ready (${flowWindow.samples} samples)`
-                : `24h window: ${flowWindow.samples} samples`}
+              {flow.requiredChillFactor === 0n && flow.counter.eligibility > 0n
+                ? "Preserved · target refreshes next Sunrise"
+                : flowWindow.ready
+                  ? `24h window ready (${flowWindow.samples} samples)`
+                  : status.isRefillingAfterReset
+                    ? `Preserved · 24h window refilling (${flowWindow.samples}/24)`
+                    : `24h window: ${flowWindow.samples} samples`}
             </div>
           </div>
 
@@ -325,7 +333,12 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
                   ] ?? `Mode ${flow.priceAggregation}`}
                 </div>
                 <div className="text-xs text-pinto-gray-4">
-                  Opening price: {flow.opening.valid ? formatPriceUsd6(flow.opening.pintoPriceUsd) : "—"}
+                  Opening price:{" "}
+                  {flow.opening.valid
+                    ? formatPriceUsd6(flow.opening.pintoPriceUsd)
+                    : flow.counter.initialized
+                      ? "Awaiting valid Sunrise"
+                      : "—"}
                 </div>
               </div>
             </div>
@@ -398,6 +411,16 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
                                     Fee-Free Exit Disabled
                                   </span>
                                 )}
+                                {w.observation.season > 0 &&
+                                  w.observation.season === snapshot.currentSeason &&
+                                  !w.observation.valid && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border border-amber-300 bg-amber-50 text-amber-900">
+                                      <span>Oracle Invalid (S{w.observation.season})</span>
+                                      <TooltipSimple
+                                        content={`Season ${w.observation.season} did not capture a valid AutoConvert oracle observation for ${label} (for example, a <45m follow-up Sunrise triggering the 2-hour TWAP fallback). This clears automatically on the next normal ~1-hour Sunrise.`}
+                                      />
+                                    </span>
+                                  )}
                               </div>
                               <div className="text-[11px] text-pinto-gray-4">
                                 Min{" "}
