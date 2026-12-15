@@ -4,13 +4,16 @@ import TooltipSimple from "@/components/TooltipSimple";
 import { Button } from "@/components/ui/Button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
+import useTokenData from "@/state/useTokenData";
 import {
   type AutoConvertSeasonHistoryRow,
+  formatElapsedDurationSec,
   formatPdv6,
   formatPriceUsd6,
   formatSignedPct,
   formatUsd6,
   getAutoConvertFlowStatusLabel,
+  getAutoConvertOracleReasonLabel,
   getAutoConvertOutcomeLabel,
   getAutoConvertReasonLabel,
 } from "@/utils/autoConvertStatus";
@@ -767,6 +770,7 @@ export interface FlowAllowanceExplanation {
 export function describeFlowAllowance(
   row: AutoConvertSeasonHistoryRow,
   outflowMultiplierBps = 30_000,
+  wellNameByAddress?: ReadonlyMap<string, string>,
 ): FlowAllowanceExplanation {
   const multBps = outflowMultiplierBps > 0 ? outflowMultiplierBps : 30_000;
   const multFactor = multBps / 10_000;
@@ -826,11 +830,50 @@ export function describeFlowAllowance(
         multiplierLabel,
       };
     }
+    if (row.invalidOracleWells && row.invalidOracleWells.length > 0) {
+      const wellDetails = row.invalidOracleWells.map((item) => {
+        const name =
+          wellNameByAddress?.get(item.well.toLowerCase()) ?? `${item.well.slice(0, 6)}…${item.well.slice(-4)}`;
+        return `${name} (${getAutoConvertOracleReasonLabel(item.reason)})`;
+      });
+      const isShortCatchupSunrise = row.oracleLookbackSec !== undefined && row.oracleLookbackSec > 4500;
+      return {
+        title: isShortCatchupSunrise ? "Short Catch-Up Sunrise (Snapshot Skipped)" : "Opening Snapshot Skipped",
+        explanation: isShortCatchupSunrise
+          ? `This Season was a short (<45m) catch-up Sunrise following a late Sunrise, which triggered the 2-hour fallback window and skipped the snapshot for ${wellDetails.join(", ")}. Because Sunrises must stay within 45m–75m for a continuous 24-hour flow measurement, the 24h window reset while preserving the Chill Factor. No outflow threshold was crossed.`
+          : `An opening snapshot was skipped for ${wellDetails.join(", ")}, so no flow baseline was opened for this Season and the 24-hour flow measurement must refill on consistent ~1-hour Sunrises. The Chill Factor is preserved and no outflow threshold was crossed.`,
+        crossedThreshold: false,
+        allowanceUsd,
+        pauseThresholdUsd,
+        multiplierLabel,
+      };
+    }
+    if (row.oracleLookbackSec !== undefined && (row.oracleLookbackSec > 4500 || row.oracleLookbackSec < 2700)) {
+      if (row.oracleLookbackSec > 4500 && row.oracleLookbackSec <= 5400) {
+        const overSec = row.oracleLookbackSec - 4500;
+        return {
+          title: "Late Sunrise (Over 75m Limit)",
+          explanation: `Elapsed time since the prior Sunrise was ${formatElapsedDurationSec(row.oracleLookbackSec)} (${formatElapsedDurationSec(overSec)} over the 75m maximum). AutoConvert requires consistent 45m–75m Sunrise intervals for a continuous 24-hour flow measurement, so the 24h window reset to 0h / 24h while preserving the Chill Factor. No outflow threshold was crossed.`,
+          crossedThreshold: false,
+          allowanceUsd,
+          pauseThresholdUsd,
+          multiplierLabel,
+        };
+      }
+      return {
+        title: "Inconsistent Sunrise Interval",
+        explanation: `This Sunrise fell outside the required 45m–75m interval tolerance (lookback ${formatElapsedDurationSec(row.oracleLookbackSec)}), resetting the 24-hour flow measurement while preserving the Chill Factor. No outflow threshold was crossed.`,
+        crossedThreshold: false,
+        allowanceUsd,
+        pauseThresholdUsd,
+        multiplierLabel,
+      };
+    }
     if (row.flowStatus === 2) {
       return {
-        title: "Sunrise Interval Out of Tolerance",
+        title: "Inconsistent Sunrise Interval",
         explanation:
-          "The time elapsed between the previous Sunrise opening and this Sunrise fell outside the allowed Sunrise interval tolerance, resetting the 24-hour rolling flow window. No outflow threshold was crossed.",
+          "The time elapsed between the previous Sunrise opening and this Sunrise fell outside the allowed 45m–75m interval tolerance, resetting the 24-hour flow measurement while preserving the Chill Factor. No outflow threshold was crossed.",
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -839,9 +882,9 @@ export function describeFlowAllowance(
     }
     if (row.flowStatus === 1) {
       return {
-        title: "Incomplete Flow Snapshot (Missing Data)",
+        title: "Flow Window Refilling / Reset",
         explanation:
-          "One or more tracked Wells lacked a valid opening/closing flow sample for this Season, so no 24-hour flow average could be computed. No outflow threshold was crossed.",
+          "No complete 24-hour flow measurement was available for this Season — either a recent Sunrise fell outside the consistent 45m–75m window or the 24-hour window is refilling. The Chill Factor is preserved and no outflow threshold was crossed.",
         crossedThreshold: false,
         allowanceUsd,
         pauseThresholdUsd,
@@ -880,6 +923,8 @@ export default function AutoConvertExplorer() {
     includeHistory: true,
   });
   const outflowMultiplierBps = snapshot?.outflowMultiplierBps ?? 30_000;
+  const { lpTokens } = useTokenData();
+  const wellNameByAddress = useMemo(() => new Map(lpTokens.map((t) => [t.address.toLowerCase(), t.name])), [lpTokens]);
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [metric, setMetric] = useState<ChartMetric>("seasonalBdv");
   const [page, setPage] = useState(0);
@@ -1119,7 +1164,9 @@ export default function AutoConvertExplorer() {
                           )}
                         </TableCell>
                         <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
-                          {row.chillFactor !== undefined && row.requiredChillFactor !== undefined ? (
+                          {row.chillFactor !== undefined &&
+                          row.requiredChillFactor !== undefined &&
+                          row.requiredChillFactor > 0n ? (
                             <span className="inline-flex items-center gap-1.5">
                               <span className="font-medium text-pinto-primary">
                                 {row.chillFactor.toString()} / {row.requiredChillFactor.toString()}
@@ -1131,7 +1178,15 @@ export default function AutoConvertExplorer() {
                               )}
                             </span>
                           ) : row.chillFactor !== undefined ? (
-                            <span className="font-medium text-pinto-primary">{row.chillFactor.toString()}</span>
+                            <span className="inline-flex items-center gap-1">
+                              <span className="font-medium text-pinto-primary">{row.chillFactor.toString()}</span>
+                              {row.requiredChillFactor === 0n && (
+                                <TooltipSimple
+                                  showOnMobile
+                                  content={`The Chill Factor stayed preserved at ${row.chillFactor.toString()}. The required target wasn't recalculated this Season because an opening Well snapshot was skipped (for example, during a <45m catch-up Sunrise after a late Sunrise) — it resumes on the next normal Sunrise.`}
+                                />
+                              )}
+                            </span>
                           ) : row.qualified ? (
                             "Qualified"
                           ) : (
@@ -1140,7 +1195,7 @@ export default function AutoConvertExplorer() {
                         </TableCell>
                         <TableCell className="text-xs sm:text-sm text-pinto-secondary whitespace-nowrap">
                           {(() => {
-                            const flowInfo = describeFlowAllowance(row, outflowMultiplierBps);
+                            const flowInfo = describeFlowAllowance(row, outflowMultiplierBps, wellNameByAddress);
                             const hasTooltip = row.adverseUsd !== undefined || row.measurementValid === false;
                             return (
                               <>

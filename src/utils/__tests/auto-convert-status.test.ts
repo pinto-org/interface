@@ -1,11 +1,12 @@
 import { autoConvertABI } from "@/constants/abi/autoConvertABI";
 import { classifyAutoConvertHistoryRow } from "@/pages/explorer/AutoConvertExplorer";
-import { decodeAutoConvertHistoryLogs } from "@/state/useAutoConvertData";
+import { decodeAutoConvertHistoryLogs, reduceAutoConvertHistoryEntries } from "@/state/useAutoConvertData";
 import {
   type AutoConvertWellSnapshot,
   type DeriveAutoConvertStatusInput,
   deriveAutoConvertStatus,
   formatBps,
+  formatElapsedDurationSec,
   formatFeeFreeExitThreshold,
   formatGrownStalkPerBdv,
   formatPdv6,
@@ -534,5 +535,231 @@ describe("AutoConvert history decoding and classification", () => {
     expect(classifyAutoConvertHistoryRow({ season: 3, blockNumber: 3n, bdvConverted: 0n, outcome: 0, reason: 6 })).toBe(
       "qualifying",
     );
+  });
+
+  it("explains preserved Chill Factor when flow window resets due to invalid Well oracle or late Sunrise", () => {
+    const base = makeInput();
+
+    // Case 1: Live Season 18125 state — invalid Well oracle cleared opening + requiredChillFactor = 0, eligibility = 287
+    const invalidOracleWell = makeWell({
+      well: WELL_A,
+      observation: {
+        valid: false,
+        season: 18125,
+        configVersion: 1,
+        timestamp: 1797364861,
+        reserve0: 0n,
+        reserve1: 0n,
+        twaDeltaB: 0n,
+        beanUsdPrice: 0n,
+      },
+    });
+    const resetStatus = deriveAutoConvertStatus({
+      ...base,
+      currentSeason: 18125,
+      flow: {
+        ...base.flow,
+        counter: {
+          ...base.flow.counter,
+          initialized: true,
+          activated: false,
+          eligibility: 287n,
+          lastConsumedSeason: 18125n,
+        },
+        opening: { ...base.flow.opening, valid: false, season: 0, pintoPriceUsd: 0n },
+        requiredChillFactor: 0n,
+      },
+      window: {
+        ready: false,
+        samples: 0,
+        openedAt: 0,
+        closedAt: 0,
+        netFlowUsd: 0n,
+        averageHourlyFlowUsd: 0n,
+      },
+      schedule: { ...base.schedule, hourlyPriceFactor: 0n },
+      wells: [invalidOracleWell],
+      lastKnownRequiredChillFactor: 288n,
+    });
+
+    expect(resetStatus.phase).toBe("warming_up");
+    expect(resetStatus.badgeLabel).toBe("Re-warming Up");
+    expect(resetStatus.isRefillingAfterReset).toBe(true);
+    expect(resetStatus.effectiveRequiredChillFactor).toBe(288n);
+    expect(resetStatus.invalidObservationWells).toEqual([WELL_A]);
+    expect(resetStatus.headline).toContain("flow window reset (0h / 24h)");
+    expect(resetStatus.headline).toContain("Chill Factor preserved at 287 / 288");
+    expect(resetStatus.detail).toContain("Season 18125 skipped an opening snapshot");
+    expect(resetStatus.detail).toContain("automatically re-establish the baseline next Season");
+
+    // Case 2: Refilling state after late Sunrise (4506s = 1h 15m 6s, 6s over 75m limit)
+    const refillingStatus = deriveAutoConvertStatus({
+      ...base,
+      currentSeason: 18129,
+      flow: {
+        ...base.flow,
+        counter: {
+          ...base.flow.counter,
+          initialized: true,
+          activated: false,
+          eligibility: 287n,
+          lastConsumedSeason: 18129n,
+        },
+        opening: { ...base.flow.opening, valid: true, season: 18129 },
+        requiredChillFactor: 288n,
+      },
+      window: {
+        ready: false,
+        samples: 3,
+        openedAt: 1000,
+        closedAt: 1000 + 3 * 3600,
+        netFlowUsd: 0n,
+        averageHourlyFlowUsd: 0n,
+      },
+      schedule: { ...base.schedule, hourlyPriceFactor: 0n },
+      latestFlowReset: {
+        cycleId: 1,
+        season: 18124,
+        kind: "sunrise_interval",
+        oracleLookbackSec: 4506,
+      },
+    });
+
+    expect(refillingStatus.badgeLabel).toBe("Re-warming Up");
+    expect(refillingStatus.headline).toBe(
+      "AutoConvert flow window refilling (3h / 24h) — Chill Factor preserved at 287 / 288",
+    );
+    expect(refillingStatus.detail).toContain("1h 15m 6s");
+    expect(refillingStatus.detail).toContain("6s over the 75m limit");
+    expect(refillingStatus.detail).toContain("The Chill Factor (287 / 288) is preserved");
+  });
+
+  it("merges AutoConvertWellOracle events onto cycle rows and tracks lastKnownRequiredChillFactor and latestFlowReset", () => {
+    expect(formatElapsedDurationSec(4506)).toBe("1h 15m 6s");
+    expect(formatElapsedDurationSec(6)).toBe("6s");
+
+    const reduced = reduceAutoConvertHistoryEntries([
+      {
+        eventName: "AutoConvertWellOracle",
+        blockNumber: 100n,
+        logIndex: 0,
+        args: {
+          season: 18124,
+          well: WELL_A,
+          valid: true,
+          details: { reason: 0, lookback: 4506n },
+        },
+      },
+      {
+        eventName: "AutoConvertFlowState",
+        blockNumber: 100n,
+        logIndex: 1,
+        args: {
+          autoConvertCycleId: 1,
+          season: 18124,
+          phase: 0,
+          state: {
+            requiredChillFactor: 288n,
+            chillFactor: 287n,
+            qualified: false,
+            measurementValid: false,
+            outflowPaused: false,
+            observationProcessed: true,
+            status: 1,
+            observationAllowanceUsd: 0n,
+            adverseUsd: 0n,
+            openingValid: false,
+            pintoPriceUsd: 0n,
+            openingAllowanceUsd: 0n,
+          },
+        },
+      },
+      {
+        eventName: "AutoConvertWellOracle",
+        blockNumber: 200n,
+        logIndex: 0,
+        args: {
+          season: 18125,
+          well: WELL_A,
+          valid: false,
+          details: { reason: 5, lookback: 0n },
+        },
+      },
+      {
+        eventName: "AutoConvertFlowState",
+        blockNumber: 200n,
+        logIndex: 1,
+        args: {
+          autoConvertCycleId: 1,
+          season: 18125,
+          phase: 0,
+          state: {
+            requiredChillFactor: 0n,
+            chillFactor: 287n,
+            qualified: false,
+            measurementValid: false,
+            outflowPaused: false,
+            observationProcessed: true,
+            status: 1,
+            observationAllowanceUsd: 0n,
+            adverseUsd: 0n,
+            openingValid: false,
+            pintoPriceUsd: 0n,
+            openingAllowanceUsd: 0n,
+          },
+        },
+      },
+      // Subsequent normal ~1h refilling Season (18126) must NOT overwrite Season 18125's specific root cause
+      {
+        eventName: "AutoConvertWellOracle",
+        blockNumber: 300n,
+        logIndex: 0,
+        args: {
+          season: 18126,
+          well: WELL_A,
+          valid: true,
+          details: { reason: 0, lookback: 3600n },
+        },
+      },
+      {
+        eventName: "AutoConvertFlowState",
+        blockNumber: 300n,
+        logIndex: 1,
+        args: {
+          autoConvertCycleId: 1,
+          season: 18126,
+          phase: 0,
+          state: {
+            requiredChillFactor: 288n,
+            chillFactor: 287n,
+            qualified: false,
+            measurementValid: false,
+            outflowPaused: false,
+            observationProcessed: true,
+            status: 1,
+            observationAllowanceUsd: 0n,
+            adverseUsd: 0n,
+            openingValid: false,
+            pintoPriceUsd: 0n,
+            openingAllowanceUsd: 0n,
+          },
+        },
+      },
+    ]);
+
+    // Must not create duplicate cycle-0 rows for AutoConvertWellOracle events
+    expect(reduced.rows).toHaveLength(3);
+    const s18124 = reduced.rows.find((r) => r.season === 18124);
+    const s18125 = reduced.rows.find((r) => r.season === 18125);
+    expect(s18124?.oracleLookbackSec).toBe(4506);
+    expect(s18125?.invalidOracleWells).toEqual([{ well: WELL_A, reason: 5 }]);
+    expect(reduced.lastKnownRequiredChillFactor).toBe(288n);
+    expect(reduced.latestFlowReset).toEqual({
+      cycleId: 1,
+      season: 18125,
+      kind: "well_oracle",
+      oracleLookbackSec: undefined,
+      invalidWells: [{ well: WELL_A, reason: 5 }],
+    });
   });
 });
