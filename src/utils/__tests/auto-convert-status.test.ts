@@ -631,7 +631,7 @@ describe("AutoConvert history decoding and classification", () => {
     );
     expect(refillingStatus.detail).toContain("1h 15m 6s");
     expect(refillingStatus.detail).toContain("6s over the 75m limit");
-    expect(refillingStatus.detail).toContain("Chill Factor (287 / 288) is preserved");
+    expect(refillingStatus.detail).toContain("The Chill Factor (287 / 288) is preserved");
   });
 
   it("merges AutoConvertWellOracle events onto cycle rows and tracks lastKnownRequiredChillFactor and latestFlowReset", () => {

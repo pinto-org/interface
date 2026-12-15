@@ -839,8 +839,8 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
         ? `AutoConvert flow window reset (${windowElapsedHours}h / 24h) — Chill Factor preserved at ${chillLabel}`
         : `AutoConvert flow window refilling (${windowElapsedHours}h / 24h) — Chill Factor preserved at ${chillLabel}`;
       const detail = openingMissing
-        ? `${resetCauseSentence} Your Chill Factor (${chillLabel}) is preserved — normal ~1-hour Sunrises will automatically re-establish the baseline next Season and refill the 24-hour flow window.`
-        : `${resetCauseSentence} Refilling now (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours}h / 24h elapsed). Your Chill Factor (${chillLabel}) is preserved and will resume advancing once the 24-hour window completes.`;
+        ? `${resetCauseSentence} The Chill Factor (${chillLabel}) is preserved — normal ~1-hour Sunrises will automatically re-establish the baseline next Season and refill the 24-hour flow window.`
+        : `${resetCauseSentence} Refilling now (${flowWindow.samples} ${flowWindow.samples === 1 ? "sample" : "samples"}, ${windowElapsedHours}h / 24h elapsed). The Chill Factor (${chillLabel}) is preserved and will resume advancing once the 24-hour window completes.`;
       return {
         ...base,
         phase: "warming_up",
