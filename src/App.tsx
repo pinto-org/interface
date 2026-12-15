@@ -13,6 +13,7 @@ const ProtectedLayoutLazy = lazy(() => import("./ProtectedLayout"));
 const Whitepaper = lazy(() => import("./pages/Whitepaper"));
 
 import Footer from "@/components/Footer";
+import LazyRouteErrorBoundary from "@/components/LazyRouteErrorBoundary";
 import { MobileActionBarProvider } from "@/components/MobileActionBarContext";
 import TourOfTheFarm from "@/components/TourOfTheFarm";
 import { useLocation } from "react-router-dom";
@@ -56,26 +57,32 @@ function App() {
               index
               element={
                 <PageMetaWrapper metaKey="index">
-                  <Suspense fallback={<div className="h-screen w-screen" />}>
-                    <Landing />
-                  </Suspense>
+                  <LazyRouteErrorBoundary>
+                    <Suspense fallback={<div className="h-screen w-screen" />}>
+                      <Landing />
+                    </Suspense>
+                  </LazyRouteErrorBoundary>
                 </PageMetaWrapper>
               }
             />
             <Route
               path="/whitepaper"
               element={
-                <Suspense fallback={<div className="h-screen w-screen" />}>
-                  <Whitepaper />
-                </Suspense>
+                <LazyRouteErrorBoundary>
+                  <Suspense fallback={<div className="h-screen w-screen" />}>
+                    <Whitepaper />
+                  </Suspense>
+                </LazyRouteErrorBoundary>
               }
             />
             <Route
               path="/*"
               element={
-                <Suspense fallback={<div className="h-screen w-screen" />}>
-                  <ProtectedLayoutLazy />
-                </Suspense>
+                <LazyRouteErrorBoundary>
+                  <Suspense fallback={<div className="h-screen w-screen" />}>
+                    <ProtectedLayoutLazy />
+                  </Suspense>
+                </LazyRouteErrorBoundary>
               }
             />
             <Route
