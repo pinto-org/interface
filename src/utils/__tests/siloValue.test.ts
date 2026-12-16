@@ -1,6 +1,35 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { describe, expect, it } from "vitest";
-import { getTotalDepositedUsd } from "../siloValue";
+import { getTotalDepositedAmount, getTotalDepositedUsd } from "../siloValue";
+
+describe("getTotalDepositedAmount", () => {
+  it("returns undefined when silo token data is unavailable", () => {
+    expect(getTotalDepositedAmount(undefined)).toBeUndefined();
+  });
+
+  it("sums mature deposited and germinating token amounts including fractional LP", () => {
+    expect(
+      getTotalDepositedAmount({
+        totalDeposited: TokenValue.fromHuman("8121996.87", 6),
+        germinatingAmount: TokenValue.fromHuman("100.13", 6),
+      })?.toNumber(),
+    ).toBeCloseTo(8122097, 2);
+
+    expect(
+      getTotalDepositedAmount({
+        totalDeposited: TokenValue.fromHuman("0.003295", 18),
+        germinatingAmount: TokenValue.fromHuman("0.000500", 18),
+      })?.toNumber(),
+    ).toBeCloseTo(0.003795, 6);
+
+    expect(
+      getTotalDepositedAmount({
+        totalDeposited: TokenValue.ZERO,
+        germinatingAmount: TokenValue.ZERO,
+      })?.toNumber(),
+    ).toBe(0);
+  });
+});
 
 describe("getTotalDepositedUsd", () => {
   it("values LP deposits at the LP price instead of recorded PDV times the Pinto price", () => {
