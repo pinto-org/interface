@@ -23,6 +23,7 @@ interface TooltipSimpleProps {
   className?: string;
   sideOffset?: number;
   disabled?: boolean;
+  onContentClick?: React.MouseEventHandler<HTMLDivElement>;
 }
 
 const variantMap = {
@@ -48,6 +49,7 @@ export default function TooltipSimple({
   className,
   sideOffset = 0,
   disabled = false,
+  onContentClick,
   ...props
 }: TooltipSimpleProps) {
   const [open, setOpen] = useState<boolean>(false);
@@ -105,6 +107,7 @@ export default function TooltipSimple({
             side={side}
             align={align}
             sideOffset={sideOffset}
+            onClick={onContentClick}
             {...props}
             className={cn(showOnMobile && "max-w-[calc(100vw-2rem)] sm:max-w-none", className)}
           >

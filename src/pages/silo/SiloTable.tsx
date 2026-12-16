@@ -25,7 +25,7 @@ import { useSeason } from "@/state/useSunData";
 import useTokenData from "@/state/useTokenData";
 import { trackSimpleEvent } from "@/utils/analytics";
 import { formatter } from "@/utils/format";
-import { getTotalDepositedUsd } from "@/utils/siloValue";
+import { getTotalDepositedAmount, getTotalDepositedUsd } from "@/utils/siloValue";
 import { stringEq } from "@/utils/string";
 import { getTokenIndex, sortTokensForDeposits } from "@/utils/token";
 import { Token } from "@/utils/types";
@@ -156,6 +156,7 @@ function SiloTable({ hovering }: { hovering: boolean }) {
 
             const _pool = priceData.pools.find((poolData) => stringEq(poolData.pool.address, token.address));
             const _poolPrice = _pool?.price ?? TokenValue.ZERO;
+            const totalDepositedAmount = getTotalDepositedAmount(data);
             const depositedUsd = getTotalDepositedUsd(data, token.isMain ? priceData.price : _pool?.lpUsd);
 
             const hasGerminatingDeposits = farmerSilo.deposits
@@ -224,10 +225,13 @@ function SiloTable({ hovering }: { hovering: boolean }) {
                 <TableCell className="pinto-sm text-right text-pinto-secondary pl-0 opacity-70 hidden sm:table-cell">
                   {farmerSilo.isLoading ? (
                     <Skeleton className="w-20 h-6 rounded-[0.75rem] ml-auto" />
-                  ) : depositedUsd ? (
-                    formatter.usd(depositedUsd)
                   ) : (
-                    "-"
+                    <TotalDepositedValue
+                      token={token}
+                      depositedUsd={depositedUsd}
+                      totalDepositedAmount={totalDepositedAmount}
+                      germinatingAmount={data.germinatingAmount}
+                    />
                   )}
                 </TableCell>
                 <TableCell className="text-right pr-4 hidden sm:table-cell">
@@ -494,6 +498,54 @@ const TokenCell = ({
         )}
       </div>
     </TableCell>
+  );
+};
+
+export const TotalDepositedValue = ({
+  token,
+  depositedUsd,
+  totalDepositedAmount,
+  germinatingAmount,
+}: {
+  token: Token;
+  depositedUsd: TokenValue | undefined;
+  totalDepositedAmount: TokenValue | undefined;
+  germinatingAmount: TokenValue;
+}) => {
+  if (!depositedUsd) {
+    return <>-</>;
+  }
+  if (!totalDepositedAmount) {
+    return <>{formatter.usd(depositedUsd)}</>;
+  }
+
+  return (
+    <TooltipSimple
+      side="top"
+      align="end"
+      sideOffset={6}
+      // Stop React synthetic click propagation through Radix's portal (including outer padding/border)
+      // so clicking or selecting inside the tooltip does not trigger parent TableRow navigation.
+      onContentClick={(e) => e.stopPropagation()}
+      content={
+        <div className="flex flex-col gap-0.5 text-xs whitespace-nowrap">
+          <div className="font-medium text-pinto-primary">
+            {formatter.token(totalDepositedAmount, token)} {token.name}
+          </div>
+          {germinatingAmount.gt(0) && (
+            <div className="text-pinto-secondary">Includes {formatter.token(germinatingAmount, token)} germinating</div>
+          )}
+        </div>
+      }
+    >
+      <span
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard-focusable trigger for Radix Tooltip
+        tabIndex={0}
+        className="ml-auto w-fit whitespace-nowrap focus-visible:outline-none focus-visible:underline"
+      >
+        {formatter.usd(depositedUsd)}
+      </span>
+    </TooltipSimple>
   );
 };
 
