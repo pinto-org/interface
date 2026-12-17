@@ -118,13 +118,16 @@ describe("fetchFulfilledSowOrderHashes", () => {
       { status: "success", result: maxUint256 }, // A: completed sentinel -> fulfilled
       { status: "success", result: 10n }, // B: sub-min dust (10 < 25) -> fulfilled
       { status: "success", result: 80n }, // C: active partial fill -> keep
-      { status: "failure", error: new Error("rpc hiccup") }, // D: failed read -> fail open (keep)
+      { status: "failure", error: new Error("rpc hiccup") }, // D: failed read -> retried via call -> fails open
     ]);
+    const call = vi.fn().mockRejectedValue(new Error("rpc hiccup"));
 
-    const client = { multicall } as unknown as PublicClient;
+    const client = { multicall, call } as unknown as PublicClient;
     const fulfilled = await fetchFulfilledSowOrderHashes(client, orders);
 
     expect(multicall).toHaveBeenCalledOnce();
+    expect(call).toHaveBeenCalledOnce();
+    expect(call.mock.calls[0][0].batch).toBe(false);
     const sentContracts = multicall.mock.calls[0][0].contracts;
     expect(sentContracts).toHaveLength(4);
     expect(sentContracts.map((c: { address: Address }) => c.address)).toEqual([
@@ -137,6 +140,40 @@ describe("fetchFulfilledSowOrderHashes", () => {
       new Set([
         "0x000000000000000000000000000000000000000000000000000000000000000a",
         "0x000000000000000000000000000000000000000000000000000000000000000b",
+      ]),
+    );
+  });
+
+  test("retries only failed indices via unbatched eth_call on partial multicall batch failure", async () => {
+    const orders = [
+      makeOrder("0x0000000000000000000000000000000000000000000000000000000000000001", LEGACY_SOW, 100n, 25n),
+      makeOrder("0x0000000000000000000000000000000000000000000000000000000000000002", REFERRAL_SOW, 100n, 25n),
+      makeOrder("0x0000000000000000000000000000000000000000000000000000000000000003", RELEASE_SOW, 100n, 25n),
+    ];
+
+    // Simulate chunk 1 failing while chunk 2 succeeds (viem splits >1024B calldata)
+    const multicall = vi.fn().mockResolvedValue([
+      { status: "failure", error: new Error("chunk 1 failed") },
+      { status: "failure", error: new Error("chunk 1 failed") },
+      { status: "success", result: maxUint256 },
+    ]);
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({ data: encodeUint256Result(maxUint256) }) // 0x...01 recovered -> fulfilled
+      .mockRejectedValueOnce(new Error("0x...02 still failing")); // 0x...02 fails open
+
+    const client = { multicall, call } as unknown as PublicClient;
+    const fulfilled = await fetchFulfilledSowOrderHashes(client, orders);
+
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls.map(([arg]) => arg.to)).toEqual([LEGACY_SOW, REFERRAL_SOW]);
+    for (const [arg] of call.mock.calls) {
+      expect(arg.batch).toBe(false);
+    }
+    expect(fulfilled).toEqual(
+      new Set([
+        "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x0000000000000000000000000000000000000000000000000000000000000003",
       ]),
     );
   });

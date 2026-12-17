@@ -131,10 +131,27 @@ export async function fetchFulfilledSowOrderHashes(
         : { status: "failure" },
     );
     // With allowFailure: true, viem returns per-entry failures on aggregate
-    // Multicall3 RPC errors rather than throwing. Retry directly when every
-    // entry failed so chains/nodes without Multicall3 still filter fulfilled orders.
-    if (results.length !== targets.length || results.every((entry) => entry.status === "failure")) {
+    // Multicall3 RPC errors (including partial chunk failures when viem splits
+    // large batches) rather than throwing. Retry any failed entries via direct
+    // unbatched eth_call while preserving successful multicall results.
+    if (results.length !== targets.length) {
       results = await readPintosLeftUnbatched(publicClient, targets);
+    } else {
+      const failedIndices: number[] = [];
+      for (let i = 0; i < results.length; i++) {
+        if (results[i]?.status !== "success") {
+          failedIndices.push(i);
+        }
+      }
+      if (failedIndices.length > 0) {
+        const retried = await readPintosLeftUnbatched(
+          publicClient,
+          failedIndices.map((index) => targets[index]),
+        );
+        for (let j = 0; j < failedIndices.length; j++) {
+          results[failedIndices[j]] = retried[j];
+        }
+      }
     }
   } catch {
     results = await readPintosLeftUnbatched(publicClient, targets);

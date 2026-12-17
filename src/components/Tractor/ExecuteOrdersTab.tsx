@@ -193,6 +193,19 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     return filterOrders(orders);
   }, [orders, filterOrders]);
 
+  // Keep latest eligible hashes and (chainId, protocolAddress) in refs so an
+  // in-flight simulation pass skips orders removed by a concurrent fulfillment
+  // refresh and aborts cleanly if the chain or diamond changes mid-pass.
+  const currentFilteredHashesRef = useRef<Set<string>>(new Set());
+  currentFilteredHashesRef.current = new Set(
+    filteredOrders.map((order) => order.requisition.blueprintHash.toLowerCase()),
+  );
+  const currentScopeRef = useRef<{ chainId: number; protocolAddress: `0x${string}` | undefined }>({
+    chainId,
+    protocolAddress,
+  });
+  currentScopeRef.current = { chainId, protocolAddress };
+
   // Helper function for profit calculation
   const calculateOrderProfit = useCallback(
     (order: T): number => {
@@ -259,8 +272,24 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     setSuccessfulSimulations(new Set());
     setGasEstimates(new Map());
 
+    const runChainId = chainId;
+    const runProtocolAddress = protocolAddress;
+    let scopeChanged = false;
+
     try {
       for (const order of filteredOrders) {
+        if (
+          currentScopeRef.current.chainId !== runChainId ||
+          currentScopeRef.current.protocolAddress !== runProtocolAddress
+        ) {
+          scopeChanged = true;
+          break;
+        }
+        const orderHashLower = order.requisition.blueprintHash.toLowerCase();
+        if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+          continue;
+        }
+
         setSimulatingReq(order.requisition.blueprintHash);
 
         // Clear previous states
@@ -314,6 +343,18 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             args: [prepared as never, "0x"] as const,
           });
 
+          if (
+            currentScopeRef.current.chainId !== runChainId ||
+            currentScopeRef.current.protocolAddress !== runProtocolAddress
+          ) {
+            scopeChanged = true;
+            break;
+          }
+          if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+            setSimulatingReq(null);
+            continue;
+          }
+
           setGasEstimates((prev) => {
             const next = new Map(prev);
             next.set(order.requisition.blueprintHash, gasEstimate);
@@ -322,27 +363,39 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
           setSuccessfulSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
         } catch (error) {
-          setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
-          const errorMsg = extractErrorMessage(error);
-          setSimulationErrors((prev) => {
-            const next = new Map(prev);
-            next.set(order.requisition.blueprintHash, errorMsg);
-            return next;
-          });
+          if (
+            currentScopeRef.current.chainId !== runChainId ||
+            currentScopeRef.current.protocolAddress !== runProtocolAddress
+          ) {
+            scopeChanged = true;
+            break;
+          }
+          if (currentFilteredHashesRef.current.has(orderHashLower)) {
+            setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
+            const errorMsg = extractErrorMessage(error);
+            setSimulationErrors((prev) => {
+              const next = new Map(prev);
+              next.set(order.requisition.blueprintHash, errorMsg);
+              return next;
+            });
+          }
         }
         setSimulatingReq(null);
       }
 
-      toast.success("Completed simulating all orders");
-      setSortingEnabled(true);
-      setHasSimulatedAll(true);
+      if (!scopeChanged) {
+        toast.success("Completed simulating all orders");
+        setSortingEnabled(true);
+        setHasSimulatedAll(true);
+      }
     } catch (error) {
       console.error("Failed during simulate all:", error);
       toast.error("Failed to simulate all orders");
     } finally {
+      setSimulatingReq(null);
       setSimulatingAll(false);
     }
-  }, [protocolAddress, publicClient, filteredOrders, address, isRefreshing, simulatingAll, simulatingReq]);
+  }, [protocolAddress, chainId, publicClient, filteredOrders, address, isRefreshing, simulatingAll, simulatingReq]);
 
   // Simulate individual order
   const handleSimulate = useCallback(

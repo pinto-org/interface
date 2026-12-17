@@ -22,6 +22,7 @@ const HASH_NEW_ACTIVE = "0x44444444444444444444444444444444444444444444444444444
 const fixture = vi.hoisted(() => ({
   chainId: 8453,
   hasPublicClient: true,
+  requisitionsFetching: false,
   orders: [] as TractorRequisitionEvent<SowBlueprintData>[],
   multicall: vi.fn(),
   call: vi.fn(),
@@ -75,7 +76,7 @@ vi.mock("@/hooks/useContinuousMorningTime", () => ({
 vi.mock("@/state/tractor/useTractorPublishedRequisitions", () => ({
   default: () => ({
     isLoading: false,
-    isFetching: false,
+    isFetching: fixture.requisitionsFetching,
     data: { sowBlueprintv0: fixture.orders },
     refetch: fixture.refetchRequisitions,
   }),
@@ -196,6 +197,7 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   fixture.chainId = 8453;
   fixture.hasPublicClient = true;
+  fixture.requisitionsFetching = false;
   fixture.orders = [
     makeOrder(HASH_FULFILLED_MAX, LEGACY_SOW),
     makeOrder(HASH_FULFILLED_DUST, LEGACY_SOW),
@@ -305,7 +307,9 @@ test("Plow disables simulation during post-execution refresh, avoids duplicate r
   await settle();
 
   // Exactly 1 initial multicall + 1 refresh multicall (no duplicate refetch)
+  // and no direct refetchRequisitions call (refreshAfterTractorExecution handles invalidation)
   expect(fixture.multicall).toHaveBeenCalledTimes(2);
+  expect(fixture.refetchRequisitions).not.toHaveBeenCalled();
 
   // During the in-flight refresh, Resimulate All is disabled and cannot simulate the just-fulfilled order
   const resimulateAllBtn = findButton("Resimulate All");
@@ -400,4 +404,146 @@ test("Plow does not stick in loading when publicClient is unavailable and isolat
   expect(container.textContent).toContain("0x1111...1111");
   expect(container.textContent).toContain("0x2222...2222");
   expect(container.textContent).toContain("0x3333...3333");
+});
+
+test("Simulate All skips orders removed by a concurrent fulfillment refresh mid-pass", async () => {
+  fixture.orders = [makeOrder(HASH_ACTIVE_RELEASE, RELEASE_SOW), makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  fixture.multicall.mockReset().mockResolvedValue([
+    { status: "success", result: 0n },
+    { status: "success", result: 0n },
+  ]);
+
+  renderPlow();
+  await settle();
+
+  let resolveFirstSim!: (value: unknown) => void;
+  fixture.simulateContract
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstSim = resolve;
+        }),
+    )
+    .mockResolvedValue({});
+
+  // Start Simulate All; first order's simulation is suspended
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+
+  // While first simulation is in flight, second order becomes fulfilled on-chain
+  fixture.multicall.mockResolvedValueOnce([
+    { status: "success", result: 0n },
+    { status: "success", result: maxUint256 },
+  ]);
+  await act(async () => {
+    await queryClient.invalidateQueries();
+  });
+  await settle();
+  expect(container.textContent).not.toContain("0x4444...4444");
+
+  // Resume first simulation -> loop must skip the now-fulfilled second order
+  await act(async () => {
+    resolveFirstSim({});
+  });
+  await settle();
+
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+  expect(fixture.simulateContract.mock.calls[0][0].args[0].blueprintHash).toBe(HASH_ACTIVE_RELEASE);
+});
+
+test("post-execution receipt cancels an in-flight pre-confirmation initial fetch on a new candidate key", async () => {
+  renderPlow();
+  await settle();
+
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Execute").click();
+  });
+
+  // Candidate set changes while execution is pending -> starts uncached initial fetch F1
+  let resolveStaleInitialFetch!: (value: unknown) => void;
+  fixture.multicall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveStaleInitialFetch = resolve;
+      }),
+  );
+  fixture.orders = [...fixture.orders, makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  renderPlow();
+  await settle();
+  expect(fixture.multicall).toHaveBeenCalledTimes(2);
+
+  // Execution confirms before F1 resolves -> must cancel F1 and start fresh post-confirmation read F2
+  fixture.multicall.mockResolvedValue([
+    { status: "success", result: maxUint256 },
+    { status: "success", result: 10_000_000n },
+    { status: "success", result: maxUint256 }, // HASH_ACTIVE_RELEASE is now fulfilled
+    { status: "success", result: 0n }, // HASH_NEW_ACTIVE remains active
+  ]);
+  await act(async () => {
+    fixture.txSuccessCallback?.({ logs: [] });
+  });
+  await settle();
+
+  // Even if stale F1 resolves later with pre-confirmation data (0n for HASH_ACTIVE_RELEASE), it is ignored
+  await act(async () => {
+    resolveStaleInitialFetch([
+      { status: "success", result: maxUint256 },
+      { status: "success", result: 10_000_000n },
+      { status: "success", result: 0n },
+      { status: "success", result: 0n },
+    ]);
+  });
+  await settle();
+
+  expect(fixture.multicall).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    findButton("Resimulate All").click();
+  });
+  await settle();
+
+  const rerunHashes = fixture.simulateContract.mock.calls.slice(1).map(([arg]) => arg.args[0].blueprintHash);
+  expect(rerunHashes).toEqual([HASH_NEW_ACTIVE]);
+});
+
+test("confirmed fulfillment persists across Plow unmount/remount even after a failed refresh", async () => {
+  renderPlow();
+  await settle();
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(container.textContent).not.toContain("0x2222...2222");
+
+  // Subsequent refresh fails completely (both multicall and unbatched eth_call fail)
+  fixture.multicall.mockResolvedValueOnce([
+    { status: "failure", error: new Error("rpc down") },
+    { status: "failure", error: new Error("rpc down") },
+    { status: "failure", error: new Error("rpc down") },
+  ]);
+  await act(async () => {
+    await queryClient.invalidateQueries();
+  });
+  await settle();
+
+  // Unmount (e.g. switching to View Orders tab) and remount Plow with the same QueryClient
+  act(() => root.unmount());
+  root = createRoot(container);
+  renderPlow();
+  await settle();
+
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(container.textContent).not.toContain("0x2222...2222");
+  expect(container.textContent).toContain("0x3333...3333");
+});
+
+test("background requisitions log refetch alone does not disable Simulate All", async () => {
+  fixture.requisitionsFetching = true;
+  renderPlow();
+  await settle();
+
+  expect(findButton("Simulate all transactions").disabled).toBe(false);
 });

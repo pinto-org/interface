@@ -3,24 +3,24 @@ import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import type { TractorRequisitionEvent as RequisitionEvent, SowBlueprintData } from "@/lib/Tractor";
 import { fetchFulfilledSowOrderHashes } from "@/lib/Tractor/sowOrder/sowFulfillment";
 import { queryKeys } from "@/state/queryKeys";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { useChainId, usePublicClient } from "wagmi";
 
 const EMPTY_FULFILLED = new Set<string>();
 const FULFILLMENT_STALE_TIME = 30_000;
 
+function confirmedFulfilledQueryKey(chainId: number, diamond: string) {
+  return ["TRACTOR_SOW_CONFIRMED_FULFILLED", chainId, diamond.toLowerCase()] as const;
+}
+
 export default function useSowOrderFulfillment(orders: readonly RequisitionEvent<SowBlueprintData>[] | undefined) {
   const chainId = useChainId();
   const publicClient = usePublicClient({ chainId });
   const diamond = useProtocolAddress();
-  const scopeKey = `${chainId}:${diamond.toLowerCase()}`;
+  const queryClient = useQueryClient();
 
-  // Fulfillment is monotonic on-chain (orderToPintosLeft never resets once
-  // maxUint256 or sub-minimum dust is reached). Retaining confirmed fulfilled
-  // hashes per (chainId, diamond) prevents transient RPC failures or older
-  // cached candidate keys from resurrecting an already-fulfilled order.
-  const confirmedByScopeRef = useRef<Map<string, Set<string>>>(new Map());
+  const confirmedKey = useMemo(() => confirmedFulfilledQueryKey(chainId, diamond), [chainId, diamond]);
 
   const candidates = useMemo(
     () => (orders ?? []).filter((req) => !req.isCancelled && Boolean(req.decodedData)),
@@ -39,8 +39,34 @@ export default function useSowOrderFulfillment(orders: readonly RequisitionEvent
   const query = useQuery({
     queryKey: [queryKeys.base.tractor, "sowOrderFulfillment", chainId, diamond, candidateKey],
     queryFn: async () => {
-      if (!publicClient || candidates.length === 0) return EMPTY_FULFILLED;
-      return fetchFulfilledSowOrderHashes(publicClient, candidates);
+      // Fulfillment is monotonic on-chain (orderToPintosLeft never resets once
+      // maxUint256 or sub-minimum dust is reached). Retaining confirmed hashes
+      // in QueryClient per (chainId, diamond) survives component remounts and
+      // prevents transient RPC failures from resurrecting fulfilled orders.
+      const prevConfirmed = queryClient.getQueryData<Set<string>>(confirmedKey);
+      if (!publicClient || candidates.length === 0) {
+        return prevConfirmed ?? EMPTY_FULFILLED;
+      }
+      const fresh = await fetchFulfilledSowOrderHashes(publicClient, candidates);
+      if (!prevConfirmed || prevConfirmed.size === 0) {
+        if (fresh.size > 0) {
+          queryClient.setQueryData<Set<string>>(confirmedKey, fresh);
+        }
+        return fresh;
+      }
+      let changed = false;
+      const merged = new Set(prevConfirmed);
+      for (const hash of fresh) {
+        if (!merged.has(hash)) {
+          merged.add(hash);
+          changed = true;
+        }
+      }
+      if (!changed) {
+        return prevConfirmed;
+      }
+      queryClient.setQueryData<Set<string>>(confirmedKey, merged);
+      return merged;
     },
     enabled: Boolean(publicClient && candidates.length > 0),
     placeholderData: (previousData, previousQuery) => {
@@ -54,29 +80,31 @@ export default function useSowOrderFulfillment(orders: readonly RequisitionEvent
     staleTime: FULFILLMENT_STALE_TIME,
   });
 
+  const confirmed = queryClient.getQueryData<Set<string>>(confirmedKey);
   const fulfilledHashes = useMemo(() => {
-    const existing = confirmedByScopeRef.current.get(scopeKey);
-    const incoming = query.data;
-    if (!incoming || incoming.size === 0) {
-      return existing ?? EMPTY_FULFILLED;
+    const data = query.data;
+    if (!confirmed || confirmed.size === 0) {
+      return data ?? EMPTY_FULFILLED;
     }
-
-    let changed = !existing;
-    const next = new Set(existing);
-    for (const hash of incoming) {
-      if (!next.has(hash)) {
-        next.add(hash);
-        changed = true;
+    if (!data || data.size === 0 || data === confirmed) {
+      return confirmed;
+    }
+    let hasExtra = false;
+    for (const hash of data) {
+      if (!confirmed.has(hash)) {
+        hasExtra = true;
+        break;
       }
     }
-
-    if (!changed && existing) {
-      return existing;
+    if (!hasExtra) {
+      return confirmed;
     }
-
-    confirmedByScopeRef.current.set(scopeKey, next);
-    return next;
-  }, [scopeKey, query.data]);
+    const union = new Set(confirmed);
+    for (const hash of data) {
+      union.add(hash);
+    }
+    return union;
+  }, [query.data, confirmed]);
 
   return {
     fulfilledHashes,
