@@ -255,3 +255,50 @@ body::-webkit-scrollbar {
   height: 100%;
   z-index: 0;
 }
+
+@keyframes pinto-border-orbit {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.pinto-orbit-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 1px;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 0 10px rgba(0, 199, 103, 0.18);
+}
+
+.pinto-orbit-pill::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1 / 1;
+  z-index: -1;
+  background: conic-gradient(
+    from 0deg,
+    #00c767 0deg,
+    #00c767 240deg,
+    #246645 280deg,
+    #a8f8cf 318deg,
+    #ffffff 336deg,
+    #00c767 360deg
+  );
+  animation: pinto-border-orbit 3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pinto-orbit-pill::before {
+    animation: none;
+    background: #00c767;
+  }
+}
