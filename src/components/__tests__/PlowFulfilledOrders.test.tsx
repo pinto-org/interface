@@ -17,23 +17,33 @@ const RELEASE_SOW = "0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9" as Address;
 const HASH_FULFILLED_MAX = "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
 const HASH_FULFILLED_DUST = "0x2222222222222222222222222222222222222222222222222222222222222222" as const;
 const HASH_ACTIVE_RELEASE = "0x3333333333333333333333333333333333333333333333333333333333333333" as const;
+const HASH_NEW_ACTIVE = "0x4444444444444444444444444444444444444444444444444444444444444444" as const;
 
 const fixture = vi.hoisted(() => ({
+  chainId: 8453,
+  hasPublicClient: true,
   orders: [] as TractorRequisitionEvent<SowBlueprintData>[],
   multicall: vi.fn(),
+  call: vi.fn(),
   simulateContract: vi.fn(),
   estimateContractGas: vi.fn(),
   refetchRequisitions: vi.fn(),
+  txSuccessCallback: undefined as ((receipt: { logs: unknown[] }) => void) | undefined,
+  writeWithEstimateGas: vi.fn(),
 }));
 
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x0000000000000000000000000000000000000099" }),
-  useChainId: () => 8453,
-  usePublicClient: () => ({
-    multicall: (...args: unknown[]) => fixture.multicall(...args),
-    simulateContract: (...args: unknown[]) => fixture.simulateContract(...args),
-    estimateContractGas: (...args: unknown[]) => fixture.estimateContractGas(...args),
-  }),
+  useChainId: () => fixture.chainId,
+  usePublicClient: () =>
+    fixture.hasPublicClient
+      ? {
+          multicall: (...args: unknown[]) => fixture.multicall(...args),
+          call: (...args: unknown[]) => fixture.call(...args),
+          simulateContract: (...args: unknown[]) => fixture.simulateContract(...args),
+          estimateContractGas: (...args: unknown[]) => fixture.estimateContractGas(...args),
+        }
+      : undefined,
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -45,7 +55,10 @@ vi.mock("@/hooks/useGasPrice", () => ({
 }));
 
 vi.mock("@/hooks/useTransaction", () => ({
-  default: () => ({ writeWithEstimateGas: vi.fn(), setSubmitting: vi.fn() }),
+  default: (opts: { successCallback?: (receipt: { logs: unknown[] }) => void }) => {
+    fixture.txSuccessCallback = opts.successCallback;
+    return { writeWithEstimateGas: fixture.writeWithEstimateGas, setSubmitting: vi.fn() };
+  },
 }));
 
 vi.mock("@/hooks/display/useDelayedLoading", () => ({
@@ -62,6 +75,7 @@ vi.mock("@/hooks/useContinuousMorningTime", () => ({
 vi.mock("@/state/tractor/useTractorPublishedRequisitions", () => ({
   default: () => ({
     isLoading: false,
+    isFetching: false,
     data: { sowBlueprintv0: fixture.orders },
     refetch: fixture.refetchRequisitions,
   }),
@@ -162,8 +176,26 @@ async function settle() {
   });
 }
 
+function renderPlow() {
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <Plow />
+      </QueryClientProvider>,
+    );
+  });
+}
+
+function findButton(label: string): HTMLButtonElement {
+  const btn = Array.from(container.querySelectorAll("button")).find((el) => el.textContent?.includes(label));
+  if (!btn) throw new Error(`Expected button containing "${label}"`);
+  return btn;
+}
+
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  fixture.chainId = 8453;
+  fixture.hasPublicClient = true;
   fixture.orders = [
     makeOrder(HASH_FULFILLED_MAX, LEGACY_SOW),
     makeOrder(HASH_FULFILLED_DUST, LEGACY_SOW),
@@ -174,9 +206,12 @@ beforeEach(() => {
     { status: "success", result: 10_000_000n }, // < 25 PINTO min
     { status: "success", result: 53_228_818_444n }, // active partial fill on new release
   ]);
+  fixture.call.mockReset().mockRejectedValue(new Error("rpc unavailable"));
   fixture.simulateContract.mockReset().mockResolvedValue({});
   fixture.estimateContractGas.mockReset().mockResolvedValue(500_000n);
   fixture.refetchRequisitions.mockReset().mockResolvedValue({});
+  fixture.writeWithEstimateGas.mockReset().mockResolvedValue(undefined);
+  fixture.txSuccessCallback = undefined;
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -190,13 +225,7 @@ afterEach(() => {
 });
 
 test("Plow excludes fulfilled Sow orders (maxUint256 and sub-min dust) from table and Simulate All", async () => {
-  act(() => {
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <Plow />
-      </QueryClientProvider>,
-    );
-  });
+  renderPlow();
   await settle();
 
   // Only the active release order should be visible in the table
@@ -205,10 +234,7 @@ test("Plow excludes fulfilled Sow orders (maxUint256 and sub-min dust) from tabl
   expect(container.textContent).not.toContain("0x2222...2222");
 
   // Clicking Simulate all transactions must ONLY simulate the active unfulfilled order
-  const simulateAllBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
-    btn.textContent?.includes("Simulate all transactions"),
-  );
-  if (!simulateAllBtn) throw new Error("Expected Simulate all transactions button");
+  const simulateAllBtn = findButton("Simulate all transactions");
   await act(async () => {
     simulateAllBtn.click();
   });
@@ -228,13 +254,7 @@ test("Plow keeps ExecuteOrdersTab in loading state until initial fulfillment che
       }),
   );
 
-  act(() => {
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <Plow />
-      </QueryClientProvider>,
-    );
-  });
+  renderPlow();
   await settle();
 
   // While multicall is pending, fulfilled orders must not flash in the table
@@ -253,4 +273,131 @@ test("Plow keeps ExecuteOrdersTab in loading state until initial fulfillment che
   expect(container.textContent).toContain("0x3333...3333");
   expect(container.textContent).not.toContain("0x1111...1111");
   expect(container.textContent).not.toContain("0x2222...2222");
+});
+
+test("Plow disables simulation during post-execution refresh, avoids duplicate refetch, and removes newly fulfilled order", async () => {
+  renderPlow();
+  await settle();
+
+  // Simulate all -> enables Execute button on the active order
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+
+  // Defer the post-execution fulfillment refetch
+  let resolveRefresh!: (value: unknown) => void;
+  fixture.multicall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveRefresh = resolve;
+      }),
+  );
+
+  // Execute the active order and trigger confirmed receipt callback
+  await act(async () => {
+    findButton("Execute").click();
+  });
+  await act(async () => {
+    fixture.txSuccessCallback?.({ logs: [] });
+  });
+  await settle();
+
+  // Exactly 1 initial multicall + 1 refresh multicall (no duplicate refetch)
+  expect(fixture.multicall).toHaveBeenCalledTimes(2);
+
+  // During the in-flight refresh, Resimulate All is disabled and cannot simulate the just-fulfilled order
+  const resimulateAllBtn = findButton("Resimulate All");
+  expect(resimulateAllBtn.disabled).toBe(true);
+  await act(async () => {
+    resimulateAllBtn.click();
+  });
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+
+  // Resolve refresh with the executed order now marked maxUint256 (fulfilled)
+  await act(async () => {
+    resolveRefresh([
+      { status: "success", result: maxUint256 },
+      { status: "success", result: 10_000_000n },
+      { status: "success", result: maxUint256 },
+    ]);
+  });
+  await settle();
+
+  // Newly fulfilled order is now excluded from the table
+  expect(container.textContent).not.toContain("0x3333...3333");
+  expect(container.textContent).toContain("No active requisitions found");
+});
+
+test("Plow avoids spinner flash on candidate changes and never resurrects previously confirmed fulfilled orders on RPC failure", async () => {
+  renderPlow();
+  await settle();
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(container.textContent).not.toContain("0x1111...1111");
+
+  // A new order is published (candidateKey changes) and the new fulfillment read is pending
+  let resolveCandidateRefresh!: (value: unknown) => void;
+  fixture.multicall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveCandidateRefresh = resolve;
+      }),
+  );
+  fixture.orders = [...fixture.orders, makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  renderPlow();
+  await settle();
+
+  // Table remains rendered (no "Loading orders..." flash) while simulation is disabled during fetch
+  expect(container.textContent).not.toContain("Loading orders...");
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(findButton("Simulate all transactions").disabled).toBe(true);
+
+  // Even if the new multicall fails completely (and fallback eth_call rejects), confirmed fulfilled orders stay excluded
+  await act(async () => {
+    resolveCandidateRefresh([
+      { status: "failure", error: new Error("rpc down") },
+      { status: "failure", error: new Error("rpc down") },
+      { status: "failure", error: new Error("rpc down") },
+      { status: "failure", error: new Error("rpc down") },
+    ]);
+  });
+  await settle();
+
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(container.textContent).not.toContain("0x2222...2222");
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(container.textContent).toContain("0x4444...4444");
+  expect(findButton("Simulate all transactions").disabled).toBe(false);
+});
+
+test("Plow does not stick in loading when publicClient is unavailable and isolates fulfillment across chain switches", async () => {
+  fixture.hasPublicClient = false;
+  renderPlow();
+  await settle();
+
+  // Without publicClient, query is disabled (not stuck in loading) and fails open
+  expect(container.textContent).not.toContain("Loading orders...");
+  expect(container.textContent).toContain("0x1111...1111");
+
+  // Re-enable publicClient on chain 8453 -> confirms 0x1111 and 0x2222 fulfilled
+  fixture.hasPublicClient = true;
+  renderPlow();
+  await settle();
+  expect(container.textContent).not.toContain("0x1111...1111");
+
+  // Switch to another chainId where 0x1111 is NOT fulfilled -> prior chain's fulfilled set must not leak
+  fixture.chainId = 1337;
+  fixture.multicall.mockResolvedValueOnce([
+    { status: "success", result: 0n },
+    { status: "success", result: 0n },
+    { status: "success", result: 0n },
+  ]);
+  renderPlow();
+  await settle();
+
+  expect(container.textContent).toContain("0x1111...1111");
+  expect(container.textContent).toContain("0x2222...2222");
+  expect(container.textContent).toContain("0x3333...3333");
 });

@@ -82,20 +82,17 @@ export function Plow() {
   const { mainToken, nativeToken } = useTokenData();
   const temperatures = useScaledTemperature();
 
-  const { isLoading: requisitionsLoading, ...requisitionsQuery } = useTractorPublishedRequisitions(
-    undefined,
-    "sowBlueprintv0" as const,
-  );
+  const {
+    isLoading: requisitionsLoading,
+    isFetching: requisitionsFetching,
+    ...requisitionsQuery
+  } = useTractorPublishedRequisitions(undefined, "sowBlueprintv0" as const);
   const sowRequisitions = requisitionsQuery.data?.sowBlueprintv0 ?? EMPTY_REQUISITIONS;
   const {
     fulfilledHashes,
     isLoading: fulfillmentLoading,
-    refetch: refetchFulfillment,
+    isFetching: fulfillmentFetching,
   } = useSowOrderFulfillment(sowRequisitions);
-
-  const handleRefetchOrders = useCallback(() => {
-    void Promise.all([requisitionsQuery.refetch(), refetchFulfillment()]);
-  }, [requisitionsQuery.refetch, refetchFulfillment]);
 
   // Filter logic for Sow orders
   const filterOrders = useCallback(
@@ -244,6 +241,7 @@ export function Plow() {
       <ExecuteOrdersTab
         orders={sowRequisitions}
         isLoading={requisitionsLoading || fulfillmentLoading}
+        isRefreshing={Boolean(requisitionsFetching || fulfillmentFetching)}
         columns={columns}
         filterOrders={filterOrders}
         calculateProfit={calculateOrderProfit}
@@ -253,7 +251,7 @@ export function Plow() {
         emptyStateMessage="No active requisitions found"
         instructionText="Select Soil Orders to Simulate and execute for a tip."
         onRowClick={handlePlow}
-        refetchOrders={handleRefetchOrders}
+        refetchOrders={requisitionsQuery.refetch}
       />
 
       <PlowDetails

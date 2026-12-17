@@ -40,6 +40,7 @@ export interface ExecuteOrdersTabProps<T extends BaseOrderType> {
   // Data and loading
   orders: T[];
   isLoading: boolean;
+  isRefreshing?: boolean;
 
   // Table configuration
   columns: ColumnConfig<T>[];
@@ -104,6 +105,7 @@ const extractErrorMessage = (error: unknown): string => {
 export function ExecuteOrdersTab<T extends BaseOrderType>({
   orders,
   isLoading: ordersLoading,
+  isRefreshing = false,
   columns,
   filterOrders,
   calculateProfit,
@@ -241,7 +243,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
   // Simulate all orders
   const handleSimulateAll = useCallback(async () => {
-    if (!protocolAddress || !publicClient || !address || simulatingAll || simulatingReq || pendingExecution.current)
+    if (
+      !protocolAddress ||
+      !publicClient ||
+      !address ||
+      isRefreshing ||
+      simulatingAll ||
+      simulatingReq ||
+      pendingExecution.current
+    )
       return;
     setSimulatingAll(true);
     // An explicitly requested fresh pass can retry recurring orders next Season.
@@ -332,12 +342,20 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     } finally {
       setSimulatingAll(false);
     }
-  }, [protocolAddress, publicClient, filteredOrders, address, simulatingAll, simulatingReq]);
+  }, [protocolAddress, publicClient, filteredOrders, address, isRefreshing, simulatingAll, simulatingReq]);
 
   // Simulate individual order
   const handleSimulate = useCallback(
     async (order: T) => {
-      if (!protocolAddress || !publicClient || !address || simulatingAll || simulatingReq || pendingExecution.current)
+      if (
+        !protocolAddress ||
+        !publicClient ||
+        !address ||
+        isRefreshing ||
+        simulatingAll ||
+        simulatingReq ||
+        pendingExecution.current
+      )
         return;
       setSimulatingReq(order.requisition.blueprintHash);
 
@@ -404,13 +422,14 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
         setSimulatingReq(null);
       }
     },
-    [protocolAddress, publicClient, address, simulatingAll, simulatingReq],
+    [protocolAddress, publicClient, address, isRefreshing, simulatingAll, simulatingReq],
   );
 
   // Execute order
   const handleExecute = useCallback(
     async (order: T) => {
-      if (!protocolAddress || !address || pendingExecution.current || simulatingAll || simulatingReq) return;
+      if (!protocolAddress || !address || isRefreshing || pendingExecution.current || simulatingAll || simulatingReq)
+        return;
       const pending = { hash: order.requisition.blueprintHash, chainId, diamond: protocolAddress };
       pendingExecution.current = pending;
       setExecutingReq(order.requisition.blueprintHash);
@@ -443,6 +462,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
       chainId,
       writeWithEstimateGas,
       setSubmitting,
+      isRefreshing,
       simulatingAll,
       simulatingReq,
       failExecution,
@@ -518,6 +538,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
                     }}
                     disabled={
                       !address ||
+                      isRefreshing ||
                       !!simulatingReq ||
                       simulatingAll ||
                       !!executingReq ||
@@ -634,11 +655,18 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           <Button
             rounded="full"
             className={`flex-1 ${
-              simulatingAll || sortedOrders.length === 0
+              simulatingAll || isRefreshing || sortedOrders.length === 0
                 ? "bg-pinto-gray-2 text-pinto-gray-4"
                 : "bg-pinto-green-4 text-white"
             }`}
-            disabled={!address || simulatingAll || !!simulatingReq || !!executingReq || sortedOrders.length === 0}
+            disabled={
+              !address ||
+              isRefreshing ||
+              simulatingAll ||
+              !!simulatingReq ||
+              !!executingReq ||
+              sortedOrders.length === 0
+            }
             onClick={handleSimulateAll}
           >
             {simulatingAll ? (

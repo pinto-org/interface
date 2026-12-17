@@ -1,13 +1,16 @@
 import { sowBlueprintv0ABI } from "@/constants/abi/SowBlueprintv0ABI";
 import { sowOrderProgress } from "@/utils/tractorDisplay";
-import type { PublicClient } from "viem";
+import { type PublicClient, decodeFunctionResult, encodeFunctionData } from "viem";
 import { type TractorRequisitionEvent, tractorBlueprintTarget } from "../core";
 import type { SowBlueprintData } from "./tractor-sow-types";
+
+const FALLBACK_CONCURRENCY = 8;
 
 /**
  * Determines whether a Sow blueprint order can no longer execute because it has
  * already completed (sentinel maxUint256) or its remaining Pinto is below its
- * per-season minimum (which reverts with "Sow order already fulfilled" on-chain).
+ * per-season minimum (which reverts on-chain with "Sow order already fulfilled"
+ * or "Field: Soil Slippage").
  */
 export function isSowOrderFulfilled(
   totalAmountToSow: bigint,
@@ -27,6 +30,53 @@ type FulfillmentTarget = {
   totalAmountToSow: bigint;
   minAmountToSowPerSeason: bigint;
 };
+
+type FulfillmentReadResult = { status: "success"; result: bigint } | { status: "failure" };
+
+async function readPintosLeftUnbatched(
+  publicClient: PublicClient,
+  targets: readonly FulfillmentTarget[],
+): Promise<FulfillmentReadResult[]> {
+  const results: FulfillmentReadResult[] = new Array(targets.length).fill({ status: "failure" });
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (nextIndex < targets.length) {
+      const i = nextIndex++;
+      const item = targets[i];
+      try {
+        const data = encodeFunctionData({
+          abi: sowBlueprintv0ABI,
+          functionName: "getPintosLeftToSow",
+          args: [item.hash],
+        });
+        // Explicitly disable viem's client-level batch.multicall so fallback calls
+        // execute as direct eth_call requests instead of re-entering Multicall3.
+        const response = await publicClient.call({
+          to: item.target,
+          data,
+          batch: false,
+        });
+        if (!response.data || response.data === "0x") {
+          results[i] = { status: "failure" };
+          continue;
+        }
+        const decoded = decodeFunctionResult({
+          abi: sowBlueprintv0ABI,
+          functionName: "getPintosLeftToSow",
+          data: response.data,
+        });
+        results[i] = typeof decoded === "bigint" ? { status: "success", result: decoded } : { status: "failure" };
+      } catch {
+        results[i] = { status: "failure" };
+      }
+    }
+  };
+
+  const workerCount = Math.min(FALLBACK_CONCURRENCY, targets.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
+}
 
 /**
  * Batch-reads on-chain `getPintosLeftToSow(blueprintHash)` against each order's
@@ -69,7 +119,7 @@ export async function fetchFulfilledSowOrderHashes(
     args: [item.hash] as const,
   }));
 
-  let results: Array<{ status: "success"; result: bigint } | { status: "failure" }>;
+  let results: FulfillmentReadResult[];
   try {
     const multicallResults = await publicClient.multicall({
       contracts,
@@ -80,14 +130,14 @@ export async function fetchFulfilledSowOrderHashes(
         ? { status: "success", result: entry.result }
         : { status: "failure" },
     );
+    // With allowFailure: true, viem returns per-entry failures on aggregate
+    // Multicall3 RPC errors rather than throwing. Retry directly when every
+    // entry failed so chains/nodes without Multicall3 still filter fulfilled orders.
+    if (results.length !== targets.length || results.every((entry) => entry.status === "failure")) {
+      results = await readPintosLeftUnbatched(publicClient, targets);
+    }
   } catch {
-    // Fallback for chains/nodes without Multicall3 support.
-    const settled = await Promise.allSettled(contracts.map((contract) => publicClient.readContract(contract)));
-    results = settled.map((entry) =>
-      entry.status === "fulfilled" && typeof entry.value === "bigint"
-        ? { status: "success", result: entry.value }
-        : { status: "failure" },
-    );
+    results = await readPintosLeftUnbatched(publicClient, targets);
   }
 
   const fulfilled = new Set<string>();
