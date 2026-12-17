@@ -6,14 +6,15 @@ import { MayArray } from "@/utils/types.generic";
 import { safeJSONStringify } from "@/utils/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { usePublicClient } from "wagmi";
+import { useChainId, usePublicClient } from "wagmi";
 
 export default function useTractorPublishedRequisitions(
   address?: string,
   requisitionType?: MayArray<RequisitionType>,
   enabled: boolean = true,
 ) {
-  const publicClient = usePublicClient();
+  const chainId = useChainId();
+  const publicClient = usePublicClient({ chainId });
   const diamond = useProtocolAddress();
 
   // Create a stable reference for the requisitionType to prevent unnecessary re-renders.
@@ -29,7 +30,7 @@ export default function useTractorPublishedRequisitions(
   );
 
   return useQuery({
-    queryKey: queryKeys.tractor.tractorEvents,
+    queryKey: [...queryKeys.tractor.tractorEvents, chainId, diamond],
     queryFn: async () => {
       if (!publicClient || !diamond) return undefined;
       const [latestBlock, data] = await Promise.all([
@@ -40,7 +41,7 @@ export default function useTractorPublishedRequisitions(
       return { data, latestBlock };
     },
     select: selectRequisitionType,
-    enabled,
+    enabled: Boolean(enabled && publicClient && diamond),
     ...defaultQuerySettingsMedium,
   });
 }

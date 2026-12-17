@@ -170,7 +170,8 @@ test("confirmation keeps the captured chain after a wallet network switch", asyn
   act(() => root.render(<ExecuteOrdersTab orders={orders} isLoading={false} columns={[]} />));
   expect(fixture.options.confirmationChainId).toBe(1337);
   confirm();
-  expect(rowButton().textContent).toBe("Executed");
+  expect(rowButton().textContent).toBe("Simulate");
+  expect(rowButton().disabled).toBe(false);
   expect(fixture.refresh.mock.calls[0][1]).toBe(1337);
 });
 test("a wallet switch while the write is pending cannot retarget the submission chain", async () => {
@@ -190,7 +191,9 @@ test("a wallet switch while the write is pending cannot retarget the submission 
   expect(rowButton().disabled).toBe(true);
   await act(async () => release(receipt.transactionHash));
   confirm();
-  expect(rowButton().textContent).toBe("Executed");
+  expect(rowButton().textContent).toBe("Simulate");
+  expect(rowButton().disabled).toBe(false);
+  expect(fixture.refresh.mock.calls[0][1]).toBe(1337);
 });
 test("a confirmation failure remains retryable and never marks the order executed", async () => {
   await click();

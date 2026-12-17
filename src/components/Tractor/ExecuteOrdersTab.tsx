@@ -15,7 +15,7 @@ import { cn } from "@/utils/utils";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData, parseEventLogs } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
@@ -40,6 +40,7 @@ export interface ExecuteOrdersTabProps<T extends BaseOrderType> {
   // Data and loading
   orders: T[];
   isLoading: boolean;
+  isRefreshing?: boolean;
 
   // Table configuration
   columns: ColumnConfig<T>[];
@@ -104,6 +105,7 @@ const extractErrorMessage = (error: unknown): string => {
 export function ExecuteOrdersTab<T extends BaseOrderType>({
   orders,
   isLoading: ordersLoading,
+  isRefreshing = false,
   columns,
   filterOrders,
   calculateProfit,
@@ -143,11 +145,22 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
   // wallet signature so even an immediate receipt is attributed to its order.
   const pendingExecution = useRef<{ hash: string; chainId: number; diamond: `0x${string}` } | null>(null);
 
+  const currentScopeRef = useRef<{ chainId: number; protocolAddress: `0x${string}` | undefined }>({
+    chainId,
+    protocolAddress,
+  });
+  const scopeGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+
   const failExecution = useCallback((error: unknown) => {
     const pending = pendingExecution.current;
     if (!pending) return;
     pendingExecution.current = null;
     setExecutingReq(null);
+    const scopeMatches =
+      currentScopeRef.current.chainId === pending.chainId &&
+      currentScopeRef.current.protocolAddress?.toLowerCase() === pending.diamond.toLowerCase();
+    if (!scopeMatches) return;
     setFailedSimulations((prev) => new Set(prev).add(pending.hash));
     setSimulationErrors((prev) => new Map(prev).set(pending.hash, extractErrorMessage(error)));
   }, []);
@@ -173,7 +186,12 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
       if (!receipt || !pending) return;
       pendingExecution.current = null;
       setExecutingReq(null);
-      setCompletedExecutions((prev) => new Set(prev).add(pending.hash));
+      const scopeMatches =
+        currentScopeRef.current.chainId === pending.chainId &&
+        currentScopeRef.current.protocolAddress?.toLowerCase() === pending.diamond.toLowerCase();
+      if (scopeMatches) {
+        setCompletedExecutions((prev) => new Set(prev).add(pending.hash));
+      }
       refetchOrders?.();
       // A Tractor execution changes more than the order: Sow consumes Soil and
       // creates Pods, and both order types change deposits and operator balances.
@@ -190,6 +208,44 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     if (!filterOrders) return orders;
     return filterOrders(orders);
   }, [orders, filterOrders]);
+
+  const currentFilteredHashes = useMemo(
+    () => new Set(filteredOrders.map((order) => order.requisition.blueprintHash.toLowerCase())),
+    [filteredOrders],
+  );
+
+  // Keep latest eligible hashes, (chainId, protocolAddress), scope generation,
+  // and mount state in refs so in-flight simulations skip removed orders and
+  // stop cleanly on chain switch (including A -> B -> A) or unmount.
+  const currentFilteredHashesRef = useRef<Set<string>>(currentFilteredHashes);
+
+  useLayoutEffect(() => {
+    currentFilteredHashesRef.current = currentFilteredHashes;
+    if (currentScopeRef.current.chainId !== chainId || currentScopeRef.current.protocolAddress !== protocolAddress) {
+      scopeGenerationRef.current += 1;
+      currentScopeRef.current = { chainId, protocolAddress };
+    }
+  }, [currentFilteredHashes, chainId, protocolAddress]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Reset simulation and execution previews whenever the active chain or diamond
+  // changes so a simulation from one chain cannot enable Execute on another.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally reset preview state on scope changes
+  useEffect(() => {
+    setGasEstimates(new Map());
+    setSuccessfulSimulations(new Set());
+    setFailedSimulations(new Set());
+    setSimulationErrors(new Map());
+    setCompletedExecutions(new Set());
+    setHasSimulatedAll(false);
+    setSortingEnabled(false);
+  }, [chainId, protocolAddress]);
 
   // Helper function for profit calculation
   const calculateOrderProfit = useCallback(
@@ -241,7 +297,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
   // Simulate all orders
   const handleSimulateAll = useCallback(async () => {
-    if (!protocolAddress || !publicClient || !address || simulatingAll || simulatingReq || pendingExecution.current)
+    if (
+      !protocolAddress ||
+      !publicClient ||
+      !address ||
+      isRefreshing ||
+      simulatingAll ||
+      simulatingReq ||
+      pendingExecution.current
+    )
       return;
     setSimulatingAll(true);
     // An explicitly requested fresh pass can retry recurring orders next Season.
@@ -249,8 +313,27 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     setSuccessfulSimulations(new Set());
     setGasEstimates(new Map());
 
+    const runChainId = chainId;
+    const runProtocolAddress = protocolAddress;
+    const runGeneration = scopeGenerationRef.current;
+    const isScopeValid = () =>
+      mountedRef.current &&
+      scopeGenerationRef.current === runGeneration &&
+      currentScopeRef.current.chainId === runChainId &&
+      currentScopeRef.current.protocolAddress === runProtocolAddress;
+    let scopeChanged = false;
+
     try {
       for (const order of filteredOrders) {
+        if (!isScopeValid()) {
+          scopeChanged = true;
+          break;
+        }
+        const orderHashLower = order.requisition.blueprintHash.toLowerCase();
+        if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+          continue;
+        }
+
         setSimulatingReq(order.requisition.blueprintHash);
 
         // Clear previous states
@@ -296,6 +379,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             args: [prepared as never, "0x"] as const,
           });
 
+          if (!isScopeValid()) {
+            scopeChanged = true;
+            break;
+          }
+          if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+            setSimulatingReq(null);
+            continue;
+          }
+
           const gasEstimate = await publicClient.estimateContractGas({
             account: address,
             address: protocolAddress,
@@ -303,6 +395,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             functionName: "tractor",
             args: [prepared as never, "0x"] as const,
           });
+
+          if (!isScopeValid()) {
+            scopeChanged = true;
+            break;
+          }
+          if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+            setSimulatingReq(null);
+            continue;
+          }
 
           setGasEstimates((prev) => {
             const next = new Map(prev);
@@ -312,33 +413,67 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
           setSuccessfulSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
         } catch (error) {
-          setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
-          const errorMsg = extractErrorMessage(error);
-          setSimulationErrors((prev) => {
-            const next = new Map(prev);
-            next.set(order.requisition.blueprintHash, errorMsg);
-            return next;
-          });
+          if (!isScopeValid()) {
+            scopeChanged = true;
+            break;
+          }
+          if (currentFilteredHashesRef.current.has(orderHashLower)) {
+            setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
+            const errorMsg = extractErrorMessage(error);
+            setSimulationErrors((prev) => {
+              const next = new Map(prev);
+              next.set(order.requisition.blueprintHash, errorMsg);
+              return next;
+            });
+          }
         }
-        setSimulatingReq(null);
+        if (mountedRef.current) {
+          setSimulatingReq(null);
+        }
       }
 
-      toast.success("Completed simulating all orders");
-      setSortingEnabled(true);
-      setHasSimulatedAll(true);
+      if (!scopeChanged && isScopeValid()) {
+        toast.success("Completed simulating all orders");
+        setSortingEnabled(true);
+        setHasSimulatedAll(true);
+      }
     } catch (error) {
-      console.error("Failed during simulate all:", error);
-      toast.error("Failed to simulate all orders");
+      if (isScopeValid()) {
+        console.error("Failed during simulate all:", error);
+        toast.error("Failed to simulate all orders");
+      }
     } finally {
-      setSimulatingAll(false);
+      if (mountedRef.current) {
+        setSimulatingReq(null);
+        setSimulatingAll(false);
+      }
     }
-  }, [protocolAddress, publicClient, filteredOrders, address, simulatingAll, simulatingReq]);
+  }, [protocolAddress, chainId, publicClient, filteredOrders, address, isRefreshing, simulatingAll, simulatingReq]);
 
   // Simulate individual order
   const handleSimulate = useCallback(
     async (order: T) => {
-      if (!protocolAddress || !publicClient || !address || simulatingAll || simulatingReq || pendingExecution.current)
+      if (
+        !protocolAddress ||
+        !publicClient ||
+        !address ||
+        isRefreshing ||
+        simulatingAll ||
+        simulatingReq ||
+        pendingExecution.current
+      )
         return;
+      const runChainId = chainId;
+      const runProtocolAddress = protocolAddress;
+      const runGeneration = scopeGenerationRef.current;
+      const orderHashLower = order.requisition.blueprintHash.toLowerCase();
+      const isOrderStillValid = () =>
+        mountedRef.current &&
+        scopeGenerationRef.current === runGeneration &&
+        currentScopeRef.current.chainId === runChainId &&
+        currentScopeRef.current.protocolAddress === runProtocolAddress &&
+        currentFilteredHashesRef.current.has(orderHashLower);
+
       setSimulatingReq(order.requisition.blueprintHash);
 
       // Clear previous states
@@ -374,6 +509,8 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           args: [prepared as never, "0x"] as const,
         });
 
+        if (!isOrderStillValid()) return;
+
         const gasEstimate = await publicClient.estimateContractGas({
           account: address,
           address: protocolAddress,
@@ -381,6 +518,8 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           functionName: "tractor",
           args: [prepared as never, "0x"] as const,
         });
+
+        if (!isOrderStillValid()) return;
 
         setGasEstimates((prev) => {
           const next = new Map(prev);
@@ -391,6 +530,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
         toast.success("Simulation successful");
         setSuccessfulSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
       } catch (error) {
+        if (!isOrderStillValid()) return;
         toast.error(`Simulation failed: ${extractErrorMessage(error)}`);
         setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
 
@@ -401,16 +541,19 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           return next;
         });
       } finally {
-        setSimulatingReq(null);
+        if (mountedRef.current) {
+          setSimulatingReq(null);
+        }
       }
     },
-    [protocolAddress, publicClient, address, simulatingAll, simulatingReq],
+    [protocolAddress, chainId, publicClient, address, isRefreshing, simulatingAll, simulatingReq],
   );
 
   // Execute order
   const handleExecute = useCallback(
     async (order: T) => {
-      if (!protocolAddress || !address || pendingExecution.current || simulatingAll || simulatingReq) return;
+      if (!protocolAddress || !address || isRefreshing || pendingExecution.current || simulatingAll || simulatingReq)
+        return;
       const pending = { hash: order.requisition.blueprintHash, chainId, diamond: protocolAddress };
       pendingExecution.current = pending;
       setExecutingReq(order.requisition.blueprintHash);
@@ -443,6 +586,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
       chainId,
       writeWithEstimateGas,
       setSubmitting,
+      isRefreshing,
       simulatingAll,
       simulatingReq,
       failExecution,
@@ -518,6 +662,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
                     }}
                     disabled={
                       !address ||
+                      isRefreshing ||
                       !!simulatingReq ||
                       simulatingAll ||
                       !!executingReq ||
@@ -634,11 +779,18 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           <Button
             rounded="full"
             className={`flex-1 ${
-              simulatingAll || sortedOrders.length === 0
+              simulatingAll || isRefreshing || sortedOrders.length === 0
                 ? "bg-pinto-gray-2 text-pinto-gray-4"
                 : "bg-pinto-green-4 text-white"
             }`}
-            disabled={!address || simulatingAll || !!simulatingReq || !!executingReq || sortedOrders.length === 0}
+            disabled={
+              !address ||
+              isRefreshing ||
+              simulatingAll ||
+              !!simulatingReq ||
+              !!executingReq ||
+              sortedOrders.length === 0
+            }
             onClick={handleSimulateAll}
           >
             {simulatingAll ? (
