@@ -67,17 +67,17 @@ afterEach(() => {
   container.remove();
 });
 
-test("valid Pinto capacity enables the form; tips and excessive amounts disable it", async () => {
+test("valid Pinto capacity enables the form; unaffordable tips and excessive amounts disable it", async () => {
   render();
   await settle();
   expect(ready()).toBe(true);
   expect(container.querySelector("span")!.textContent).toBe("9.769837");
   render({ total: "10", minimum: "10" });
   expect(ready()).toBe(false);
-  render({ total: "9", minimum: "1" });
-  expect(ready()).toBe(false); // nine tips
-  render({ total: "9", minimum: "9" });
-  expect(ready()).toBe(true);
+  render({ total: "9", minimum: "9", tip: "1" });
+  expect(ready()).toBe(false); // min fill + tip = 10 > 9.969837
+  render({ total: "9", minimum: "1", tip: "1" });
+  expect(ready()).toBe(true); // total <= 9.969837 and min fill + tip = 2 <= 9.969837
 });
 test("a failed refresh cannot retain funding approval from cached success", async () => {
   render();
@@ -102,14 +102,28 @@ test("lowering an unaffordable tip restores funding approval", async () => {
   expect(ready()).toBe(true);
   expect(container.querySelector("span")!.textContent).toBe("0.5");
 });
-test("slider's default-minimum endpoint includes all execution tips", async () => {
+test("slider endpoint matches funding approval and allows increasing tip on large orders", async () => {
   state.quote.mockResolvedValue({ pintos: 100_000_000n, blockNumber: 123n, sources: [] });
-  render({ total: "96", minimum: "25", tip: "1" });
+  render({ total: "99", minimum: "25", tip: "1" });
   await settle();
   expect(ready()).toBe(true);
-  expect(container.querySelector("span")!.textContent).toBe("96");
-  render({ total: "96.000001", minimum: "25", tip: "1" });
+  expect(container.querySelector("span")!.textContent).toBe("100");
+  // Increasing tip while total <= capacity and min + tip <= capacity stays enabled and within slider max
+  render({ total: "99", minimum: "25", tip: "20" });
+  expect(ready()).toBe(true);
+  expect(container.querySelector("span")!.textContent).toBe("100");
+  // Exceeding total capacity or making min + tip exceed capacity disables the form with accurate messaging
+  render({ total: "100.000001", minimum: "25", tip: "1" });
   expect(ready()).toBe(false);
+  expect(container.querySelector("output")!.textContent).toContain("Total amount exceeds");
+  render({ total: "99", minimum: "25", tip: "76" });
+  expect(ready()).toBe(false);
+  expect(container.querySelector("span")!.textContent).toBe("24");
+  expect(container.querySelector("output")!.textContent).toContain("Minimum fill plus operator tip exceeds");
+  // Unparseable/negative tip shows a validation message rather than claiming total exceeds capacity
+  render({ total: "50", minimum: "25", tip: "-1" });
+  expect(ready()).toBe(false);
+  expect(container.querySelector("output")!.textContent).toContain("valid minimum fill and non-negative operator tip");
 });
 test("account switches discard old capacity and late responses cannot approve the new account", async () => {
   let resolveOld!: (value: any) => void;

@@ -57,12 +57,23 @@ export default function useSowOrderCapacity(
   // Never reuse successful data after a failed refresh or while changing context.
   const ready = active && !query.isFetching && !query.isError && query.data !== undefined;
   const gross = ready ? query.data?.pintos : undefined;
-  const reward = parseSowPinto(tip) ?? 0n;
-  // Both main forms reset minSoil to min(total, 25 Pinto) when amount changes.
-  // Reserve all fills at that cap, not just one tip, for the slider endpoint.
+  const parsedTotal = parseSowPinto(total);
+  const parsedMin = parseSowPinto(minimum);
+  const parsedTip = parseSowPinto(tip);
+  const reward = parsedTip ?? 0n;
   const max = gross === undefined ? undefined : maxSowFundedAmount(gross, SOW_FORM_MINIMUM_CAP, reward);
   const funded = gross !== undefined && checkSowFunding(gross, total, minimum, tip);
-  const hasAmount = (parseSowPinto(total) ?? 0n) > 0n;
+  const hasAmount = (parsedTotal ?? 0n) > 0n;
+  const invalidMinOrTip = parsedMin === undefined || parsedMin <= 0n || parsedTip === undefined;
+  const minFillExceeds =
+    gross !== undefined &&
+    parsedMin !== undefined &&
+    parsedMin > 0n &&
+    parsedTip !== undefined &&
+    parsedMin + parsedTip > gross;
+  const totalExceeds = gross !== undefined && parsedTotal !== undefined && parsedTotal > gross;
+  const tipReducesFullFill =
+    gross !== undefined && parsedTotal !== undefined && parsedTip !== undefined && parsedTotal + parsedTip > gross;
   return {
     ready,
     canProceed: ready && funded,
@@ -77,7 +88,15 @@ export default function useSowOrderCapacity(
           : gross === 0n
             ? "No withdrawable Pinto in the selected Silo deposits."
             : hasAmount && !funded
-              ? "Total plus reserved operator tips exceeds current withdrawable Pinto."
-              : "Pinto withdrawal value includes Well fees. Tips are reserved for minimum-sized fills; future prices and Soil may change.",
+              ? invalidMinOrTip
+                ? "Enter a valid minimum fill and non-negative operator tip."
+                : minFillExceeds
+                  ? "Minimum fill plus operator tip exceeds current withdrawable Pinto."
+                  : totalExceeds
+                    ? "Total amount exceeds current withdrawable Pinto."
+                    : "Unable to verify funding for this order."
+              : tipReducesFullFill
+                ? "Pinto withdrawal value includes Well fees. Tips are paid per execution from withdrawable Pinto, so this order will sow up to available Pinto minus tips and may partially complete."
+                : "Pinto withdrawal value includes Well fees. Current balance covers at least one minimum fill plus tip; multi-season fills pay a tip per execution and may partially complete if deposits run low.",
   };
 }

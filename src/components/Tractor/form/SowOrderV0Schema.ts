@@ -168,7 +168,7 @@ export const useSowOrderV0Form = (): SowOrderV0Form => {
   const getAreAllFieldsFilled = useCallback(() => {
     const values = form.getValues();
     // Fields that are optional and shouldn't be checked
-    const optionalFields = ["referralCode"];
+    const optionalFields = ["referralCode", "customOperatorTip"];
 
     return Object.keys(values).every((key) => {
       // Skip optional fields
@@ -192,7 +192,7 @@ export const useSowOrderV0Form = (): SowOrderV0Form => {
     // Fields that are auto-populated and shouldn't be shown as missing
     const autoPopulatedFields = ["minSoil", "maxPerSeason", "podLineLength"];
     // Fields that are optional and shouldn't be shown as missing
-    const optionalFields = ["referralCode"];
+    const optionalFields = ["referralCode", "customOperatorTip"];
 
     const missingFields = Object.keys(values).filter((key) => {
       // Skip auto-populated fields

@@ -135,22 +135,35 @@ describe("funding boundaries", () => {
     expect(defaultSowAmounts(".5")).toEqual({ minimum: "0.5", maximum: "0.5" });
     expect(parseSowPinto(".0000001")).toBeUndefined();
   });
-  test("slider maximum reserves every fill tip, including partial last fills", () => {
-    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 1_000_000n)).toBe(96_000_000n);
+  test("slider maximum matches sowFundingRequired exactly across all capacity and tip boundaries", () => {
+    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 1_000_000n)).toBe(100_000_000n);
+    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 76_000_000n)).toBe(24_000_000n);
     expect(maxSowFundedAmount(700_000n, 25_000_000n, 1_000_000n)).toBe(0n);
     expect(maxSowFundedAmount(700_000n, 25_000_000n, 200_000n)).toBe(500_000n);
+    expect(maxSowFundedAmount(53_504_016_508n, 25_000_000n, 6_000_000n)).toBe(53_504_016_508n);
     for (let capacity = 0n; capacity < 200n; capacity++) {
-      for (const tip of [0n, 1n, 7n, 100n]) {
+      for (const tip of [0n, 1n, 7n, 25n, 100n]) {
         const max = maxSowFundedAmount(capacity, 25n, tip);
-        if (max > 0n) expect(sowFundingRequired(max, 25n, tip)).toBeLessThanOrEqual(capacity);
-        expect(sowFundingRequired(max + 1n, 25n, tip)).toBeGreaterThan(capacity);
+        const minAtMax = max < 25n ? max : 25n;
+        if (max > 0n) expect(sowFundingRequired(max, minAtMax, tip)).toBeLessThanOrEqual(capacity);
+        const nextTotal = max + 1n;
+        const minAtNext = nextTotal < 25n ? nextTotal : 25n;
+        expect(sowFundingRequired(nextTotal, minAtNext, tip)).toBeGreaterThan(capacity);
       }
     }
   });
-  test("reserves tips for minimum-sized fills and rounds the fill count upward", () => {
-    expect(sowFundingRequired(1_000_000n, 400_000n, 200_000n)).toBe(1_600_000n);
-    expect(checkSowFunding(1_599_999n, "1", "0.4", "0.2")).toBe(false);
-    expect(checkSowFunding(1_600_000n, "1", "0.4", "0.2")).toBe(true);
+  test("requires total <= capacity and at least one minimum fill plus tip, allowing tip increases on large orders", () => {
+    expect(sowFundingRequired(1_000_000n, 400_000n, 200_000n)).toBe(1_000_000n);
+    expect(sowFundingRequired(1_000_000n, 900_000n, 200_000n)).toBe(1_100_000n);
+    expect(checkSowFunding(1_099_999n, "1", "0.9", "0.2")).toBe(false);
+    expect(checkSowFunding(1_100_000n, "1", "0.9", "0.2")).toBe(true);
+    // Regression: editing a 53,498 PINTO order (min 25 PINTO) to raise tip from 6 to 20 PINTO
+    // must remain fundable when withdrawable Pinto covers both total and (min + tip).
+    expect(checkSowFunding(53_504_016_508n, "53,498.016508", "25", "6")).toBe(true);
+    expect(checkSowFunding(53_504_016_508n, "53,498.016508", "25", "20")).toBe(true);
+    expect(checkSowFunding(66_063_604_490n, "53,498.016508", "25", "20")).toBe(true);
+    // Still blocks when a single minimum-sized fill + tip cannot be funded.
+    expect(checkSowFunding(53_504_016_508n, "53,498.016508", "25", "53,480")).toBe(false);
   });
   test("integer comparisons stay exact above JavaScript's safe integer range", () => {
     expect(checkSowFunding(9_007_199_254_740_993n, "9007199254.740992", "9007199254.740992", "0.000001")).toBe(true);

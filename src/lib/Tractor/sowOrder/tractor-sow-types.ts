@@ -73,6 +73,7 @@ export interface OrderbookEntry extends Omit<TractorRequisitionEvent, "decodedDa
   minTemp: TokenValue;
   withdrawalPlan?: WithdrawalPlan;
   isComplete?: boolean;
+  progressUnknown?: boolean;
   referralAddress?: `0x${string}`; // Optional referral address for referralV0 blueprints
 }
 

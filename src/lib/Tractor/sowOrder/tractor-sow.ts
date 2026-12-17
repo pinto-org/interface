@@ -782,7 +782,7 @@ export async function loadOrderbookData(
           );
           orderbookData.push({
             ...requisition,
-            pintosLeftToSow: TokenValue.ZERO,
+            pintosLeftToSow: finalPintosLeft,
             totalAvailablePinto: TokenValue.ZERO,
             currentlySowable: TokenValue.ZERO,
             amountSowableNextSeason: TokenValue.ZERO,
@@ -814,6 +814,7 @@ export async function loadOrderbookData(
         orderbookData.push({
           ...requisition,
           pintosLeftToSow: TokenValue.ZERO,
+          progressUnknown: true,
           totalAvailablePinto: TokenValue.ZERO,
           currentlySowable: TokenValue.ZERO,
           amountSowableNextSeason: TokenValue.ZERO,

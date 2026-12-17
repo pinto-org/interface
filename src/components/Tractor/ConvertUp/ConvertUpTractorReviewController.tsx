@@ -80,11 +80,6 @@ const ConvertUpTractorReviewController = ({
         // First time going to Custom: store original state
         previousPresetRef.current = operatorTipPreset;
         originalTipRef.current = form.getValues("customOperatorTip") ?? null;
-      } else {
-        // Re-entering Custom: reset tip to original + cache current state for cancel
-        if (originalTipRef.current) {
-          form.setValue("customOperatorTip", originalTipRef.current);
-        }
       }
       setDraftState(true);
     } else {
@@ -94,10 +89,6 @@ const ConvertUpTractorReviewController = ({
     }
 
     setOperatorTipPreset(preset);
-
-    // if (preset === "Custom") {
-    //   setFormStep(ConvertUpTractorOrderFormStep.OPERATOR_TIP);
-    // }
   };
 
   const handleBack = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -228,6 +219,7 @@ const ConvertUpTractorReviewController = ({
                   averageTipPaid={averageTipPaid}
                   preset={operatorTipPreset}
                   setPreset={handleSetOperatorTipPreset}
+                  allowZero
                 />
                 <ConvertUpEstimatedTipPaid />
               </Col>

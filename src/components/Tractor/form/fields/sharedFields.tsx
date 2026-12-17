@@ -28,7 +28,7 @@ import {
   Pencil1Icon,
   TargetIcon,
 } from "@radix-ui/react-icons";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 const empty = [];
@@ -216,9 +216,17 @@ export interface OperatorTipFormFieldProps {
   averageTipPaid: number;
   preset: keyof typeof OperatorTipPresets;
   setPreset: (preset: keyof typeof OperatorTipPresets) => void;
+  allowZero?: boolean;
+  onEditingChange?: (editing: boolean) => void;
 }
 
-export const OperatorTipFormField = ({ averageTipPaid, preset, setPreset }: OperatorTipFormFieldProps) => {
+export const OperatorTipFormField = ({
+  averageTipPaid,
+  preset,
+  setPreset,
+  allowZero = false,
+  onEditingChange,
+}: OperatorTipFormFieldProps) => {
   return (
     <Row className="w-full justify-between">
       <Row className="pinto-sm-light text-pinto-secondary gap-1">
@@ -232,6 +240,8 @@ export const OperatorTipFormField = ({ averageTipPaid, preset, setPreset }: Oper
         averageTipPaid={averageTipPaid}
         selectedPreset={preset}
         setSelectedPreset={setPreset}
+        allowZero={allowZero}
+        onEditingChange={onEditingChange}
       />
     </Row>
   );
@@ -265,7 +275,12 @@ export const getTractorOperatorTipAmountFromPreset = (
         return undefined;
       }
 
-      return TV.fromHuman(customAmount, mainTokenDecimals);
+      const clean = customAmount.replace(/,/g, "");
+      if (!clean) {
+        return undefined;
+      }
+
+      return TV.fromHuman(clean, mainTokenDecimals);
     }
   }
 
@@ -274,24 +289,35 @@ export const getTractorOperatorTipAmountFromPreset = (
 
 const InlineTipFormField = ({
   averageTipPaid,
+  allowZero = false,
   onReset,
   onConfirm,
 }: {
   averageTipPaid: number;
+  allowZero?: boolean;
   onReset: () => void;
   onConfirm: (str: string) => void;
 }) => {
   const ctx = useFormContext<{ customOperatorTip?: string }>();
   const mainToken = useMainToken();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [value, setValue] = useState<string>(ctx.getValues("customOperatorTip") ?? "");
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, []);
 
   const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const cleaned = sanitizeNumericInputValue(e.target.value, mainToken.decimals, false, MAX_INPUT_VALUE);
     setValue(cleaned.str);
   };
 
-  const invalidValue = sanitizeNumericInputValue(value, mainToken.decimals, false, MAX_INPUT_VALUE).nonAmount;
+  const sanitized = sanitizeNumericInputValue(value, mainToken.decimals, false, MAX_INPUT_VALUE);
+  const invalidValue = sanitized.nonAmount || (!allowZero && sanitized.tv.lte(0));
 
   const handleConfirmClick = () => {
     if (invalidValue) {
@@ -300,24 +326,47 @@ const InlineTipFormField = ({
     onConfirm(value);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleConfirmClick();
+    }
+  };
+
   return (
     <Row className="w-full p-2 gap-2 justify-between box-border">
       <Row className="gap-2">
         <div className="shrink-0">{OperatorTipPresets.Custom.icon}</div>
         <Input
+          ref={inputRef}
           {...numericInputProps}
           outlined
           value={value}
           onChange={handleValueChange}
+          onKeyDown={handleKeyDown}
+          aria-label="Custom operator tip amount"
           className="max-w-24 h-10 pointer-events-auto"
           placeholder={averageTipPaid.toFixed(2)}
         />
       </Row>
       <Row>
-        <Button variant="ghost" className="p-2 sm:p-2 h-fit" onClick={handleConfirmClick} disabled={invalidValue}>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Confirm custom tip"
+          className="p-2 sm:p-2 h-fit"
+          onClick={handleConfirmClick}
+          disabled={invalidValue}
+        >
           <CheckIcon className={cn("w-4 h-4 text-pinto-success", invalidValue && "text-pinto-gray-2")} />
         </Button>
-        <Button variant="ghost" className="p-2 sm:p-2 h-fit" onClick={onReset}>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Cancel custom tip"
+          className="p-2 sm:p-2 h-fit"
+          onClick={onReset}
+        >
           <Cross1Icon className="w-4 h-4 text-pinto-error" />
         </Button>
       </Row>
@@ -329,10 +378,14 @@ export const OperatorTipPresetDropdown = ({
   averageTipPaid,
   selectedPreset,
   setSelectedPreset,
+  allowZero = false,
+  onEditingChange,
 }: {
   averageTipPaid: number;
   selectedPreset: TractorOperatorTipStrategy;
   setSelectedPreset: (preset: TractorOperatorTipStrategy) => void;
+  allowZero?: boolean;
+  onEditingChange?: (editing: boolean) => void;
 }) => {
   // Hooks
   const ctx = useFormContext<{ customOperatorTip?: string }>();
@@ -340,9 +393,25 @@ export const OperatorTipPresetDropdown = ({
   const mainToken = useMainToken();
 
   // Local State
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [prevPreset, setPrevPreset] = useState<TractorOperatorTipStrategy | undefined>(undefined);
+
+  // Portal inside an enclosing Radix Dialog so its FocusScope does not steal focus from the inline tip input.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check enclosing dialog when popover open state toggles
+  useEffect(() => {
+    const dialogContent = triggerRef.current?.closest('[role="dialog"]');
+    setPortalContainer(dialogContent instanceof HTMLElement ? dialogContent : null);
+  }, [isOpen]);
+
+  useEffect(() => {
+    onEditingChange?.(isOpen && customOpen);
+    return () => {
+      onEditingChange?.(false);
+    };
+  }, [isOpen, customOpen, onEditingChange]);
 
   // Derived values
   const value =
@@ -353,6 +422,14 @@ export const OperatorTipPresetDropdown = ({
       mainToken.decimals,
     )?.toHuman() ?? "";
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setIsOpen(nextOpen);
+    if (!nextOpen) {
+      setCustomOpen(false);
+      setPrevPreset(undefined);
+    }
+  };
+
   // Toggle on the custom tip input state
   const handleOpenCustom = () => {
     setPrevPreset(selectedPreset);
@@ -361,41 +438,43 @@ export const OperatorTipPresetDropdown = ({
 
   // Set the selected preset to the clicked preset
   const handleOptionClick = (preset: TractorOperatorTipStrategy) => {
-    // If the selected preset is custom, and there is no custom amount, open the custom input
-    // Otherwise, set the selected preset to the clicked preset and close the popover
-    if (preset === "Custom" && !customAmount) {
+    // Open the inline custom input when selecting Custom with no value yet, or clicking Custom while already selected
+    if (preset === "Custom" && (!customAmount || selectedPreset === "Custom")) {
       handleOpenCustom();
       return;
     }
     setSelectedPreset(preset);
-    setIsOpen(false);
-    setCustomOpen(false);
+    handleOpenChange(false);
   };
 
   // Reset the custom tip value to the previous preset
   const handleResetCustom = () => {
+    const targetPreset = prevPreset ?? selectedPreset;
     setPrevPreset(undefined);
-    setSelectedPreset(prevPreset ?? "Normal");
     setCustomOpen(false);
+    if (targetPreset !== selectedPreset) {
+      setSelectedPreset(targetPreset);
+    }
   };
 
   // Set the custom tip value in the form and close the custom input
   const handleConfirmCustom = (customTipValue: string) => {
     // In case an invalid value is entered, treat it the same as a reset
-
-    console.log({ customTipValue });
     if (!customTipValue) {
       handleResetCustom();
       return;
     }
     // re-validate the custom tip value
     const cleaned = sanitizeNumericInputValue(customTipValue, mainToken.decimals, false, MAX_INPUT_VALUE);
+    if (cleaned.nonAmount || (!allowZero && cleaned.tv.lte(0))) {
+      handleResetCustom();
+      return;
+    }
     // set the custom tip value in the form
-    ctx.setValue("customOperatorTip", cleaned.str);
-    // Set the selected preset to custom, reset the cached preset, and close the custom input
+    ctx.setValue("customOperatorTip", cleaned.str, { shouldValidate: true });
+    // Set the selected preset to custom, reset the cached preset, and close the popover
     setSelectedPreset("Custom");
-    setPrevPreset(undefined);
-    setCustomOpen(false);
+    handleOpenChange(false);
   };
 
   const amountsToWithPresets = Object.values(OperatorTipPresets).map((preset) => {
@@ -409,8 +488,8 @@ export const OperatorTipPresetDropdown = ({
   });
 
   return (
-    <Popover modal open={isOpen} onOpenChange={setIsOpen}>
-      <Row className="space-x-2">
+    <Popover modal={!portalContainer} open={isOpen} onOpenChange={handleOpenChange}>
+      <Row className="space-x-2" data-tip-popover-open={isOpen ? "true" : undefined}>
         <Row className="gap-1 flex-nowrap whitespace-nowrap">
           <IconImage src={mainToken.logoURI} size={4} />
           <span className="pinto-sm">
@@ -419,6 +498,8 @@ export const OperatorTipPresetDropdown = ({
         </Row>
         <PopoverTrigger asChild>
           <Button
+            ref={triggerRef}
+            type="button"
             variant="outline"
             className="rounded-full px-2 py-2 sm:px-2 sm:py-2 w-24 flex items-center space-x-2 pinto-sm sm:pinto-sm h-fit border-pinto-gray-2"
           >
@@ -427,11 +508,33 @@ export const OperatorTipPresetDropdown = ({
           </Button>
         </PopoverTrigger>
       </Row>
-      <PopoverContent side="top" align="center" className="w-[14rem] p-0 mr-3 z-[100] pointer-events-auto">
+      <PopoverContent
+        side={portalContainer ? "bottom" : "top"}
+        align={portalContainer ? "end" : "center"}
+        collisionBoundary={portalContainer ?? undefined}
+        collisionPadding={12}
+        container={portalContainer}
+        onEscapeKeyDown={(e) => {
+          e.preventDefault();
+          if (customOpen) {
+            handleResetCustom();
+          } else {
+            handleOpenChange(false);
+          }
+        }}
+        className={cn("w-[14rem] p-0 z-[100] pointer-events-auto", !portalContainer && "mr-3")}
+      >
         <div className="p-3">
           <Row className="gap-1 justify-between">
             <h3 className="text-xl font-semibold">Operator Tip</h3>
-            <Cross1Icon className="w-4 h-4 cursor-pointer" onClick={() => setIsOpen(false)} />
+            <button
+              type="button"
+              aria-label="Close operator tip menu"
+              className="p-1 rounded hover:bg-pinto-gray-1 cursor-pointer"
+              onClick={() => handleOpenChange(false)}
+            >
+              <Cross1Icon className="w-4 h-4" />
+            </button>
           </Row>
         </div>
         <Separator className="h-[0.5px] bg-pinto-gray-2" />
@@ -443,6 +546,7 @@ export const OperatorTipPresetDropdown = ({
             <>
               <InlineTipFormField
                 averageTipPaid={averageTipPaid}
+                allowZero={allowZero}
                 onReset={handleResetCustom}
                 onConfirm={handleConfirmCustom}
               />
@@ -490,7 +594,7 @@ const OperatorTipPreset = ({
 }) => {
   const mainToken = useMainToken();
 
-  const handleEndIconClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleEndIconClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
     onEndIconClick?.();
@@ -499,30 +603,33 @@ const OperatorTipPreset = ({
   return (
     <Row
       className={cn(
-        "gap-2 hover:bg-pinto-green-1/50 rounded-lg p-2 cursor-pointer w-full",
+        "gap-2 hover:bg-pinto-green-1/50 rounded-lg p-2 w-full items-center",
         selected && "bg-pinto-green-1/50",
       )}
-      onClick={() => onClick(preset)}
     >
-      <div className="shrink-0">{preset.icon}</div>
-      <Row className="flex-1 justify-between w-full min-w-0">
+      <button
+        type="button"
+        onClick={() => onClick(preset)}
+        className="flex flex-1 items-center gap-2 text-left cursor-pointer min-w-0"
+      >
+        <div className="shrink-0">{preset.icon}</div>
         <Col className="gap-1 min-w-0 flex-1">
           <span className="pinto-sm">{preset.type}</span>
           <span className="pinto-sm-light text-pinto-gray-4 truncate">
             {formatOperatorTipAmount(amount)} {mainToken.symbol}
           </span>
         </Col>
-        {preset.endIcon ? (
-          <div
-            onClick={handleEndIconClick}
-            className="cursor-pointer hover:bg-pinto-green-1/50 rounded-lg p-2 shrink-0"
-          >
-            {preset.endIcon}
-          </div>
-        ) : (
-          <></>
-        )}
-      </Row>
+      </button>
+      {preset.endIcon ? (
+        <button
+          type="button"
+          aria-label="Edit custom tip"
+          onClick={handleEndIconClick}
+          className="cursor-pointer hover:bg-pinto-green-1/50 rounded-lg p-2 shrink-0"
+        >
+          {preset.endIcon}
+        </button>
+      ) : null}
     </Row>
   );
 };

@@ -349,6 +349,7 @@ function TractorOrdersPanelGeneric({
               open={showDialog === "modify"}
               onOpenChange={(val) => setShowDialog(val ? "modify" : undefined)}
               existingOrder={selectedOrder.requisition}
+              executions={selectedOrder.executions}
               getStrategyProps={getStrategyProps}
             />
           )}
