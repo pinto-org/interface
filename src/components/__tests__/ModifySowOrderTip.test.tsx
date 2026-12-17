@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { TokenValue } from "@/classes/TokenValue";
 import ModifyTractorOrderDialog from "@/components/Tractor/ModifySowOrderDialog";
 import { getTractorOperatorTipAmountFromPreset } from "@/components/Tractor/form/fields/sharedFields";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -11,8 +12,7 @@ const fixture = vi.hoisted(() => ({
   pintoAddress: "0xb170000aeefa790fa61d6e837d1035906839a3c8" as const,
   quote: vi.fn(),
   createBlueprint: vi.fn(),
-  popoverModal: undefined as boolean | undefined,
-  popoverContainer: null as HTMLElement | null | undefined,
+  averageTip: 0.2 as number | undefined,
   account: "0x3C43674dfa916d791614827a50353fe65227B7f3" as `0x${string}`,
   chainId: 8453,
 }));
@@ -67,11 +67,27 @@ vi.mock("@/hooks/useTransaction", () => ({
 }));
 
 vi.mock("@/state/tractor/useTractorOperatorAverageTipPaid", () => ({
-  default: () => ({ data: 0.2 }),
+  default: () => ({ data: fixture.averageTip }),
 }));
 
 vi.mock("@/state/useFarmerSilo", () => ({
   useFarmerSilo: () => ({ deposits: new Map() }),
+}));
+
+vi.mock("@/generated/contractHooks", () => ({
+  useReadBeanstalk_MaxTemperature: () => ({ data: undefined }),
+}));
+
+vi.mock("@/state/useFieldData", () => ({
+  useTemperature: () => ({ max: undefined }),
+}));
+
+vi.mock("@/hooks/tractor/useReferralRewardPreview", () => ({
+  default: () => ({ bonusPods: 0n, message: "" }),
+}));
+
+vi.mock("@/components/referral/ReferralCodeStatus", () => ({
+  default: () => null,
 }));
 
 vi.mock("@/lib/Tractor/blueprint", () => ({
@@ -115,57 +131,17 @@ vi.mock("@/components/Tractor/Sow/SowOrderTractorAdvancedForm", () => ({
   default: () => null,
 }));
 
-vi.mock("@/components/Tractor/form/SowOrderV0Fields", () => {
+// Keep the real SowOrderV0Fields.TotalAmount so focus/blur comma formatting and slider bounds are exercised.
+vi.mock("@/components/Tractor/form/SowOrderV0Fields", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/Tractor/form/SowOrderV0Fields")>();
   const Fields: any = ({ children }: { children: React.ReactNode }) => <>{children}</>;
   Fields.TokenStrategy = () => null;
-  Fields.TotalAmount = () => null;
+  Fields.TotalAmount = actual.default.TotalAmount;
   Fields.Temperature = () => null;
   Fields.MorningAuction = () => null;
   Fields.PodDisplay = () => null;
   Fields.ReferralCodePopover = () => null;
-  return { default: Fields, TOOLTIP_COPY: {} };
-});
-
-vi.mock("@/components/ui/Dialog", () => {
-  const Passthrough = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-  return {
-    Dialog: ({ open, children }: { open: boolean; children?: React.ReactNode }) =>
-      open ? <div>{children}</div> : null,
-    DialogPortal: Passthrough,
-    DialogOverlay: () => null,
-    DialogContent: ({ children }: { children?: React.ReactNode }) => <div role="dialog">{children}</div>,
-    DialogHeader: Passthrough,
-    DialogTitle: Passthrough,
-    DialogDescription: Passthrough,
-  };
-});
-
-vi.mock("@/components/ui/Popover", async () => {
-  const ReactMod = await import("react");
-  const Ctx = ReactMod.createContext<{ open: boolean; onOpenChange?: (open: boolean) => void }>({ open: false });
-  return {
-    Popover: ({ open, modal, onOpenChange, children }: any) => {
-      fixture.popoverModal = modal;
-      return (
-        <Ctx.Provider value={{ open: Boolean(open), onOpenChange }}>
-          <div data-popover-open={String(Boolean(open))}>{children}</div>
-        </Ctx.Provider>
-      );
-    },
-    PopoverTrigger: ({ children }: any) => {
-      const { open, onOpenChange } = ReactMod.useContext(Ctx);
-      return ReactMod.isValidElement(children)
-        ? ReactMod.cloneElement(children as React.ReactElement<any>, {
-            onClick: () => onOpenChange?.(!open),
-          })
-        : children;
-    },
-    PopoverContent: ({ container, children }: any) => {
-      const { open } = ReactMod.useContext(Ctx);
-      fixture.popoverContainer = container;
-      return open ? <div data-testid="tip-popover">{children}</div> : null;
-    },
-  };
+  return { default: Fields, TOOLTIP_COPY: actual.TOOLTIP_COPY };
 });
 
 vi.mock("@/components/TooltipSimple", () => ({
@@ -176,8 +152,21 @@ vi.mock("@/components/ui/IconImage", () => ({
   default: () => null,
 }));
 
-function makeExistingOrder(overrides?: { minPerSeason?: string; maxPerSeason?: string; tip?: string }) {
+function makeExistingOrder(overrides?: {
+  total?: string;
+  totalRaw?: bigint;
+  minPerSeason?: string;
+  minRaw?: bigint;
+  maxPerSeason?: string;
+  maxRaw?: bigint;
+  tip?: string;
+  pintosLeftToSow?: TokenValue;
+}) {
+  const totalRaw = overrides?.totalRaw ?? 53_498_016_508n;
+  const minRaw = overrides?.minRaw ?? 25_000_000n;
+  const maxRaw = overrides?.maxRaw ?? totalRaw;
   return {
+    ...(overrides?.pintosLeftToSow ? { pintosLeftToSow: overrides.pintosLeftToSow } : {}),
     requisition: {
       blueprint: {
         publisher: fixture.account,
@@ -193,12 +182,12 @@ function makeExistingOrder(overrides?: { minPerSeason?: string; maxPerSeason?: s
     decodedData: {
       sourceTokenIndices: [0],
       sowAmounts: {
-        totalAmountToSow: 53_498_016_508n,
-        totalAmountToSowAsString: "53498.016508",
-        minAmountToSowPerSeason: 25_000_000n,
-        minAmountToSowPerSeasonAsString: overrides?.minPerSeason ?? "25",
-        maxAmountToSowPerSeason: 53_498_016_508n,
-        maxAmountToSowPerSeasonAsString: overrides?.maxPerSeason ?? "53498.016508",
+        totalAmountToSow: totalRaw,
+        totalAmountToSowAsString: overrides?.total ?? TokenValue.fromBlockchain(totalRaw, 6).toHuman(),
+        minAmountToSowPerSeason: minRaw,
+        minAmountToSowPerSeasonAsString: overrides?.minPerSeason ?? TokenValue.fromBlockchain(minRaw, 6).toHuman(),
+        maxAmountToSowPerSeason: maxRaw,
+        maxAmountToSowPerSeasonAsString: overrides?.maxPerSeason ?? TokenValue.fromBlockchain(maxRaw, 6).toHuman(),
       },
       minTemp: 5_312_000_000n,
       minTempAsString: "5312",
@@ -229,12 +218,36 @@ let queryClient: QueryClient;
 
 async function settle() {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 25));
   });
+}
+
+function findButton(text: string): HTMLButtonElement | undefined {
+  return Array.from(document.querySelectorAll("button")).find((btn) => btn.textContent?.trim() === text);
+}
+
+function findPopover(): HTMLElement | null {
+  return document.querySelector("[data-radix-popper-content-wrapper]");
+}
+
+function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+  if (!setter) throw new Error("Expected input value setter");
+  setter.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    (globalThis as any).ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  fixture.averageTip = 0.2;
   fixture.quote.mockReset().mockResolvedValue({
     pintos: 53_504_016_508n,
     blockNumber: 71_447_684n,
@@ -258,17 +271,14 @@ afterEach(() => {
   container.remove();
 });
 
-function findButton(text: string) {
-  return Array.from(container.querySelectorAll("button")).find((btn) => btn.textContent?.trim() === text);
-}
-
-test("ModifySowOrderDialog prefills the existing custom tip and allows increasing it on a full-balance order", async () => {
+test("real Radix Dialog + Popover: prefills tip, keeps focus in inline input, rejects 0, blocks submit while editing, and allows raising tip", async () => {
+  const onOpenChange = vi.fn();
   act(() => {
     root.render(
       <QueryClientProvider client={queryClient}>
         <ModifyTractorOrderDialog
           open
-          onOpenChange={vi.fn()}
+          onOpenChange={onOpenChange}
           existingOrder={makeExistingOrder()}
           getStrategyProps={getStrategyProps}
         />
@@ -277,67 +287,101 @@ test("ModifySowOrderDialog prefills the existing custom tip and allows increasin
   });
   await settle();
 
-  // Prefills the existing 6 PINTO tip under Custom instead of defaulting to Normal (0.20 PINTO)
-  expect(container.textContent).toContain("6.00 PINTO");
+  const dialog = document.querySelector('[role="dialog"]');
+  if (!dialog) throw new Error("Expected Radix Dialog");
+  expect(dialog.textContent).toContain("6.00 PINTO");
+  expect(findButton("Next")?.disabled).toBe(false);
+
+  // Slider max matches funding approval so aria-valuenow <= aria-valuemax
+  const slider = dialog.querySelector('[role="slider"]');
+  expect(Number(slider?.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(
+    Number(slider?.getAttribute("aria-valuemax")),
+  );
+
+  // Open tip popover inside the Radix Dialog
   const presetButton = findButton("Custom");
   if (!presetButton) throw new Error("Expected Custom preset button");
-
-  // Next is immediately enabled even when totalAmount (53,498.016508) is nearly 100% of balance (53,504.016508)
-  const nextButton = findButton("Next");
-  expect(nextButton?.disabled).toBe(false);
-
-  // Open tip popover and click the Custom row to open inline editor prefilled with "6"
   await act(async () => {
     presetButton.click();
   });
-  // Popover must portal inside the enclosing [role="dialog"] with modal=false so Dialog's FocusScope allows editing
-  const dialogEl = container.querySelector('[role="dialog"]');
-  expect(fixture.popoverContainer).toBe(dialogEl);
-  expect(fixture.popoverModal).toBe(false);
+  await settle();
 
-  const popover = container.querySelector('[data-testid="tip-popover"]');
-  if (!popover) throw new Error("Expected tip popover");
-  const customOption = Array.from(popover.querySelectorAll("span")).find((el) => el.textContent === "Custom");
-  if (!customOption) throw new Error("Expected Custom option");
+  const popover = findPopover();
+  if (!popover) throw new Error("Expected Radix Popover");
+  expect(dialog.contains(popover)).toBe(true);
+
+  // Click Custom button inside popover -> inline input opens focused with "6", and Next is disabled while editing
+  const customBtn = Array.from(popover.querySelectorAll("button")).find((el) => el.textContent?.includes("Custom"));
+  if (!customBtn) throw new Error("Expected accessible Custom button");
   await act(async () => {
-    customOption.click();
+    customBtn.click();
   });
+  await settle();
 
   const input = popover.querySelector("input") as HTMLInputElement;
   expect(input).toBeTruthy();
   expect(input.value).toBe("6");
   expect(document.activeElement).toBe(input);
+  expect(findButton("Next")?.disabled).toBe(true);
 
-  // Increase tip from 6 to 20 PINTO and confirm with Enter
+  // Entering 0 disables Confirm (consistent with positiveNumber schema)
   await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
-    if (!setter) throw new Error("Expected input value setter");
-    setter.call(input, "20");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    setInputValue(input, "0");
   });
-  await act(async () => {
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  await settle();
+  const confirmBtn = popover.querySelector('button[aria-label="Confirm custom tip"]') as HTMLButtonElement;
+  expect(confirmBtn.disabled).toBe(true);
 
-  // Popover closed, updated tip displayed, and Next remains enabled
-  expect(container.querySelector('[data-testid="tip-popover"]')).toBeNull();
-  expect(container.textContent).toContain("20.00 PINTO");
-  const nextStep1 = findButton("Next");
-  expect(nextStep1?.disabled).toBe(false);
-
-  // Advance to Step 2 and Submit to create the modified blueprint with the 20 PINTO tip
+  // Pressing Escape cancels only the inline editor — does NOT close the parent Radix Dialog
   await act(async () => {
-    nextStep1?.click();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   });
   await settle();
-  const submitButton = findButton("Submit");
-  if (!submitButton) throw new Error("Expected Submit button");
-  expect(submitButton.disabled).toBe(false);
+  expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  expect(findPopover()?.querySelector("input")).toBeNull();
+  expect(findButton("Next")?.disabled).toBe(false);
 
+  // Pressing Escape again closes the popover — STILL does NOT close the parent Dialog
   await act(async () => {
-    submitButton.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  expect(findPopover()).toBeNull();
+
+  // Reopen, raise tip 6 -> 20 with Enter, then raise again 20 -> 25 to verify repeated custom edits
+  await act(async () => {
+    findButton("Custom")?.click();
+  });
+  await settle();
+  const reopenPop = findPopover();
+  expect(reopenPop?.querySelector("input")).toBeNull(); // no stale inline editor state after dismissal
+  await act(async () => {
+    Array.from(reopenPop?.querySelectorAll("button") ?? [])
+      .find((el) => el.textContent?.includes("Custom"))
+      ?.click();
+  });
+  await settle();
+  const editInput = findPopover()?.querySelector("input") as HTMLInputElement;
+  await act(async () => {
+    setInputValue(editInput, "20");
+  });
+  await act(async () => {
+    editInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect(findPopover()).toBeNull();
+  expect(dialog.textContent).toContain("20.00 PINTO");
+  expect(findButton("Next")?.disabled).toBe(false);
+
+  // Advance to Step 2 and Submit
+  await act(async () => {
+    findButton("Next")?.click();
+  });
+  await settle();
+  const submitBtn = findButton("Submit");
+  expect(submitBtn?.disabled).toBe(false);
+  await act(async () => {
+    submitBtn?.click();
   });
   await settle();
 
@@ -345,14 +389,124 @@ test("ModifySowOrderDialog prefills the existing custom tip and allows increasin
   expect(fixture.createBlueprint.mock.calls[0][0].operatorTip).toBe("20");
 });
 
-test("ModifySowOrderDialog preserves custom minSoil and maxPerSeason on prefill", async () => {
+test("focusing and blurring comma-formatted totalAmount does not reset custom minSoil and maxPerSeason", async () => {
   act(() => {
     root.render(
       <QueryClientProvider client={queryClient}>
         <ModifyTractorOrderDialog
           open
           onOpenChange={vi.fn()}
-          existingOrder={makeExistingOrder({ minPerSeason: "500", maxPerSeason: "10000", tip: "6" })}
+          existingOrder={makeExistingOrder({
+            minRaw: 500_000_000n,
+            minPerSeason: "500",
+            maxRaw: 10_000_000_000n,
+            maxPerSeason: "10000",
+            tip: "6",
+          })}
+          getStrategyProps={getStrategyProps}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  const totalInput = document.querySelector('[role="dialog"] input[placeholder="0.00"]') as HTMLInputElement;
+  expect(totalInput).toBeTruthy();
+  expect(totalInput.value).toBe("53,498.016508");
+
+  // Focus strips commas ("53498.016508") and blur restores them ("53,498.016508") without changing numeric value
+  await act(async () => {
+    totalInput.dispatchEvent(new FocusEvent("focus", { bubbles: true }));
+  });
+  await settle();
+  await act(async () => {
+    totalInput.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+  });
+  await settle();
+
+  await act(async () => {
+    findButton("Next")?.click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Submit")?.click();
+  });
+  await settle();
+
+  expect(fixture.createBlueprint).toHaveBeenCalledOnce();
+  expect(fixture.createBlueprint.mock.calls[0][0].minAmountPerSeason).toBe("500");
+  expect(fixture.createBlueprint.mock.calls[0][0].maxAmountToSowPerSeason).toBe("10,000");
+});
+
+test("delayed average tip load keeps displayed and submitted preset tip synchronized", async () => {
+  fixture.averageTip = undefined; // falls back to 1 initially
+  const order = makeExistingOrder();
+  const renderDlg = () =>
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyTractorOrderDialog
+            open
+            onOpenChange={vi.fn()}
+            existingOrder={order}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
+  renderDlg();
+  await settle();
+
+  await act(async () => {
+    findButton("Custom")?.click();
+  });
+  await settle();
+  await act(async () => {
+    Array.from(findPopover()?.querySelectorAll("button") ?? [])
+      .find((el) => el.textContent?.includes("High"))
+      ?.click();
+  });
+  await settle();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("1.25 PINTO");
+
+  // Average tip finishes loading as 0.2 -> High becomes 0.25 PINTO both visually and in submitted form data
+  fixture.averageTip = 0.2;
+  renderDlg();
+  await settle();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("0.25 PINTO");
+
+  await act(async () => {
+    findButton("Next")?.click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Submit")?.click();
+  });
+  await settle();
+
+  expect(fixture.createBlueprint).toHaveBeenCalledOnce();
+  expect(fixture.createBlueprint.mock.calls[0][0].operatorTip).toBe("0.25");
+});
+
+test("partially filled order prefills remaining Pinto and clamps minSoil/maxPerSeason to remaining", async () => {
+  fixture.quote.mockResolvedValue({
+    pintos: 500_000_000n,
+    blockNumber: 71_447_684n,
+    sources: [],
+  });
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ModifyTractorOrderDialog
+          open
+          onOpenChange={vi.fn()}
+          existingOrder={makeExistingOrder({
+            totalRaw: 1_000_000_000n,
+            minRaw: 500_000_000n,
+            maxRaw: 1_000_000_000n,
+            tip: "6",
+            pintosLeftToSow: TokenValue.fromBlockchain(400_000_000n, 6),
+          })}
           getStrategyProps={getStrategyProps}
         />
       </QueryClientProvider>,
@@ -370,8 +524,9 @@ test("ModifySowOrderDialog preserves custom minSoil and maxPerSeason on prefill"
   await settle();
 
   expect(fixture.createBlueprint).toHaveBeenCalledOnce();
-  expect(fixture.createBlueprint.mock.calls[0][0].minAmountPerSeason).toBe("500");
-  expect(fixture.createBlueprint.mock.calls[0][0].maxAmountToSowPerSeason).toBe("10,000");
+  expect(fixture.createBlueprint.mock.calls[0][0].totalAmountToSow).toBe("400");
+  expect(fixture.createBlueprint.mock.calls[0][0].minAmountPerSeason).toBe("400");
+  expect(fixture.createBlueprint.mock.calls[0][0].maxAmountToSowPerSeason).toBe("400");
 });
 
 test("getTractorOperatorTipAmountFromPreset tolerates comma-formatted custom tips", () => {

@@ -34,10 +34,15 @@ export function sowFundingRequired(total: bigint, minimum: bigint, tip: bigint):
   return total > singleFill ? total : singleFill;
 }
 
-/** Largest total that fits in current capacity while leaving room for an execution tip. */
-export function maxSowFundedAmount(capacity: bigint, minimum: bigint, tip: bigint): bigint {
-  if (capacity < 0n || minimum <= 0n || tip < 0n) throw new Error("Invalid Sow funding amounts");
-  return capacity > tip ? capacity - tip : 0n;
+/** Largest total accepted by sowFundingRequired under the form's default minimum cap.
+ * When capacity - tip < minimumCap, default minimum equals total, so total <= capacity - tip.
+ * Otherwise default minimum is minimumCap, so minimumCap + tip <= capacity and total <= capacity.
+ */
+export function maxSowFundedAmount(capacity: bigint, minimumCap: bigint, tip: bigint): bigint {
+  if (capacity < 0n || minimumCap <= 0n || tip < 0n) throw new Error("Invalid Sow funding amounts");
+  if (capacity <= tip) return 0n;
+  const remaining = capacity - tip;
+  return remaining < minimumCap ? remaining : capacity;
 }
 
 export type SowCapacityContext = {

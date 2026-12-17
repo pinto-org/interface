@@ -22,7 +22,7 @@ import { isValidReferralCode } from "@/utils/referral";
 import { sanitizeNumericInputValue } from "@/utils/string";
 import { cn } from "@/utils/utils";
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import React from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { useSearchParams } from "react-router-dom";
@@ -74,6 +74,7 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
   const [accordionValue, setAccordionValue] = useState<string | undefined>(undefined);
   const [operatorTipPreset, setOperatorTipPreset] = useState<TractorOperatorTipStrategy>("Normal");
   const [referralPopoverOpen, setReferralPopoverOpen] = useState(false);
+  const [isEditingTip, setIsEditingTip] = useState(false);
 
   // Draft state management for advanced editing
   const [draftState, setDraftState] = useState<{
@@ -84,24 +85,12 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     originalValues: null,
   });
 
-  // Refs for operator tip state management
-  const previousPresetRef = useRef<TractorOperatorTipStrategy | null>(null);
-  const originalTipRef = useRef<string | null>(null);
-
   const farmerDeposits = farmerSilo.deposits;
 
   // Form state
   const { form, getMissingFields, getAreAllFieldsValid } = useSowOrderV0Form();
   const { state, orderData, isLoading, handleCreateBlueprint } = useSowOrderV0State();
   const calculations = useSowOrderV0Calculations();
-
-  // Initialize operator tip
-  const [didInitOperatorTip, setDidInitOperatorTip] = useState(false);
-  useEffect(() => {
-    if (didInitOperatorTip || averageTipPaid === 1) return;
-    form.setValue("operatorTip", averageTipPaid.toFixed(2));
-    setDidInitOperatorTip(true);
-  }, [averageTipPaid, didInitOperatorTip, form.setValue]);
 
   // Initialize token strategy only once when dialog opens
   const [didInitTokenStrategy, setDidInitTokenStrategy] = useState(false);
@@ -160,13 +149,21 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     }
   }, [hookReferralCode, form]);
 
-  // Sync customOperatorTip to operatorTip when Custom preset is selected
+  // Keep operatorTip synced with the active preset, average tip, and custom amount
   const customOperatorTip = useWatch({ control: form.control, name: "customOperatorTip" });
   useEffect(() => {
-    if (operatorTipPreset === "Custom" && customOperatorTip) {
-      form.setValue("operatorTip", customOperatorTip);
+    const tipAmount = getTractorOperatorTipAmountFromPreset(
+      operatorTipPreset,
+      averageTipPaid,
+      customOperatorTip,
+      mainToken.decimals,
+    );
+    if (!tipAmount) return;
+    const nextTip = tipAmount.toHuman();
+    if (form.getValues("operatorTip") !== nextTip) {
+      form.setValue("operatorTip", nextTip, { shouldValidate: true });
     }
-  }, [customOperatorTip, operatorTipPreset, form]);
+  }, [customOperatorTip, operatorTipPreset, averageTipPaid, mainToken.decimals, form]);
 
   // Check if temperature is zero or empty
   const temperatureIsZero = useMemo(() => {
@@ -244,37 +241,15 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
   };
 
   const handleSetOperatorTipPreset = (preset: TractorOperatorTipStrategy) => {
-    if (preset === "Custom") {
-      if (operatorTipPreset !== "Custom") {
-        // First time going to Custom: store original state
-        previousPresetRef.current = operatorTipPreset;
-        originalTipRef.current = form.getValues("operatorTip") ?? null;
-      } else {
-        // Re-entering Custom: reset tip to original + cache current state for cancel
-        if (originalTipRef.current) {
-          form.setValue("operatorTip", originalTipRef.current);
-        }
-      }
-    } else {
-      // Switching to non-Custom preset: clear refs and update operatorTip value
-      previousPresetRef.current = null;
-      originalTipRef.current = null;
-
-      // Calculate and set the new tip value based on preset
-      const tipAmount = getTractorOperatorTipAmountFromPreset(preset, averageTipPaid, undefined, mainToken.decimals);
-      if (tipAmount) {
-        form.setValue("operatorTip", tipAmount.toHuman());
-      }
+    const tipAmount = getTractorOperatorTipAmountFromPreset(
+      preset,
+      averageTipPaid,
+      form.getValues("customOperatorTip"),
+      mainToken.decimals,
+    );
+    if (tipAmount) {
+      form.setValue("operatorTip", tipAmount.toHuman(), { shouldValidate: true });
     }
-
-    // For Custom preset, update operatorTip from customOperatorTip
-    if (preset === "Custom") {
-      const customTip = form.getValues("customOperatorTip");
-      if (customTip) {
-        form.setValue("operatorTip", customTip);
-      }
-    }
-
     setOperatorTipPreset(preset);
   };
 
@@ -283,13 +258,13 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     // prevent default to avoid form submission
     e.preventDefault();
     e.stopPropagation();
-    if (!capacity.canProceed) return;
+    if (!capacity.canProceed || isEditingTip) return;
+
+    const isValid = await form.trigger();
+    if (!isValid) return;
 
     if (formStep === FormStep.MAIN_FORM) {
-      const isValid = await form.trigger();
-      if (isValid) {
-        setFormStep(FormStep.REVIEW);
-      }
+      setFormStep(FormStep.REVIEW);
       return;
     }
 
@@ -330,7 +305,8 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
   const isStep1 = formStep === FormStep.MAIN_FORM;
 
   const nextDisabled =
-    (isLoading || isMissingFields || !allFieldsValid || !capacity.canProceed || temperatureIsZero) && isStep1;
+    (isLoading || isEditingTip || isMissingFields || !allFieldsValid || !capacity.canProceed || temperatureIsZero) &&
+    isStep1;
 
   return (
     <>
@@ -364,6 +340,7 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
                         averageTipPaid={averageTipPaid}
                         preset={operatorTipPreset}
                         setPreset={handleSetOperatorTipPreset}
+                        onEditingChange={setIsEditingTip}
                       />
                       {/* I want to Sow up to */}
                       <SowOrderV0Fields.TotalAmount farmerDeposits={farmerDeposits} />
@@ -412,6 +389,7 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
                             averageTipPaid={averageTipPaid}
                             preset={operatorTipPreset}
                             setPreset={handleSetOperatorTipPreset}
+                            onEditingChange={setIsEditingTip}
                           />
                           <SowOrderEstimatedTipPaid
                             averageTipPaid={averageTipPaid}
@@ -421,7 +399,12 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
                       </Col>
                     </Col>
                     {!capacity.canProceed && <p role="alert">{capacity.message}</p>}
-                    <SowOrderFormButtonRow handleBack={handleBack} handleNext={handleNext} isLoading={isLoading} disabled={!capacity.canProceed} />
+                    <SowOrderFormButtonRow
+                      handleBack={handleBack}
+                      handleNext={handleNext}
+                      isLoading={isLoading}
+                      disabled={!capacity.canProceed || isEditingTip}
+                    />
                   </Col>
                 ) : formStep === FormStep.ADVANCED ? (
                   // Step 3 - Advanced Form

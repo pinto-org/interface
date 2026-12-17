@@ -24,7 +24,7 @@ import { useReferralCode } from "@/hooks/tractor/useReferralCode";
 import useSignTractorBlueprint from "@/hooks/tractor/useSignTractorBlueprint";
 import useSowOrderV0Calculations from "@/hooks/tractor/useSowOrderV0Calculations";
 import useSowOrderCapacity from "@/hooks/tractor/useSowOrderCapacity";
-import { defaultSowAmounts } from "@/lib/Tractor/sowOrder/sowCapacity";
+import { defaultSowAmounts, parseSowPinto } from "@/lib/Tractor/sowOrder/sowCapacity";
 import useTransaction from "@/hooks/useTransaction";
 import { RequisitionEvent, SowBlueprintData, decodeSowTractorData, prepareRequisitionForTxn } from "@/lib/Tractor";
 import { useGetBlueprintHash } from "@/lib/Tractor/blueprint";
@@ -97,6 +97,7 @@ export default function ModifyTractorOrderDialog({
   const [accordionValue, setAccordionValue] = useState<string | undefined>(undefined);
   const [operatorTipPreset, setOperatorTipPreset] = useState<TractorOperatorTipStrategy>("Normal");
   const [referralPopoverOpen, setReferralPopoverOpen] = useState(false);
+  const [isEditingTip, setIsEditingTip] = useState(false);
 
   // Draft state management for advanced editing
   const [draftState, setDraftState] = useState<{
@@ -107,10 +108,9 @@ export default function ModifyTractorOrderDialog({
     originalValues: null,
   });
 
-  // Refs for operator tip state management
-  const previousPresetRef = useRef<TractorOperatorTipStrategy | null>(null);
-  const originalTipRef = useRef<string | null>(null);
-  const lastTotalAmountRef = useRef<string | null>(null);
+  // Canonical 6-decimal amount used to detect genuine user edits to totalAmount (ignoring focus/blur comma changes)
+  const lastTotalAmountRef = useRef<bigint | undefined>(undefined);
+  const dialogContentRef = useRef<HTMLDivElement>(null);
 
   // Referral code hook
   const [searchParams] = useSearchParams();
@@ -121,15 +121,18 @@ export default function ModifyTractorOrderDialog({
 
   useEffect(() => {
     if (!open) {
-      // Reset when dialog closes
+      // Reset all modal and draft state when dialog closes
       setDidPrefill(false);
       setFormStep(1);
       setShowReview(false);
+      setShowTokenSelectionDialog(false);
       setAccordionValue(undefined);
       setOperatorTipPreset("Normal");
-      previousPresetRef.current = null;
-      originalTipRef.current = null;
-      lastTotalAmountRef.current = null;
+      setReferralPopoverOpen(false);
+      setIsEditingTip(false);
+      setDraftState({ isActive: false, originalValues: null });
+      lastTotalAmountRef.current = undefined;
+      form.reset();
       return;
     }
     if (didPrefill || getStrategyProps.isLoading || !existingOrder.decodedData) return;
@@ -163,14 +166,28 @@ export default function ModifyTractorOrderDialog({
       setHookReferralCode(referralCodeToUse);
     }
 
-    const prefilledTotal = formatter.noDecTrunc(data.sowAmounts.totalAmountToSowAsString);
+    // For partially filled orders, prefill the remaining amount so the replacement blueprint doesn't re-sow filled Pinto
+    const remainingFromOrder =
+      "pintosLeftToSow" in existingOrder && existingOrder.pintosLeftToSow instanceof TokenValue
+        ? existingOrder.pintosLeftToSow
+        : undefined;
+    const originalTotal = TokenValue.fromBlockchain(data.sowAmounts.totalAmountToSow, 6);
+    const isPartiallyFilled =
+      remainingFromOrder !== undefined && remainingFromOrder.gt(0) && remainingFromOrder.lt(originalTotal);
+    const effectiveTotal = isPartiallyFilled ? remainingFromOrder : originalTotal;
+    const existingMin = TokenValue.fromBlockchain(data.sowAmounts.minAmountToSowPerSeason, 6);
+    const existingMax = TokenValue.fromBlockchain(data.sowAmounts.maxAmountToSowPerSeason, 6);
+    const effectiveMin = existingMin.gt(effectiveTotal) ? effectiveTotal : existingMin;
+    const effectiveMax = existingMax.gt(effectiveTotal) ? effectiveTotal : existingMax;
+
+    const prefilledTotal = formatter.noDecTrunc(effectiveTotal.toHuman());
     const existingTip = data.operatorParams.operatorTipAmountAsString.replace(/,/g, "");
-    lastTotalAmountRef.current = prefilledTotal;
+    lastTotalAmountRef.current = effectiveTotal.toBigInt();
 
     prefillValues({
       totalAmount: prefilledTotal,
-      minSoil: formatter.noDecTrunc(data.sowAmounts.minAmountToSowPerSeasonAsString),
-      maxPerSeason: formatter.noDecTrunc(data.sowAmounts.maxAmountToSowPerSeasonAsString),
+      minSoil: formatter.noDecTrunc(effectiveMin.toHuman()),
+      maxPerSeason: formatter.noDecTrunc(effectiveMax.toHuman()),
       temperature: formatter.noDecTrunc(data.minTempAsString),
       podLineLength: formatter.noDecTrunc(data.maxPodlineLengthAsString),
       operatorTip: existingTip,
@@ -190,15 +207,30 @@ export default function ModifyTractorOrderDialog({
     searchParams,
     hookReferralCode,
     setHookReferralCode,
+    form,
   ]);
 
-  // Sync customOperatorTip to operatorTip when Custom preset is selected
-  const customOperatorTip = useWatch({ control: form.control, name: "customOperatorTip" });
+  // Keep operatorTip synced with the displayed preset/average/custom value so displayed and submitted tips never diverge
+  const mainToken = useChainConstant(MAIN_TOKEN);
+  const [totalAmount, customOperatorTip] = useWatch({
+    control: form.control,
+    name: ["totalAmount", "customOperatorTip"],
+  });
+
   useEffect(() => {
-    if (operatorTipPreset === "Custom" && customOperatorTip) {
-      form.setValue("operatorTip", customOperatorTip);
+    if (!didPrefill) return;
+    const tipAmount = getTractorOperatorTipAmountFromPreset(
+      operatorTipPreset,
+      averageTipValue,
+      customOperatorTip,
+      mainToken.decimals,
+    );
+    if (!tipAmount) return;
+    const nextTip = tipAmount.toHuman();
+    if (form.getValues("operatorTip") !== nextTip) {
+      form.setValue("operatorTip", nextTip, { shouldValidate: true });
     }
-  }, [customOperatorTip, operatorTipPreset, form]);
+  }, [didPrefill, operatorTipPreset, averageTipValue, customOperatorTip, mainToken.decimals, form]);
 
   // Sync hook referral code changes to form
   useEffect(() => {
@@ -207,13 +239,12 @@ export default function ModifyTractorOrderDialog({
     }
   }, [hookReferralCode, form]);
 
-  // Set default values for minSoil and maxPerSeason when the user edits totalAmount after prefill
-  const mainToken = useChainConstant(MAIN_TOKEN);
-  const [totalAmount] = useWatch({ control: form.control, name: ["totalAmount"] });
-
+  // Set default values for minSoil and maxPerSeason only when totalAmount changes numerically after prefill
   useEffect(() => {
-    if (!didPrefill || totalAmount === lastTotalAmountRef.current) return;
-    lastTotalAmountRef.current = totalAmount;
+    if (!didPrefill) return;
+    const parsed = parseSowPinto(totalAmount);
+    if (parsed === undefined || parsed === lastTotalAmountRef.current) return;
+    lastTotalAmountRef.current = parsed;
     const amounts = defaultSowAmounts(totalAmount);
     if (!amounts) return;
     form.setValue("minSoil", amounts.minimum, { shouldValidate: false });
@@ -264,42 +295,15 @@ export default function ModifyTractorOrderDialog({
   };
 
   const handleSetOperatorTipPreset = (preset: TractorOperatorTipStrategy) => {
-    if (preset === "Custom") {
-      if (operatorTipPreset !== "Custom") {
-        // First time going to Custom: store original state
-        previousPresetRef.current = operatorTipPreset;
-        originalTipRef.current = form.getValues("operatorTip") ?? null;
-      } else {
-        // Re-entering Custom: reset tip to original + cache current state for cancel
-        if (originalTipRef.current) {
-          form.setValue("operatorTip", originalTipRef.current);
-        }
-      }
-    } else {
-      // Switching to non-Custom preset: clear refs and update operatorTip value
-      previousPresetRef.current = null;
-      originalTipRef.current = null;
-
-      // Calculate and set the new tip value based on preset
-      const tipAmount = getTractorOperatorTipAmountFromPreset(
-        preset,
-        averageTipValue,
-        form.getValues("customOperatorTip"),
-        mainToken.decimals,
-      );
-      if (tipAmount) {
-        form.setValue("operatorTip", tipAmount.toHuman());
-      }
+    const tipAmount = getTractorOperatorTipAmountFromPreset(
+      preset,
+      averageTipValue,
+      form.getValues("customOperatorTip"),
+      mainToken.decimals,
+    );
+    if (tipAmount) {
+      form.setValue("operatorTip", tipAmount.toHuman(), { shouldValidate: true });
     }
-
-    // For Custom preset, update operatorTip from customOperatorTip
-    if (preset === "Custom") {
-      const customTip = form.getValues("customOperatorTip");
-      if (customTip) {
-        form.setValue("operatorTip", customTip);
-      }
-    }
-
     setOperatorTipPreset(preset);
   };
 
@@ -308,14 +312,14 @@ export default function ModifyTractorOrderDialog({
   const handleNext = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!capacity.canProceed) return;
+    if (!capacity.canProceed || isEditingTip) return;
+
+    const isValid = await form.trigger();
+    if (!isValid) return;
 
     if (formStep === 1) {
       // MAIN_FORM -> REVIEW
-      const isValid = await form.trigger();
-      if (isValid) {
-        setFormStep(2);
-      }
+      setFormStep(2);
       return;
     }
 
@@ -361,14 +365,22 @@ export default function ModifyTractorOrderDialog({
 
   const isMissingFields = missingFields.length > 0;
 
-  const nextDisabled = isLoading || isMissingFields || !allFieldsValid || !capacity.canProceed;
+  const nextDisabled = isLoading || isEditingTip || isMissingFields || !allFieldsValid || !capacity.canProceed;
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogPortal>
           <DialogOverlay className="fixed inset-0 backdrop-blur-[2px] bg-white/50" />
-          <DialogContent className="max-w-[35rem] p-6 max-h-[80vh] overflow-y-auto">
+          <DialogContent
+            ref={dialogContentRef}
+            className="max-w-[35rem] p-6 max-h-[80vh] overflow-y-auto"
+            onEscapeKeyDown={(e) => {
+              if (dialogContentRef.current?.querySelector('[data-tip-popover-open="true"]')) {
+                e.preventDefault();
+              }
+            }}
+          >
             <Col className="gap-6">
               <DialogHeader>
                 <DialogTitle>
@@ -402,6 +414,7 @@ export default function ModifyTractorOrderDialog({
                           averageTipPaid={averageTipValue}
                           preset={operatorTipPreset}
                           setPreset={handleSetOperatorTipPreset}
+                          onEditingChange={setIsEditingTip}
                         />
                         <SowOrderV0Fields.TotalAmount farmerDeposits={farmerDeposits} />
                         {/* Execute when Temperature is at least */}
@@ -502,6 +515,7 @@ export default function ModifyTractorOrderDialog({
                               averageTipPaid={averageTipValue}
                               preset={operatorTipPreset}
                               setPreset={handleSetOperatorTipPreset}
+                              onEditingChange={setIsEditingTip}
                             />
                             <SowOrderEstimatedTipPaid
                               averageTipPaid={averageTipValue}
@@ -511,7 +525,12 @@ export default function ModifyTractorOrderDialog({
                         </Col>
                       </Col>
                       {!capacity.canProceed && <p role="alert">{capacity.message}</p>}
-                      <SowOrderFormButtonRow handleBack={handleBack} handleNext={handleNext} isLoading={isLoading} disabled={!capacity.canProceed} />
+                      <SowOrderFormButtonRow
+                        handleBack={handleBack}
+                        handleNext={handleNext}
+                        isLoading={isLoading}
+                        disabled={!capacity.canProceed || isEditingTip}
+                      />
                     </Col>
                   ) : formStep === 3 ? (
                     // Step 3 - Advanced Form

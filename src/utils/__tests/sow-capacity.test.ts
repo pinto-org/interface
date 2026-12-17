@@ -135,17 +135,20 @@ describe("funding boundaries", () => {
     expect(defaultSowAmounts(".5")).toEqual({ minimum: "0.5", maximum: "0.5" });
     expect(parseSowPinto(".0000001")).toBeUndefined();
   });
-  test("slider maximum leaves room for an execution tip without reserving worst-case fill counts", () => {
-    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 1_000_000n)).toBe(99_000_000n);
+  test("slider maximum matches sowFundingRequired exactly across all capacity and tip boundaries", () => {
+    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 1_000_000n)).toBe(100_000_000n);
+    expect(maxSowFundedAmount(100_000_000n, 25_000_000n, 76_000_000n)).toBe(24_000_000n);
     expect(maxSowFundedAmount(700_000n, 25_000_000n, 1_000_000n)).toBe(0n);
     expect(maxSowFundedAmount(700_000n, 25_000_000n, 200_000n)).toBe(500_000n);
-    expect(maxSowFundedAmount(53_504_016_508n, 25_000_000n, 6_000_000n)).toBe(53_498_016_508n);
+    expect(maxSowFundedAmount(53_504_016_508n, 25_000_000n, 6_000_000n)).toBe(53_504_016_508n);
     for (let capacity = 0n; capacity < 200n; capacity++) {
-      for (const tip of [0n, 1n, 7n, 100n]) {
+      for (const tip of [0n, 1n, 7n, 25n, 100n]) {
         const max = maxSowFundedAmount(capacity, 25n, tip);
-        const minFill = max < 25n ? max : 25n;
-        if (max > 0n) expect(sowFundingRequired(max, minFill, tip)).toBeLessThanOrEqual(capacity);
-        expect(max + tip).toBeGreaterThanOrEqual(capacity > 0n ? capacity : 0n);
+        const minAtMax = max < 25n ? max : 25n;
+        if (max > 0n) expect(sowFundingRequired(max, minAtMax, tip)).toBeLessThanOrEqual(capacity);
+        const nextTotal = max + 1n;
+        const minAtNext = nextTotal < 25n ? nextTotal : 25n;
+        expect(sowFundingRequired(nextTotal, minAtNext, tip)).toBeGreaterThan(capacity);
       }
     }
   });
