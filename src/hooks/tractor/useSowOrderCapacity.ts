@@ -66,7 +66,11 @@ export default function useSowOrderCapacity(
   const hasAmount = (parsedTotal ?? 0n) > 0n;
   const invalidMinOrTip = parsedMin === undefined || parsedMin <= 0n || parsedTip === undefined;
   const minFillExceeds =
-    gross !== undefined && parsedMin !== undefined && parsedMin > 0n && parsedTip !== undefined && parsedMin + parsedTip > gross;
+    gross !== undefined &&
+    parsedMin !== undefined &&
+    parsedMin > 0n &&
+    parsedTip !== undefined &&
+    parsedMin + parsedTip > gross;
   const totalExceeds = gross !== undefined && parsedTotal !== undefined && parsedTotal > gross;
   const tipReducesFullFill =
     gross !== undefined && parsedTotal !== undefined && parsedTip !== undefined && parsedTotal + parsedTip > gross;

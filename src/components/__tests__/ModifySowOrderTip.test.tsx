@@ -128,7 +128,11 @@ vi.mock("@/components/Tractor/Sow/SowOrderEstimatedTipPaid", () => ({
 }));
 
 vi.mock("@/components/Tractor/Sow/SowOrderTractorAdvancedForm", () => ({
-  default: () => null,
+  default: ({ onCancel }: { onCancel: () => void }) => (
+    <button type="button" onClick={onCancel}>
+      Cancel Advanced
+    </button>
+  ),
 }));
 
 // Keep the real SowOrderV0Fields.TotalAmount so focus/blur comma formatting and slider bounds are exercised.
@@ -161,12 +165,14 @@ function makeExistingOrder(overrides?: {
   maxRaw?: bigint;
   tip?: string;
   pintosLeftToSow?: TokenValue;
+  progressUnknown?: boolean;
 }) {
   const totalRaw = overrides?.totalRaw ?? 53_498_016_508n;
   const minRaw = overrides?.minRaw ?? 25_000_000n;
   const maxRaw = overrides?.maxRaw ?? totalRaw;
   return {
     ...(overrides?.pintosLeftToSow ? { pintosLeftToSow: overrides.pintosLeftToSow } : {}),
+    ...(overrides?.progressUnknown ? { progressUnknown: true } : {}),
     requisition: {
       blueprint: {
         publisher: fixture.account,
@@ -373,6 +379,28 @@ test("real Radix Dialog + Popover: prefills tip, keeps focus in inline input, re
   expect(dialog.textContent).toContain("20.00 PINTO");
   expect(findButton("Next")?.disabled).toBe(false);
 
+  // Perform a second consecutive Custom edit (20 -> 25) to confirm repeated custom edits persist
+  await act(async () => {
+    findButton("Custom")?.click();
+  });
+  await settle();
+  await act(async () => {
+    Array.from(findPopover()?.querySelectorAll("button") ?? [])
+      .find((el) => el.textContent?.includes("Custom"))
+      ?.click();
+  });
+  await settle();
+  const secondInput = findPopover()?.querySelector("input") as HTMLInputElement;
+  expect(secondInput.value).toBe("20");
+  await act(async () => {
+    setInputValue(secondInput, "25");
+  });
+  await act(async () => {
+    secondInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  await settle();
+  expect(dialog.textContent).toContain("25.00 PINTO");
+
   // Advance to Step 2 and Submit
   await act(async () => {
     findButton("Next")?.click();
@@ -386,7 +414,7 @@ test("real Radix Dialog + Popover: prefills tip, keeps focus in inline input, re
   await settle();
 
   expect(fixture.createBlueprint).toHaveBeenCalledOnce();
-  expect(fixture.createBlueprint.mock.calls[0][0].operatorTip).toBe("20");
+  expect(fixture.createBlueprint.mock.calls[0][0].operatorTip).toBe("25");
 });
 
 test("focusing and blurring comma-formatted totalAmount does not reset custom minSoil and maxPerSeason", async () => {
@@ -414,15 +442,17 @@ test("focusing and blurring comma-formatted totalAmount does not reset custom mi
   expect(totalInput).toBeTruthy();
   expect(totalInput.value).toBe("53,498.016508");
 
-  // Focus strips commas ("53498.016508") and blur restores them ("53,498.016508") without changing numeric value
+  // Genuine focus strips commas ("53498.016508") and blur restores them ("53,498.016508") without changing numeric value
   await act(async () => {
-    totalInput.dispatchEvent(new FocusEvent("focus", { bubbles: true }));
+    totalInput.focus();
   });
   await settle();
+  expect(totalInput.value).toBe("53498.016508");
   await act(async () => {
-    totalInput.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+    totalInput.blur();
   });
   await settle();
+  expect(totalInput.value).toBe("53,498.016508");
 
   await act(async () => {
     findButton("Next")?.click();
@@ -527,6 +557,97 @@ test("partially filled order prefills remaining Pinto and clamps minSoil/maxPerS
   expect(fixture.createBlueprint.mock.calls[0][0].totalAmountToSow).toBe("400");
   expect(fixture.createBlueprint.mock.calls[0][0].minAmountPerSeason).toBe("400");
   expect(fixture.createBlueprint.mock.calls[0][0].maxAmountToSowPerSeason).toBe("400");
+});
+
+test("cancelling Advanced edits after average tip updates still submits the live displayed tip", async () => {
+  fixture.averageTip = undefined; // starts at fallback 1 -> High = 1.25
+  const order = makeExistingOrder();
+  const renderDlg = () =>
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyTractorOrderDialog
+            open
+            onOpenChange={vi.fn()}
+            existingOrder={order}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
+  renderDlg();
+  await settle();
+
+  await act(async () => {
+    findButton("Custom")?.click();
+  });
+  await settle();
+  await act(async () => {
+    Array.from(findPopover()?.querySelectorAll("button") ?? [])
+      .find((el) => el.textContent?.includes("High"))
+      ?.click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Next")?.click();
+  });
+  await settle();
+
+  // Open Advanced accordion and enter Step 3 while operatorTip snapshot is still 1.25
+  await act(async () => {
+    findButton("Advanced")?.click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Edit Advanced Parameters")?.click();
+  });
+  await settle();
+
+  // Average tip loads while in Advanced step, then user cancels Advanced (restoring snapshot with 1.25)
+  fixture.averageTip = 0.2;
+  renderDlg();
+  await settle();
+  await act(async () => {
+    findButton("Cancel Advanced")?.click();
+  });
+  await settle();
+
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("0.25 PINTO");
+  await act(async () => {
+    findButton("Submit")?.click();
+  });
+  await settle();
+
+  expect(fixture.createBlueprint).toHaveBeenCalledOnce();
+  expect(fixture.createBlueprint.mock.calls[0][0].operatorTip).toBe("0.25");
+});
+
+test.each([
+  ["unknown progress", { progressUnknown: true, pintosLeftToSow: TokenValue.ZERO }, "Unable to verify remaining"],
+  ["completed order", { pintosLeftToSow: TokenValue.ZERO }, "no remaining Pinto left to Sow"],
+])("blocks modification for %s instead of restoring the full original total", async (_label, overrides, alertText) => {
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ModifyTractorOrderDialog
+          open
+          onOpenChange={vi.fn()}
+          existingOrder={makeExistingOrder({
+            totalRaw: 1_000_000_000n,
+            minRaw: 25_000_000n,
+            maxRaw: 1_000_000_000n,
+            tip: "6",
+            ...overrides,
+          })}
+          getStrategyProps={getStrategyProps}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(alertText);
+  expect(findButton("Next")?.disabled).toBe(true);
 });
 
 test("getTractorOperatorTipAmountFromPreset tolerates comma-formatted custom tips", () => {

@@ -149,7 +149,7 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     }
   }, [hookReferralCode, form]);
 
-  // Keep operatorTip synced with the active preset, average tip, and custom amount
+  // Keep operatorTip synced with the active preset, average tip, and custom amount (including after Advanced cancel resets)
   const customOperatorTip = useWatch({ control: form.control, name: "customOperatorTip" });
   useEffect(() => {
     const tipAmount = getTractorOperatorTipAmountFromPreset(
@@ -160,10 +160,10 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     );
     if (!tipAmount) return;
     const nextTip = tipAmount.toHuman();
-    if (form.getValues("operatorTip") !== nextTip) {
+    if (tip !== nextTip) {
       form.setValue("operatorTip", nextTip, { shouldValidate: true });
     }
-  }, [customOperatorTip, operatorTipPreset, averageTipPaid, mainToken.decimals, form]);
+  }, [customOperatorTip, operatorTipPreset, averageTipPaid, tip, mainToken.decimals, form]);
 
   // Check if temperature is zero or empty
   const temperatureIsZero = useMemo(() => {

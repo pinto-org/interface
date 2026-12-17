@@ -400,6 +400,7 @@ export const OperatorTipPresetDropdown = ({
   const [prevPreset, setPrevPreset] = useState<TractorOperatorTipStrategy | undefined>(undefined);
 
   // Portal inside an enclosing Radix Dialog so its FocusScope does not steal focus from the inline tip input.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-check enclosing dialog when popover open state toggles
   useEffect(() => {
     const dialogContent = triggerRef.current?.closest('[role="dialog"]');
     setPortalContainer(dialogContent instanceof HTMLElement ? dialogContent : null);
