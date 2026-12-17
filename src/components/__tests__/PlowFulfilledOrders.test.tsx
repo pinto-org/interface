@@ -547,3 +547,177 @@ test("background requisitions log refetch alone does not disable Simulate All", 
 
   expect(findButton("Simulate all transactions").disabled).toBe(false);
 });
+
+test("confirmed fulfillment cache survives beyond 5-minute default GC window", async () => {
+  vi.useFakeTimers();
+  try {
+    renderPlow();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(container.textContent).not.toContain("0x1111...1111");
+    expect(container.textContent).not.toContain("0x2222...2222");
+
+    // Advance past TanStack Query's default 5-minute gcTime while failing all subsequent reads
+    fixture.multicall.mockResolvedValue([
+      { status: "failure", error: new Error("rpc down") },
+      { status: "failure", error: new Error("rpc down") },
+      { status: "failure", error: new Error("rpc down") },
+    ]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60_000);
+    });
+
+    // Previously confirmed fulfilled orders must still be hidden (cache was not GC'd)
+    expect(container.textContent).not.toContain("0x1111...1111");
+    expect(container.textContent).not.toContain("0x2222...2222");
+    expect(container.textContent).toContain("0x3333...3333");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("late resolution of a cancelled pre-confirmation read does not overwrite newer confirmations", async () => {
+  renderPlow();
+  await settle();
+
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Execute").click();
+  });
+
+  // Candidate change starts an in-flight pre-confirmation fetch F1
+  let resolveStale!: (value: unknown) => void;
+  fixture.multicall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveStale = resolve;
+      }),
+  );
+  fixture.orders = [...fixture.orders, makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  renderPlow();
+  await settle();
+
+  // Receipt confirms -> cancels F1 and runs F2 confirming HASH_ACTIVE_RELEASE is fulfilled
+  fixture.multicall.mockResolvedValueOnce([
+    { status: "success", result: maxUint256 },
+    { status: "success", result: 10_000_000n },
+    { status: "success", result: maxUint256 },
+    { status: "success", result: 0n },
+  ]);
+  await act(async () => {
+    fixture.txSuccessCallback?.({ logs: [] });
+  });
+  await settle();
+
+  // Late F1 resolves with stale pre-confirmation snapshot (HASH_ACTIVE_RELEASE = 0n)
+  await act(async () => {
+    resolveStale([
+      { status: "success", result: maxUint256 },
+      { status: "success", result: 10_000_000n },
+      { status: "success", result: 0n },
+      { status: "success", result: 0n },
+    ]);
+  });
+  await settle();
+
+  // Subsequent failed refresh must still keep HASH_ACTIVE_RELEASE confirmed fulfilled
+  fixture.multicall.mockResolvedValueOnce([
+    { status: "failure", error: new Error("rpc down") },
+    { status: "failure", error: new Error("rpc down") },
+    { status: "failure", error: new Error("rpc down") },
+    { status: "failure", error: new Error("rpc down") },
+  ]);
+  await act(async () => {
+    await queryClient.invalidateQueries();
+  });
+  await settle();
+
+  expect(container.textContent).not.toContain("0x3333...3333");
+  expect(container.textContent).toContain("0x4444...4444");
+});
+
+test("switching chains mid-Simulate All clears prior successful simulations and skips follow-up gas estimation", async () => {
+  fixture.orders = [makeOrder(HASH_ACTIVE_RELEASE, RELEASE_SOW), makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  fixture.multicall.mockReset().mockResolvedValue([
+    { status: "success", result: 0n },
+    { status: "success", result: 0n },
+  ]);
+
+  renderPlow();
+  await settle();
+
+  let resolveSecondSim!: (value: unknown) => void;
+  fixture.simulateContract.mockResolvedValueOnce({}).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveSecondSim = resolve;
+      }),
+  );
+
+  // Start Simulate All: order 1 finishes (sim + gas), order 2 suspends in simulateContract
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(2);
+  expect(fixture.estimateContractGas).toHaveBeenCalledTimes(1);
+
+  // Switch chain from 8453 to 1337 while order 2 is mid-simulation
+  fixture.chainId = 1337;
+  renderPlow();
+  await settle();
+
+  // Resolve order 2's stale simulateContract -> must NOT call estimateContractGas for order 2
+  await act(async () => {
+    resolveSecondSim({});
+  });
+  await settle();
+
+  expect(fixture.estimateContractGas).toHaveBeenCalledTimes(1);
+  // Prior successful simulation from chain 8453 must be cleared (no Execute button on chain 1337)
+  const executeButtons = Array.from(container.querySelectorAll("button")).filter(
+    (btn) => btn.textContent?.trim() === "Execute",
+  );
+  expect(executeButtons).toHaveLength(0);
+});
+
+test("unmounting Plow mid-Simulate All aborts follow-up gas estimation and remaining orders", async () => {
+  fixture.orders = [makeOrder(HASH_ACTIVE_RELEASE, RELEASE_SOW), makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  fixture.multicall.mockReset().mockResolvedValue([
+    { status: "success", result: 0n },
+    { status: "success", result: 0n },
+  ]);
+
+  renderPlow();
+  await settle();
+
+  let resolveFirstSim!: (value: unknown) => void;
+  fixture.simulateContract.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveFirstSim = resolve;
+      }),
+  );
+
+  await act(async () => {
+    findButton("Simulate all transactions").click();
+  });
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+
+  // Unmount Plow while order 1's simulateContract is still pending
+  act(() => root.unmount());
+  await act(async () => {
+    resolveFirstSim({});
+  });
+  await settle();
+
+  expect(fixture.estimateContractGas).not.toHaveBeenCalled();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+  // Recreate root so afterEach cleanup succeeds cleanly
+  root = createRoot(container);
+});

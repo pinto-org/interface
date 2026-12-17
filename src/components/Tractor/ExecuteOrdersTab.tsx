@@ -15,7 +15,7 @@ import { cn } from "@/utils/utils";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData, parseEventLogs } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
@@ -193,18 +193,44 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     return filterOrders(orders);
   }, [orders, filterOrders]);
 
-  // Keep latest eligible hashes and (chainId, protocolAddress) in refs so an
-  // in-flight simulation pass skips orders removed by a concurrent fulfillment
-  // refresh and aborts cleanly if the chain or diamond changes mid-pass.
-  const currentFilteredHashesRef = useRef<Set<string>>(new Set());
-  currentFilteredHashesRef.current = new Set(
-    filteredOrders.map((order) => order.requisition.blueprintHash.toLowerCase()),
+  const currentFilteredHashes = useMemo(
+    () => new Set(filteredOrders.map((order) => order.requisition.blueprintHash.toLowerCase())),
+    [filteredOrders],
   );
+
+  // Keep latest eligible hashes, (chainId, protocolAddress), and mount state in
+  // refs so in-flight simulations skip removed orders and stop cleanly on chain
+  // switch or unmount without firing follow-up gas-estimation RPCs.
+  const currentFilteredHashesRef = useRef<Set<string>>(currentFilteredHashes);
   const currentScopeRef = useRef<{ chainId: number; protocolAddress: `0x${string}` | undefined }>({
     chainId,
     protocolAddress,
   });
-  currentScopeRef.current = { chainId, protocolAddress };
+  const mountedRef = useRef(true);
+
+  useLayoutEffect(() => {
+    currentFilteredHashesRef.current = currentFilteredHashes;
+    currentScopeRef.current = { chainId, protocolAddress };
+  }, [currentFilteredHashes, chainId, protocolAddress]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Reset simulation and execution previews whenever the active chain or diamond
+  // changes so a simulation from one chain cannot enable Execute on another.
+  useEffect(() => {
+    setGasEstimates(new Map());
+    setSuccessfulSimulations(new Set());
+    setFailedSimulations(new Set());
+    setSimulationErrors(new Map());
+    setCompletedExecutions(new Set());
+    setHasSimulatedAll(false);
+    setSortingEnabled(false);
+  }, [chainId, protocolAddress]);
 
   // Helper function for profit calculation
   const calculateOrderProfit = useCallback(
@@ -274,14 +300,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
     const runChainId = chainId;
     const runProtocolAddress = protocolAddress;
+    const isScopeValid = () =>
+      mountedRef.current &&
+      currentScopeRef.current.chainId === runChainId &&
+      currentScopeRef.current.protocolAddress === runProtocolAddress;
     let scopeChanged = false;
 
     try {
       for (const order of filteredOrders) {
-        if (
-          currentScopeRef.current.chainId !== runChainId ||
-          currentScopeRef.current.protocolAddress !== runProtocolAddress
-        ) {
+        if (!isScopeValid()) {
           scopeChanged = true;
           break;
         }
@@ -335,6 +362,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             args: [prepared as never, "0x"] as const,
           });
 
+          if (!isScopeValid()) {
+            scopeChanged = true;
+            break;
+          }
+          if (!currentFilteredHashesRef.current.has(orderHashLower)) {
+            setSimulatingReq(null);
+            continue;
+          }
+
           const gasEstimate = await publicClient.estimateContractGas({
             account: address,
             address: protocolAddress,
@@ -343,10 +379,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             args: [prepared as never, "0x"] as const,
           });
 
-          if (
-            currentScopeRef.current.chainId !== runChainId ||
-            currentScopeRef.current.protocolAddress !== runProtocolAddress
-          ) {
+          if (!isScopeValid()) {
             scopeChanged = true;
             break;
           }
@@ -363,10 +396,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
           setSuccessfulSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
         } catch (error) {
-          if (
-            currentScopeRef.current.chainId !== runChainId ||
-            currentScopeRef.current.protocolAddress !== runProtocolAddress
-          ) {
+          if (!isScopeValid()) {
             scopeChanged = true;
             break;
           }
@@ -380,20 +410,26 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
             });
           }
         }
-        setSimulatingReq(null);
+        if (mountedRef.current) {
+          setSimulatingReq(null);
+        }
       }
 
-      if (!scopeChanged) {
+      if (!scopeChanged && isScopeValid()) {
         toast.success("Completed simulating all orders");
         setSortingEnabled(true);
         setHasSimulatedAll(true);
       }
     } catch (error) {
-      console.error("Failed during simulate all:", error);
-      toast.error("Failed to simulate all orders");
+      if (isScopeValid()) {
+        console.error("Failed during simulate all:", error);
+        toast.error("Failed to simulate all orders");
+      }
     } finally {
-      setSimulatingReq(null);
-      setSimulatingAll(false);
+      if (mountedRef.current) {
+        setSimulatingReq(null);
+        setSimulatingAll(false);
+      }
     }
   }, [protocolAddress, chainId, publicClient, filteredOrders, address, isRefreshing, simulatingAll, simulatingReq]);
 
@@ -410,6 +446,15 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
         pendingExecution.current
       )
         return;
+      const runChainId = chainId;
+      const runProtocolAddress = protocolAddress;
+      const orderHashLower = order.requisition.blueprintHash.toLowerCase();
+      const isOrderStillValid = () =>
+        mountedRef.current &&
+        currentScopeRef.current.chainId === runChainId &&
+        currentScopeRef.current.protocolAddress === runProtocolAddress &&
+        currentFilteredHashesRef.current.has(orderHashLower);
+
       setSimulatingReq(order.requisition.blueprintHash);
 
       // Clear previous states
@@ -445,6 +490,8 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           args: [prepared as never, "0x"] as const,
         });
 
+        if (!isOrderStillValid()) return;
+
         const gasEstimate = await publicClient.estimateContractGas({
           account: address,
           address: protocolAddress,
@@ -452,6 +499,8 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           functionName: "tractor",
           args: [prepared as never, "0x"] as const,
         });
+
+        if (!isOrderStillValid()) return;
 
         setGasEstimates((prev) => {
           const next = new Map(prev);
@@ -462,6 +511,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
         toast.success("Simulation successful");
         setSuccessfulSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
       } catch (error) {
+        if (!isOrderStillValid()) return;
         toast.error(`Simulation failed: ${extractErrorMessage(error)}`);
         setFailedSimulations((prev) => new Set(prev).add(order.requisition.blueprintHash));
 
@@ -472,10 +522,12 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
           return next;
         });
       } finally {
-        setSimulatingReq(null);
+        if (mountedRef.current) {
+          setSimulatingReq(null);
+        }
       }
     },
-    [protocolAddress, publicClient, address, isRefreshing, simulatingAll, simulatingReq],
+    [protocolAddress, chainId, publicClient, address, isRefreshing, simulatingAll, simulatingReq],
   );
 
   // Execute order
