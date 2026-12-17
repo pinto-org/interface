@@ -28,7 +28,7 @@ import {
   Pencil1Icon,
   TargetIcon,
 } from "@radix-ui/react-icons";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 
 const empty = [];
@@ -288,8 +288,16 @@ const InlineTipFormField = ({
 }) => {
   const ctx = useFormContext<{ customOperatorTip?: string }>();
   const mainToken = useMainToken();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [value, setValue] = useState<string>(ctx.getValues("customOperatorTip") ?? "");
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, []);
 
   const handleValueChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const cleaned = sanitizeNumericInputValue(e.target.value, mainToken.decimals, false, MAX_INPUT_VALUE);
@@ -320,6 +328,7 @@ const InlineTipFormField = ({
       <Row className="gap-2">
         <div className="shrink-0">{OperatorTipPresets.Custom.icon}</div>
         <Input
+          ref={inputRef}
           {...numericInputProps}
           outlined
           value={value}
@@ -362,9 +371,17 @@ export const OperatorTipPresetDropdown = ({
   const mainToken = useMainToken();
 
   // Local State
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [prevPreset, setPrevPreset] = useState<TractorOperatorTipStrategy | undefined>(undefined);
+
+  // Portal inside an enclosing Radix Dialog so its FocusScope does not steal focus from the inline tip input.
+  useEffect(() => {
+    const dialogContent = triggerRef.current?.closest('[role="dialog"]');
+    setPortalContainer(dialogContent instanceof HTMLElement ? dialogContent : null);
+  }, [isOpen]);
 
   // Derived values
   const value =
@@ -429,7 +446,7 @@ export const OperatorTipPresetDropdown = ({
   });
 
   return (
-    <Popover modal open={isOpen} onOpenChange={setIsOpen}>
+    <Popover modal={!portalContainer} open={isOpen} onOpenChange={setIsOpen}>
       <Row className="space-x-2">
         <Row className="gap-1 flex-nowrap whitespace-nowrap">
           <IconImage src={mainToken.logoURI} size={4} />
@@ -439,6 +456,8 @@ export const OperatorTipPresetDropdown = ({
         </Row>
         <PopoverTrigger asChild>
           <Button
+            ref={triggerRef}
+            type="button"
             variant="outline"
             className="rounded-full px-2 py-2 sm:px-2 sm:py-2 w-24 flex items-center space-x-2 pinto-sm sm:pinto-sm h-fit border-pinto-gray-2"
           >
@@ -447,7 +466,12 @@ export const OperatorTipPresetDropdown = ({
           </Button>
         </PopoverTrigger>
       </Row>
-      <PopoverContent side="top" align="center" className="w-[14rem] p-0 mr-3 z-[100] pointer-events-auto">
+      <PopoverContent
+        side={portalContainer ? "bottom" : "top"}
+        align="end"
+        container={portalContainer}
+        className="w-[14rem] p-0 z-[100] pointer-events-auto"
+      >
         <div className="p-3">
           <Row className="gap-1 justify-between">
             <h3 className="text-xl font-semibold">Operator Tip</h3>

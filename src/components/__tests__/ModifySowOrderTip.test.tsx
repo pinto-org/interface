@@ -11,6 +11,8 @@ const fixture = vi.hoisted(() => ({
   pintoAddress: "0xb170000aeefa790fa61d6e837d1035906839a3c8" as const,
   quote: vi.fn(),
   createBlueprint: vi.fn(),
+  popoverModal: undefined as boolean | undefined,
+  popoverContainer: null as HTMLElement | null | undefined,
   account: "0x3C43674dfa916d791614827a50353fe65227B7f3" as `0x${string}`,
   chainId: 8453,
 }));
@@ -131,7 +133,7 @@ vi.mock("@/components/ui/Dialog", () => {
       open ? <div>{children}</div> : null,
     DialogPortal: Passthrough,
     DialogOverlay: () => null,
-    DialogContent: Passthrough,
+    DialogContent: ({ children }: { children?: React.ReactNode }) => <div role="dialog">{children}</div>,
     DialogHeader: Passthrough,
     DialogTitle: Passthrough,
     DialogDescription: Passthrough,
@@ -142,11 +144,14 @@ vi.mock("@/components/ui/Popover", async () => {
   const ReactMod = await import("react");
   const Ctx = ReactMod.createContext<{ open: boolean; onOpenChange?: (open: boolean) => void }>({ open: false });
   return {
-    Popover: ({ open, onOpenChange, children }: any) => (
-      <Ctx.Provider value={{ open: Boolean(open), onOpenChange }}>
-        <div data-popover-open={String(Boolean(open))}>{children}</div>
-      </Ctx.Provider>
-    ),
+    Popover: ({ open, modal, onOpenChange, children }: any) => {
+      fixture.popoverModal = modal;
+      return (
+        <Ctx.Provider value={{ open: Boolean(open), onOpenChange }}>
+          <div data-popover-open={String(Boolean(open))}>{children}</div>
+        </Ctx.Provider>
+      );
+    },
     PopoverTrigger: ({ children }: any) => {
       const { open, onOpenChange } = ReactMod.useContext(Ctx);
       return ReactMod.isValidElement(children)
@@ -155,8 +160,9 @@ vi.mock("@/components/ui/Popover", async () => {
           })
         : children;
     },
-    PopoverContent: ({ children }: any) => {
+    PopoverContent: ({ container, children }: any) => {
       const { open } = ReactMod.useContext(Ctx);
+      fixture.popoverContainer = container;
       return open ? <div data-testid="tip-popover">{children}</div> : null;
     },
   };
@@ -284,6 +290,11 @@ test("ModifySowOrderDialog prefills the existing custom tip and allows increasin
   await act(async () => {
     presetButton.click();
   });
+  // Popover must portal inside the enclosing [role="dialog"] with modal=false so Dialog's FocusScope allows editing
+  const dialogEl = container.querySelector('[role="dialog"]');
+  expect(fixture.popoverContainer).toBe(dialogEl);
+  expect(fixture.popoverModal).toBe(false);
+
   const popover = container.querySelector('[data-testid="tip-popover"]');
   if (!popover) throw new Error("Expected tip popover");
   const customOption = Array.from(popover.querySelectorAll("span")).find((el) => el.textContent === "Custom");
@@ -295,6 +306,7 @@ test("ModifySowOrderDialog prefills the existing custom tip and allows increasin
   const input = popover.querySelector("input") as HTMLInputElement;
   expect(input).toBeTruthy();
   expect(input.value).toBe("6");
+  expect(document.activeElement).toBe(input);
 
   // Increase tip from 6 to 20 PINTO and confirm with Enter
   await act(async () => {
