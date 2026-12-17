@@ -650,6 +650,87 @@ test.each([
   expect(findButton("Next")?.disabled).toBe(true);
 });
 
+test("reconciles stale API pintosLeftToSow against execution history (partial fill and full fill)", async () => {
+  fixture.quote.mockResolvedValue({
+    pintos: 1_000_000_000n,
+    blockNumber: 71_447_684n,
+    sources: [],
+  });
+
+  // Case 1: API still reports 1,000 remaining, but on-chain executions show 600 already sown -> prefill 400
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ModifyTractorOrderDialog
+          open
+          onOpenChange={vi.fn()}
+          existingOrder={makeExistingOrder({
+            totalRaw: 1_000_000_000n,
+            minRaw: 25_000_000n,
+            maxRaw: 1_000_000_000n,
+            tip: "6",
+            pintosLeftToSow: TokenValue.fromBlockchain(1_000_000_000n, 6),
+          })}
+          executions={[{ sowEvent: { beans: TokenValue.fromBlockchain(600_000_000n, 6) } }] as any}
+          getStrategyProps={getStrategyProps}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  await act(async () => {
+    findButton("Next")?.click();
+  });
+  await settle();
+  await act(async () => {
+    findButton("Submit")?.click();
+  });
+  await settle();
+
+  expect(fixture.createBlueprint).toHaveBeenCalledOnce();
+  expect(fixture.createBlueprint.mock.calls[0][0].totalAmountToSow).toBe("400");
+  expect(fixture.createBlueprint.mock.calls[0][0].maxAmountToSowPerSeason).toBe("400");
+
+  // Case 2: API still reports 1,000 remaining, but executions show 1,000 already sown -> block modification
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ModifyTractorOrderDialog
+          open={false}
+          onOpenChange={vi.fn()}
+          existingOrder={makeExistingOrder()}
+          getStrategyProps={getStrategyProps}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <ModifyTractorOrderDialog
+          open
+          onOpenChange={vi.fn()}
+          existingOrder={makeExistingOrder({
+            totalRaw: 1_000_000_000n,
+            minRaw: 25_000_000n,
+            maxRaw: 1_000_000_000n,
+            tip: "6",
+            pintosLeftToSow: TokenValue.fromBlockchain(1_000_000_000n, 6),
+          })}
+          executions={[{ sowEvent: { beans: TokenValue.fromBlockchain(1_000_000_000n, 6) } }] as any}
+          getStrategyProps={getStrategyProps}
+        />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("no remaining Pinto left to Sow");
+  expect(findButton("Next")?.disabled).toBe(true);
+});
+
 test("getTractorOperatorTipAmountFromPreset tolerates comma-formatted custom tips", () => {
   const tv = getTractorOperatorTipAmountFromPreset("Custom", 0.2, "1,250.5", 6);
   expect(tv?.toHuman()).toBe("1250.5");

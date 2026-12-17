@@ -129,23 +129,24 @@ export default function ModifyTractorOrderDialog({
   const [didPrefill, setDidPrefill] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      // Reset local modal and draft state when dialog closes; next open re-prefills the form.
-      setDidPrefill(false);
-      setFormStep(1);
-      setShowReview(false);
-      setShowTokenSelectionDialog(false);
-      setAccordionValue(undefined);
-      setOperatorTipPreset("Normal");
-      setReferralPopoverOpen(false);
-      setIsEditingTip(false);
-      setProgressBlockMessage(null);
-      setDraftState({ isActive: false, originalValues: null });
-      lastTotalAmountRef.current = undefined;
-      form.reset();
-      return;
-    }
-    if (didPrefill || getStrategyProps.isLoading || !existingOrder.decodedData) return;
+    if (open) return;
+    // Reset local modal and draft state when dialog closes; next open re-prefills the form.
+    setDidPrefill(false);
+    setFormStep(1);
+    setShowReview(false);
+    setShowTokenSelectionDialog(false);
+    setAccordionValue(undefined);
+    setOperatorTipPreset("Normal");
+    setReferralPopoverOpen(false);
+    setIsEditingTip(false);
+    setProgressBlockMessage(null);
+    setDraftState((prev) => (prev.isActive || prev.originalValues ? { isActive: false, originalValues: null } : prev));
+    lastTotalAmountRef.current = undefined;
+    form.reset();
+  }, [open, form]);
+
+  useEffect(() => {
+    if (!open || didPrefill || getStrategyProps.isLoading || !existingOrder.decodedData) return;
 
     const data = existingOrder.decodedData;
     const tokenStrategy = getStrategyProps.getTokenStrategy(data);
@@ -189,27 +190,29 @@ export default function ModifyTractorOrderDialog({
       (acc, exec) => (exec.sowEvent ? acc.add(exec.sowEvent.beans) : acc),
       TokenValue.ZERO,
     );
+    const remainingFromExecutions = totalSownFromExecutions.gt(0)
+      ? originalTotal.gt(totalSownFromExecutions)
+        ? originalTotal.sub(totalSownFromExecutions)
+        : TokenValue.ZERO
+      : undefined;
 
     let effectiveTotal = originalTotal;
     if (progressUnknown) {
       setProgressBlockMessage("Unable to verify remaining order amount. Refresh orders and try again.");
-    } else if (remainingFromOrder !== undefined) {
-      if (remainingFromOrder.lte(0)) {
-        setProgressBlockMessage("This order has no remaining Pinto left to Sow.");
-      } else {
-        setProgressBlockMessage(null);
-        effectiveTotal = remainingFromOrder.lt(originalTotal) ? remainingFromOrder : originalTotal;
-      }
-    } else if (totalSownFromExecutions.gt(0)) {
-      const remaining = originalTotal.sub(totalSownFromExecutions);
-      if (remaining.lte(0)) {
-        setProgressBlockMessage("This order has no remaining Pinto left to Sow.");
-      } else {
-        setProgressBlockMessage(null);
-        effectiveTotal = remaining;
-      }
     } else {
-      setProgressBlockMessage(null);
+      const candidates = [remainingFromOrder, remainingFromExecutions].filter(
+        (val): val is TokenValue => val !== undefined,
+      );
+      if (candidates.some((val) => val.lte(0))) {
+        setProgressBlockMessage("This order has no remaining Pinto left to Sow.");
+      } else {
+        setProgressBlockMessage(null);
+        for (const candidate of candidates) {
+          if (candidate.lt(effectiveTotal)) {
+            effectiveTotal = candidate;
+          }
+        }
+      }
     }
 
     const existingMin = TokenValue.fromBlockchain(data.sowAmounts.minAmountToSowPerSeason, 6);
@@ -245,7 +248,6 @@ export default function ModifyTractorOrderDialog({
     searchParams,
     hookReferralCode,
     setHookReferralCode,
-    form,
   ]);
 
   // Keep operatorTip synced with the displayed preset/average/custom value (including after Advanced cancel resets)
@@ -404,7 +406,12 @@ export default function ModifyTractorOrderDialog({
   const isMissingFields = missingFields.length > 0;
 
   const nextDisabled =
-    isLoading || isEditingTip || Boolean(progressBlockMessage) || isMissingFields || !allFieldsValid || !capacity.canProceed;
+    isLoading ||
+    isEditingTip ||
+    Boolean(progressBlockMessage) ||
+    isMissingFields ||
+    !allFieldsValid ||
+    !capacity.canProceed;
 
   return (
     <>
