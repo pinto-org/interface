@@ -1,0 +1,256 @@
+// @vitest-environment jsdom
+
+import { TokenValue } from "@/classes/TokenValue";
+import { Plow } from "@/components/Tractor/Plow";
+import { diamondABI } from "@/constants/abi/diamondABI";
+import type { TractorRequisitionEvent } from "@/lib/Tractor/core";
+import type { SowBlueprintData } from "@/lib/Tractor/sowOrder/tractor-sow-types";
+import { FarmFromMode } from "@/utils/types";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { type Address, encodeFunctionData, maxUint256 } from "viem";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+const LEGACY_SOW = "0xbb0a41927895F8ca2b4ECCc659ba158735fCF28B" as Address;
+const RELEASE_SOW = "0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9" as Address;
+const HASH_FULFILLED_MAX = "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
+const HASH_FULFILLED_DUST = "0x2222222222222222222222222222222222222222222222222222222222222222" as const;
+const HASH_ACTIVE_RELEASE = "0x3333333333333333333333333333333333333333333333333333333333333333" as const;
+
+const fixture = vi.hoisted(() => ({
+  orders: [] as TractorRequisitionEvent<SowBlueprintData>[],
+  multicall: vi.fn(),
+  simulateContract: vi.fn(),
+  estimateContractGas: vi.fn(),
+  refetchRequisitions: vi.fn(),
+}));
+
+vi.mock("wagmi", () => ({
+  useAccount: () => ({ address: "0x0000000000000000000000000000000000000099" }),
+  useChainId: () => 8453,
+  usePublicClient: () => ({
+    multicall: (...args: unknown[]) => fixture.multicall(...args),
+    simulateContract: (...args: unknown[]) => fixture.simulateContract(...args),
+    estimateContractGas: (...args: unknown[]) => fixture.estimateContractGas(...args),
+  }),
+}));
+
+vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
+  useProtocolAddress: () => "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f",
+}));
+
+vi.mock("@/hooks/useGasPrice", () => ({
+  useGasPrice: () => ({ data: 1_000_000n }),
+}));
+
+vi.mock("@/hooks/useTransaction", () => ({
+  default: () => ({ writeWithEstimateGas: vi.fn(), setSubmitting: vi.fn() }),
+}));
+
+vi.mock("@/hooks/display/useDelayedLoading", () => ({
+  default: (_delay: number, initial: boolean) => {
+    const [loading, setLoading] = React.useState(initial);
+    return { loading, setLoading };
+  },
+}));
+
+vi.mock("@/hooks/useContinuousMorningTime", () => ({
+  useScaledTemperature: () => ({ scaled: TokenValue.fromHuman("6000", 6) }),
+}));
+
+vi.mock("@/state/tractor/useTractorPublishedRequisitions", () => ({
+  default: () => ({
+    isLoading: false,
+    data: { sowBlueprintv0: fixture.orders },
+    refetch: fixture.refetchRequisitions,
+  }),
+}));
+
+vi.mock("@/state/usePriceData", () => ({
+  usePriceData: () => ({ tokenPrices: new Map() }),
+}));
+
+vi.mock("@/state/useTokenData", () => ({
+  default: () => ({
+    mainToken: { address: "0xb170000aeefa790fa61d6e837d1035906839a3c8", symbol: "PINTO", decimals: 6 },
+    nativeToken: { address: "0x0000000000000000000000000000000000000000", symbol: "ETH", decimals: 18 },
+  }),
+}));
+
+vi.mock("@/components/Tractor/PlowDetails", () => ({
+  PlowDetails: () => null,
+}));
+
+vi.mock("@/components/TooltipSimple", () => ({
+  default: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/components/LoadingSpinner", () => ({
+  default: () => <span>spinner</span>,
+}));
+
+function encodeTarget(target: Address): `0x${string}` {
+  const pipe = encodeFunctionData({
+    abi: diamondABI,
+    functionName: "advancedPipe",
+    args: [[{ target, callData: "0x271ecf12", clipboard: "0x0000" }], 0n],
+  });
+  return encodeFunctionData({
+    abi: diamondABI,
+    functionName: "advancedFarm",
+    args: [[{ callData: pipe, clipboard: "0x" }]],
+  });
+}
+
+function makeOrder(hash: `0x${string}`, target: Address): TractorRequisitionEvent<SowBlueprintData> {
+  return {
+    requisition: {
+      blueprint: {
+        publisher: "0x3C43674dfa916d791614827a50353fe65227B7f3",
+        data: encodeTarget(target),
+        operatorPasteInstrs: [],
+        maxNonce: maxUint256,
+        startTime: 0n,
+        endTime: maxUint256,
+      },
+      blueprintHash: hash,
+      signature: "0x",
+    },
+    blockNumber: 71_447_684,
+    timestamp: 1_797_393_489_000,
+    isCancelled: false,
+    requisitionType: "sowBlueprintv0",
+    decodedData: {
+      sourceTokenIndices: [0],
+      sowAmounts: {
+        totalAmountToSow: 53_498_016_508n,
+        totalAmountToSowAsString: "53498.016508",
+        minAmountToSowPerSeason: 25_000_000n,
+        minAmountToSowPerSeasonAsString: "25",
+        maxAmountToSowPerSeason: 53_498_016_508n,
+        maxAmountToSowPerSeasonAsString: "53498.016508",
+      },
+      minTemp: 5_312_000_000n,
+      minTempAsString: "5312",
+      maxPodlineLength: 86_712_993_900_000n,
+      maxPodlineLengthAsString: "86712993.9",
+      maxGrownStalkPerBdv: 10n ** 22n,
+      maxGrownStalkPerBdvAsString: "10000000000000000",
+      runBlocksAfterSunrise: 300n,
+      runBlocksAfterSunriseAsString: "300",
+      slippageRatio: 10n ** 18n,
+      slippageRatioAsString: "1",
+      operatorParams: {
+        whitelistedOperators: [],
+        tipAddress: "0x0000000000000000000000000000000000000000",
+        operatorTipAmount: 6_000_000n,
+        operatorTipAmountAsString: "6",
+      },
+      fromMode: FarmFromMode.INTERNAL,
+    },
+  };
+}
+
+let root: Root;
+let container: HTMLDivElement;
+let queryClient: QueryClient;
+
+async function settle() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+
+beforeEach(() => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  fixture.orders = [
+    makeOrder(HASH_FULFILLED_MAX, LEGACY_SOW),
+    makeOrder(HASH_FULFILLED_DUST, LEGACY_SOW),
+    makeOrder(HASH_ACTIVE_RELEASE, RELEASE_SOW),
+  ];
+  fixture.multicall.mockReset().mockResolvedValue([
+    { status: "success", result: maxUint256 },
+    { status: "success", result: 10_000_000n }, // < 25 PINTO min
+    { status: "success", result: 53_228_818_444n }, // active partial fill on new release
+  ]);
+  fixture.simulateContract.mockReset().mockResolvedValue({});
+  fixture.estimateContractGas.mockReset().mockResolvedValue(500_000n);
+  fixture.refetchRequisitions.mockReset().mockResolvedValue({});
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  queryClient.clear();
+  container.remove();
+});
+
+test("Plow excludes fulfilled Sow orders (maxUint256 and sub-min dust) from table and Simulate All", async () => {
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <Plow />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  // Only the active release order should be visible in the table
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(container.textContent).not.toContain("0x2222...2222");
+
+  // Clicking Simulate all transactions must ONLY simulate the active unfulfilled order
+  const simulateAllBtn = Array.from(container.querySelectorAll("button")).find((btn) =>
+    btn.textContent?.includes("Simulate all transactions"),
+  );
+  if (!simulateAllBtn) throw new Error("Expected Simulate all transactions button");
+  await act(async () => {
+    simulateAllBtn.click();
+  });
+  await settle();
+
+  expect(fixture.simulateContract).toHaveBeenCalledOnce();
+  const simulatedArg = fixture.simulateContract.mock.calls[0][0].args[0];
+  expect(simulatedArg.blueprintHash).toBe(HASH_ACTIVE_RELEASE);
+});
+
+test("Plow keeps ExecuteOrdersTab in loading state until initial fulfillment check completes", async () => {
+  let resolveMulticall!: (value: unknown) => void;
+  fixture.multicall.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveMulticall = resolve;
+      }),
+  );
+
+  act(() => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <Plow />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  // While multicall is pending, fulfilled orders must not flash in the table
+  expect(container.textContent).toContain("Loading orders...");
+  expect(container.textContent).not.toContain("0x1111...1111");
+
+  await act(async () => {
+    resolveMulticall([
+      { status: "success", result: maxUint256 },
+      { status: "success", result: 10_000_000n },
+      { status: "success", result: 0n },
+    ]);
+  });
+  await settle();
+
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(container.textContent).not.toContain("0x1111...1111");
+  expect(container.textContent).not.toContain("0x2222...2222");
+});

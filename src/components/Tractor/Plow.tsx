@@ -1,4 +1,5 @@
 import { TokenValue } from "@/classes/TokenValue";
+import useSowOrderFulfillment from "@/hooks/tractor/useSowOrderFulfillment";
 import { useScaledTemperature } from "@/hooks/useContinuousMorningTime";
 import { TractorRequisitionEvent as RequisitionEvent, SowBlueprintData } from "@/lib/Tractor";
 import useTractorPublishedRequisitions from "@/state/tractor/useTractorPublishedRequisitions";
@@ -12,6 +13,7 @@ import { ColumnConfig, ExecuteOrdersTab } from "./ExecuteOrdersTab";
 import { PlowDetails } from "./PlowDetails";
 
 const BASESCAN_URL = "https://basescan.org/address/";
+const EMPTY_REQUISITIONS: RequisitionEvent<SowBlueprintData>[] = [];
 
 // Helper function to calculate USD value of PINTO amount
 const calculateUsdValue = (
@@ -84,6 +86,16 @@ export function Plow() {
     undefined,
     "sowBlueprintv0" as const,
   );
+  const sowRequisitions = requisitionsQuery.data?.sowBlueprintv0 ?? EMPTY_REQUISITIONS;
+  const {
+    fulfilledHashes,
+    isLoading: fulfillmentLoading,
+    refetch: refetchFulfillment,
+  } = useSowOrderFulfillment(sowRequisitions);
+
+  const handleRefetchOrders = useCallback(() => {
+    void Promise.all([requisitionsQuery.refetch(), refetchFulfillment()]);
+  }, [requisitionsQuery.refetch, refetchFulfillment]);
 
   // Filter logic for Sow orders
   const filterOrders = useCallback(
@@ -94,6 +106,11 @@ export function Plow() {
         // Skip cancelled requisitions
         if (req.isCancelled) {
           // console.log("[Plow/filterOrders] Skipping cancelled order:", req.requisition.blueprintHash);
+          return false;
+        }
+
+        // Skip orders that are already fulfilled on-chain
+        if (fulfilledHashes.has(req.requisition.blueprintHash.toLowerCase())) {
           return false;
         }
 
@@ -138,7 +155,7 @@ export function Plow() {
       // return req;
       // });
     },
-    [temperatures.scaled],
+    [temperatures.scaled, fulfilledHashes],
   );
 
   // Profit calculation logic for Sow orders
@@ -225,8 +242,8 @@ export function Plow() {
   return (
     <>
       <ExecuteOrdersTab
-        orders={requisitionsQuery.data?.sowBlueprintv0 || []}
-        isLoading={requisitionsLoading}
+        orders={sowRequisitions}
+        isLoading={requisitionsLoading || fulfillmentLoading}
         columns={columns}
         filterOrders={filterOrders}
         calculateProfit={calculateOrderProfit}
@@ -236,7 +253,7 @@ export function Plow() {
         emptyStateMessage="No active requisitions found"
         instructionText="Select Soil Orders to Simulate and execute for a tip."
         onRowClick={handlePlow}
-        refetchOrders={requisitionsQuery.refetch}
+        refetchOrders={handleRefetchOrders}
       />
 
       <PlowDetails
