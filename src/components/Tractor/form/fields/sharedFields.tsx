@@ -265,7 +265,12 @@ export const getTractorOperatorTipAmountFromPreset = (
         return undefined;
       }
 
-      return TV.fromHuman(customAmount, mainTokenDecimals);
+      const clean = customAmount.replace(/,/g, "");
+      if (!clean) {
+        return undefined;
+      }
+
+      return TV.fromHuman(clean, mainTokenDecimals);
     }
   }
 
@@ -300,6 +305,16 @@ const InlineTipFormField = ({
     onConfirm(value);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleConfirmClick();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      onReset();
+    }
+  };
+
   return (
     <Row className="w-full p-2 gap-2 justify-between box-border">
       <Row className="gap-2">
@@ -309,15 +324,22 @@ const InlineTipFormField = ({
           outlined
           value={value}
           onChange={handleValueChange}
+          onKeyDown={handleKeyDown}
           className="max-w-24 h-10 pointer-events-auto"
           placeholder={averageTipPaid.toFixed(2)}
         />
       </Row>
       <Row>
-        <Button variant="ghost" className="p-2 sm:p-2 h-fit" onClick={handleConfirmClick} disabled={invalidValue}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="p-2 sm:p-2 h-fit"
+          onClick={handleConfirmClick}
+          disabled={invalidValue}
+        >
           <CheckIcon className={cn("w-4 h-4 text-pinto-success", invalidValue && "text-pinto-gray-2")} />
         </Button>
-        <Button variant="ghost" className="p-2 sm:p-2 h-fit" onClick={onReset}>
+        <Button type="button" variant="ghost" className="p-2 sm:p-2 h-fit" onClick={onReset}>
           <Cross1Icon className="w-4 h-4 text-pinto-error" />
         </Button>
       </Row>
@@ -361,9 +383,8 @@ export const OperatorTipPresetDropdown = ({
 
   // Set the selected preset to the clicked preset
   const handleOptionClick = (preset: TractorOperatorTipStrategy) => {
-    // If the selected preset is custom, and there is no custom amount, open the custom input
-    // Otherwise, set the selected preset to the clicked preset and close the popover
-    if (preset === "Custom" && !customAmount) {
+    // Open the inline custom input when selecting Custom with no value yet, or clicking Custom while already selected
+    if (preset === "Custom" && (!customAmount || selectedPreset === "Custom")) {
       handleOpenCustom();
       return;
     }
@@ -382,8 +403,6 @@ export const OperatorTipPresetDropdown = ({
   // Set the custom tip value in the form and close the custom input
   const handleConfirmCustom = (customTipValue: string) => {
     // In case an invalid value is entered, treat it the same as a reset
-
-    console.log({ customTipValue });
     if (!customTipValue) {
       handleResetCustom();
       return;
@@ -392,10 +411,11 @@ export const OperatorTipPresetDropdown = ({
     const cleaned = sanitizeNumericInputValue(customTipValue, mainToken.decimals, false, MAX_INPUT_VALUE);
     // set the custom tip value in the form
     ctx.setValue("customOperatorTip", cleaned.str);
-    // Set the selected preset to custom, reset the cached preset, and close the custom input
+    // Set the selected preset to custom, reset the cached preset, and close the popover
     setSelectedPreset("Custom");
     setPrevPreset(undefined);
     setCustomOpen(false);
+    setIsOpen(false);
   };
 
   const amountsToWithPresets = Object.values(OperatorTipPresets).map((preset) => {

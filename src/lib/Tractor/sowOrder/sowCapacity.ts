@@ -24,20 +24,20 @@ export function defaultSowAmounts(total: string) {
   };
 }
 
-/** Reserve a tip for every minimum-sized fill, including a possible last fill.
- * This is a current-inventory check, not a guarantee of future market prices/Soil.
+/** Require enough withdrawable Pinto for the order total and at least one minimum-sized fill plus tip.
+ * Matches SowBlueprintBase, which adjusts an execution down to (availableBeans - tip) as long as
+ * availableBeans >= minAmountToSowPerSeason + operatorTip.
  */
 export function sowFundingRequired(total: bigint, minimum: bigint, tip: bigint): bigint {
   if (total <= 0n || minimum <= 0n || tip < 0n) throw new Error("Invalid Sow funding amounts");
-  return total + ((total + minimum - 1n) / minimum) * tip;
+  const singleFill = minimum + tip;
+  return total > singleFill ? total : singleFill;
 }
 
-/** Largest total whose minimum-sized fills and tips fit in current capacity. */
+/** Largest total that fits in current capacity while leaving room for an execution tip. */
 export function maxSowFundedAmount(capacity: bigint, minimum: bigint, tip: bigint): bigint {
   if (capacity < 0n || minimum <= 0n || tip < 0n) throw new Error("Invalid Sow funding amounts");
-  const fullFills = capacity / (minimum + tip);
-  const remainder = capacity % (minimum + tip);
-  return fullFills * minimum + (remainder > tip ? remainder - tip : 0n);
+  return capacity > tip ? capacity - tip : 0n;
 }
 
 export type SowCapacityContext = {

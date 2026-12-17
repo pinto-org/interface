@@ -110,6 +110,7 @@ export default function ModifyTractorOrderDialog({
   // Refs for operator tip state management
   const previousPresetRef = useRef<TractorOperatorTipStrategy | null>(null);
   const originalTipRef = useRef<string | null>(null);
+  const lastTotalAmountRef = useRef<string | null>(null);
 
   // Referral code hook
   const [searchParams] = useSearchParams();
@@ -122,6 +123,13 @@ export default function ModifyTractorOrderDialog({
     if (!open) {
       // Reset when dialog closes
       setDidPrefill(false);
+      setFormStep(1);
+      setShowReview(false);
+      setAccordionValue(undefined);
+      setOperatorTipPreset("Normal");
+      previousPresetRef.current = null;
+      originalTipRef.current = null;
+      lastTotalAmountRef.current = null;
       return;
     }
     if (didPrefill || getStrategyProps.isLoading || !existingOrder.decodedData) return;
@@ -155,17 +163,23 @@ export default function ModifyTractorOrderDialog({
       setHookReferralCode(referralCodeToUse);
     }
 
+    const prefilledTotal = formatter.noDecTrunc(data.sowAmounts.totalAmountToSowAsString);
+    const existingTip = data.operatorParams.operatorTipAmountAsString.replace(/,/g, "");
+    lastTotalAmountRef.current = prefilledTotal;
+
     prefillValues({
-      totalAmount: formatter.noDecTrunc(data.sowAmounts.totalAmountToSowAsString),
+      totalAmount: prefilledTotal,
       minSoil: formatter.noDecTrunc(data.sowAmounts.minAmountToSowPerSeasonAsString),
       maxPerSeason: formatter.noDecTrunc(data.sowAmounts.maxAmountToSowPerSeasonAsString),
       temperature: formatter.noDecTrunc(data.minTempAsString),
       podLineLength: formatter.noDecTrunc(data.maxPodlineLengthAsString),
-      operatorTip: formatter.noDecTrunc(data.operatorParams.operatorTipAmountAsString),
+      operatorTip: existingTip,
+      customOperatorTip: existingTip,
       morningAuction: data.runBlocksAfterSunrise === 0n,
       selectedTokenStrategy: tokenStrategy ?? { type: "LOWEST_SEEDS" as const },
       referralCode: referralCodeToUse,
     });
+    setOperatorTipPreset("Custom");
     setDidPrefill(true);
   }, [
     open,
@@ -178,6 +192,14 @@ export default function ModifyTractorOrderDialog({
     setHookReferralCode,
   ]);
 
+  // Sync customOperatorTip to operatorTip when Custom preset is selected
+  const customOperatorTip = useWatch({ control: form.control, name: "customOperatorTip" });
+  useEffect(() => {
+    if (operatorTipPreset === "Custom" && customOperatorTip) {
+      form.setValue("operatorTip", customOperatorTip);
+    }
+  }, [customOperatorTip, operatorTipPreset, form]);
+
   // Sync hook referral code changes to form
   useEffect(() => {
     if (!stringEq(hookReferralCode, form.getValues("referralCode"))) {
@@ -185,16 +207,18 @@ export default function ModifyTractorOrderDialog({
     }
   }, [hookReferralCode, form]);
 
-  // Set default values for minSoil and maxPerSeason based on totalAmount
+  // Set default values for minSoil and maxPerSeason when the user edits totalAmount after prefill
   const mainToken = useChainConstant(MAIN_TOKEN);
   const [totalAmount] = useWatch({ control: form.control, name: ["totalAmount"] });
 
   useEffect(() => {
+    if (!didPrefill || totalAmount === lastTotalAmountRef.current) return;
+    lastTotalAmountRef.current = totalAmount;
     const amounts = defaultSowAmounts(totalAmount);
     if (!amounts) return;
     form.setValue("minSoil", amounts.minimum, { shouldValidate: false });
     form.setValue("maxPerSeason", amounts.maximum, { shouldValidate: false });
-  }, [totalAmount, form]);
+  }, [didPrefill, totalAmount, form]);
 
   // Handlers for advanced form
   const handleSetAdvanced = (e: React.MouseEvent<HTMLButtonElement>) => {
