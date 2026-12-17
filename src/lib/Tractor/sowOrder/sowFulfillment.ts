@@ -36,12 +36,16 @@ type FulfillmentReadResult = { status: "success"; result: bigint } | { status: "
 async function readPintosLeftUnbatched(
   publicClient: PublicClient,
   targets: readonly FulfillmentTarget[],
+  signal?: AbortSignal,
 ): Promise<FulfillmentReadResult[]> {
   const results: FulfillmentReadResult[] = new Array(targets.length).fill({ status: "failure" });
+  if (signal?.aborted) {
+    return results;
+  }
   let nextIndex = 0;
 
   const worker = async () => {
-    while (nextIndex < targets.length) {
+    while (nextIndex < targets.length && !signal?.aborted) {
       const i = nextIndex++;
       const item = targets[i];
       try {
@@ -57,6 +61,9 @@ async function readPintosLeftUnbatched(
           data,
           batch: false,
         });
+        if (signal?.aborted) {
+          return;
+        }
         if (!response.data || response.data === "0x") {
           results[i] = { status: "failure" };
           continue;
@@ -90,7 +97,11 @@ async function readPintosLeftUnbatched(
 export async function fetchFulfilledSowOrderHashes(
   publicClient: PublicClient,
   orders: readonly TractorRequisitionEvent<SowBlueprintData>[],
+  signal?: AbortSignal,
 ): Promise<Set<string>> {
+  if (signal?.aborted) {
+    return new Set();
+  }
   const targets: FulfillmentTarget[] = [];
 
   for (const order of orders) {
@@ -125,6 +136,9 @@ export async function fetchFulfilledSowOrderHashes(
       contracts,
       allowFailure: true,
     });
+    if (signal?.aborted) {
+      return new Set();
+    }
     results = multicallResults.map((entry) =>
       entry.status === "success" && typeof entry.result === "bigint"
         ? { status: "success", result: entry.result }
@@ -135,7 +149,7 @@ export async function fetchFulfilledSowOrderHashes(
     // large batches) rather than throwing. Retry any failed entries via direct
     // unbatched eth_call while preserving successful multicall results.
     if (results.length !== targets.length) {
-      results = await readPintosLeftUnbatched(publicClient, targets);
+      results = await readPintosLeftUnbatched(publicClient, targets, signal);
     } else {
       const failedIndices: number[] = [];
       for (let i = 0; i < results.length; i++) {
@@ -147,6 +161,7 @@ export async function fetchFulfilledSowOrderHashes(
         const retried = await readPintosLeftUnbatched(
           publicClient,
           failedIndices.map((index) => targets[index]),
+          signal,
         );
         for (let j = 0; j < failedIndices.length; j++) {
           results[failedIndices[j]] = retried[j];
@@ -154,7 +169,10 @@ export async function fetchFulfilledSowOrderHashes(
       }
     }
   } catch {
-    results = await readPintosLeftUnbatched(publicClient, targets);
+    if (signal?.aborted) {
+      return new Set();
+    }
+    results = await readPintosLeftUnbatched(publicClient, targets, signal);
   }
 
   const fulfilled = new Set<string>();

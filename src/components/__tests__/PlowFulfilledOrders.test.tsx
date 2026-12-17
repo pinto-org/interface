@@ -721,3 +721,46 @@ test("unmounting Plow mid-Simulate All aborts follow-up gas estimation and remai
   // Recreate root so afterEach cleanup succeeds cleanly
   root = createRoot(container);
 });
+
+test("switching chains A -> B -> A mid-simulation does not revive an invalidated simulation", async () => {
+  fixture.orders = [makeOrder(HASH_ACTIVE_RELEASE, RELEASE_SOW)];
+  fixture.multicall.mockReset().mockResolvedValue([{ status: "success", result: 0n }]);
+
+  renderPlow();
+  await settle();
+
+  let resolveSim!: (value: unknown) => void;
+  fixture.simulateContract.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveSim = resolve;
+      }),
+  );
+
+  // Start simulation on chain 8453
+  await act(async () => {
+    findButton("Simulate").click();
+  });
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+
+  // Switch 8453 -> 1337 -> 8453 before the original simulateContract resolves
+  fixture.chainId = 1337;
+  renderPlow();
+  await settle();
+  fixture.chainId = 8453;
+  renderPlow();
+  await settle();
+
+  // Resolve the stale chain-8453 promise -> must NOT estimate gas or enable Execute
+  await act(async () => {
+    resolveSim({});
+  });
+  await settle();
+
+  expect(fixture.estimateContractGas).not.toHaveBeenCalled();
+  const executeButtons = Array.from(container.querySelectorAll("button")).filter(
+    (btn) => btn.textContent?.trim() === "Execute",
+  );
+  expect(executeButtons).toHaveLength(0);
+});

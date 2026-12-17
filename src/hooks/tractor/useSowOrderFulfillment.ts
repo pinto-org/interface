@@ -10,8 +10,8 @@ import { useChainId, usePublicClient } from "wagmi";
 const EMPTY_FULFILLED = new Set<string>();
 const FULFILLMENT_STALE_TIME = 30_000;
 
-function confirmedFulfilledQueryKey(chainId: number, diamond: string) {
-  return ["TRACTOR_SOW_CONFIRMED_FULFILLED", chainId, diamond.toLowerCase()] as const;
+function confirmedFulfilledQueryKey(chainId: number, diamond: string | undefined) {
+  return ["TRACTOR_SOW_CONFIRMED_FULFILLED", chainId, diamond?.toLowerCase() ?? ""] as const;
 }
 
 function mergeConfirmedHashes(
@@ -87,7 +87,7 @@ export default function useSowOrderFulfillment(orders: readonly RequisitionEvent
       if (!publicClient || candidates.length === 0) {
         return queryClient.getQueryData<Set<string>>(confirmedKey) ?? EMPTY_FULFILLED;
       }
-      const fresh = await fetchFulfilledSowOrderHashes(publicClient, candidates);
+      const fresh = await fetchFulfilledSowOrderHashes(publicClient, candidates, signal);
       if (signal.aborted) {
         return queryClient.getQueryData<Set<string>>(confirmedKey) ?? EMPTY_FULFILLED;
       }

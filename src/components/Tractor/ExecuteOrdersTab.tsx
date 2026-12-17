@@ -145,11 +145,22 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
   // wallet signature so even an immediate receipt is attributed to its order.
   const pendingExecution = useRef<{ hash: string; chainId: number; diamond: `0x${string}` } | null>(null);
 
+  const currentScopeRef = useRef<{ chainId: number; protocolAddress: `0x${string}` | undefined }>({
+    chainId,
+    protocolAddress,
+  });
+  const scopeGenerationRef = useRef(0);
+  const mountedRef = useRef(true);
+
   const failExecution = useCallback((error: unknown) => {
     const pending = pendingExecution.current;
     if (!pending) return;
     pendingExecution.current = null;
     setExecutingReq(null);
+    const scopeMatches =
+      currentScopeRef.current.chainId === pending.chainId &&
+      currentScopeRef.current.protocolAddress?.toLowerCase() === pending.diamond.toLowerCase();
+    if (!scopeMatches) return;
     setFailedSimulations((prev) => new Set(prev).add(pending.hash));
     setSimulationErrors((prev) => new Map(prev).set(pending.hash, extractErrorMessage(error)));
   }, []);
@@ -175,7 +186,12 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
       if (!receipt || !pending) return;
       pendingExecution.current = null;
       setExecutingReq(null);
-      setCompletedExecutions((prev) => new Set(prev).add(pending.hash));
+      const scopeMatches =
+        currentScopeRef.current.chainId === pending.chainId &&
+        currentScopeRef.current.protocolAddress?.toLowerCase() === pending.diamond.toLowerCase();
+      if (scopeMatches) {
+        setCompletedExecutions((prev) => new Set(prev).add(pending.hash));
+      }
       refetchOrders?.();
       // A Tractor execution changes more than the order: Sow consumes Soil and
       // creates Pods, and both order types change deposits and operator balances.
@@ -198,19 +214,17 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
     [filteredOrders],
   );
 
-  // Keep latest eligible hashes, (chainId, protocolAddress), and mount state in
-  // refs so in-flight simulations skip removed orders and stop cleanly on chain
-  // switch or unmount without firing follow-up gas-estimation RPCs.
+  // Keep latest eligible hashes, (chainId, protocolAddress), scope generation,
+  // and mount state in refs so in-flight simulations skip removed orders and
+  // stop cleanly on chain switch (including A -> B -> A) or unmount.
   const currentFilteredHashesRef = useRef<Set<string>>(currentFilteredHashes);
-  const currentScopeRef = useRef<{ chainId: number; protocolAddress: `0x${string}` | undefined }>({
-    chainId,
-    protocolAddress,
-  });
-  const mountedRef = useRef(true);
 
   useLayoutEffect(() => {
     currentFilteredHashesRef.current = currentFilteredHashes;
-    currentScopeRef.current = { chainId, protocolAddress };
+    if (currentScopeRef.current.chainId !== chainId || currentScopeRef.current.protocolAddress !== protocolAddress) {
+      scopeGenerationRef.current += 1;
+      currentScopeRef.current = { chainId, protocolAddress };
+    }
   }, [currentFilteredHashes, chainId, protocolAddress]);
 
   useEffect(() => {
@@ -222,6 +236,7 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
   // Reset simulation and execution previews whenever the active chain or diamond
   // changes so a simulation from one chain cannot enable Execute on another.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally reset preview state on scope changes
   useEffect(() => {
     setGasEstimates(new Map());
     setSuccessfulSimulations(new Set());
@@ -300,8 +315,10 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
     const runChainId = chainId;
     const runProtocolAddress = protocolAddress;
+    const runGeneration = scopeGenerationRef.current;
     const isScopeValid = () =>
       mountedRef.current &&
+      scopeGenerationRef.current === runGeneration &&
       currentScopeRef.current.chainId === runChainId &&
       currentScopeRef.current.protocolAddress === runProtocolAddress;
     let scopeChanged = false;
@@ -448,9 +465,11 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
         return;
       const runChainId = chainId;
       const runProtocolAddress = protocolAddress;
+      const runGeneration = scopeGenerationRef.current;
       const orderHashLower = order.requisition.blueprintHash.toLowerCase();
       const isOrderStillValid = () =>
         mountedRef.current &&
+        scopeGenerationRef.current === runGeneration &&
         currentScopeRef.current.chainId === runChainId &&
         currentScopeRef.current.protocolAddress === runProtocolAddress &&
         currentFilteredHashesRef.current.has(orderHashLower);

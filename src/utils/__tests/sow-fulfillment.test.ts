@@ -225,4 +225,34 @@ describe("fetchFulfilledSowOrderHashes", () => {
     expect(call.mock.calls[1][0].batch).toBe(false);
     expect(fulfilled).toEqual(new Set(["0x0000000000000000000000000000000000000000000000000000000000000001"]));
   });
+
+  test("skips fallback eth_call RPCs when the abort signal is triggered before multicall settles", async () => {
+    const orders = [
+      makeOrder("0x0000000000000000000000000000000000000000000000000000000000000001", LEGACY_SOW, 100n, 25n),
+      makeOrder("0x0000000000000000000000000000000000000000000000000000000000000002", RELEASE_SOW, 100n, 25n),
+    ];
+
+    const controller = new AbortController();
+    let resolveMulticall!: (value: unknown) => void;
+    const multicall = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveMulticall = resolve;
+        }),
+    );
+    const call = vi.fn();
+
+    const client = { multicall, call } as unknown as PublicClient;
+    const pending = fetchFulfilledSowOrderHashes(client, orders, controller.signal);
+
+    controller.abort();
+    resolveMulticall([
+      { status: "failure", error: new Error("aggregate failed") },
+      { status: "failure", error: new Error("aggregate failed") },
+    ]);
+
+    const fulfilled = await pending;
+    expect(call).not.toHaveBeenCalled();
+    expect(fulfilled.size).toBe(0);
+  });
 });
