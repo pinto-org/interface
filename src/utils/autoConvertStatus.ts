@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import { type Address, zeroHash } from "viem";
 
 export const AUTO_CONVERT_OUTCOME = {
   0: "Skipped",
@@ -190,6 +190,7 @@ export interface AutoConvertWellSnapshot {
     stem: bigint;
     amount: bigint;
     ready: boolean;
+    nextNode?: `0x${string}`;
   };
   observation: {
     valid: boolean;
@@ -359,6 +360,33 @@ export interface DeriveAutoConvertStatusInput {
   latestDecision?: { cycleId: number; season: number; outcome: number; reason: number };
   lastKnownRequiredChillFactor?: bigint;
   latestFlowReset?: AutoConvertFlowResetMeta;
+}
+
+export const AUTO_CONVERT_PRIORITY_ADVANCE_STEPS = 64n;
+
+/**
+ * Returns true when an active AutoConvert Well has more than one bounded preview scan (64 steps)
+ * of ineligible/dust deposits ahead of its next eligible candidate, meaning calling
+ * `advanceAutoConvertPriority(well, 64)` will persist cursor progress and help avoid skipped Sunrises.
+ */
+export function wellNeedsPriorityAdvance(well: AutoConvertWellSnapshot, isAutoConvertActive: boolean): boolean {
+  return Boolean(
+    isAutoConvertActive &&
+      !well.flowInvalidated &&
+      well.priority.complete &&
+      well.priority.minPositionLp > 0n &&
+      well.nextCandidate.available &&
+      !well.nextCandidate.ready &&
+      well.nextCandidate.nextNode !== undefined &&
+      well.nextCandidate.nextNode !== zeroHash,
+  );
+}
+
+export function getWellsNeedingPriorityAdvance(
+  snapshot: Pick<AutoConvertSnapshot, "wells" | "status">,
+): AutoConvertWellSnapshot[] {
+  if (!snapshot.status.isActive) return [];
+  return snapshot.wells.filter((w) => wellNeedsPriorityAdvance(w, snapshot.status.isActive));
 }
 
 export function formatUsd6(value: bigint, decimals = 2): string {

@@ -15,6 +15,7 @@ import {
   formatPriceUsd6,
   formatPriceWad,
   formatUsd6,
+  getWellsNeedingPriorityAdvance,
 } from "@/utils/autoConvertStatus";
 import { truncateHex } from "@/utils/format";
 import { cn } from "@/utils/utils";
@@ -23,6 +24,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatUnits, zeroAddress } from "viem";
 import { useAccount } from "wagmi";
+import AdvanceAutoConvertQueueButton from "./AdvanceAutoConvertQueueButton";
 import AutoConvertStatusBadge from "./AutoConvertStatusBadge";
 
 const CALLOUT_STYLES: Record<AutoConvertTone, string> = {
@@ -46,6 +48,7 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
   const [expanded, setExpanded] = useState(variant === "explorer");
 
   const tokenByAddress = useMemo(() => new Map(lpTokens.map((t) => [t.address.toLowerCase(), t])), [lpTokens]);
+  const wellLabelMap = useMemo(() => new Map(lpTokens.map((t) => [t.address.toLowerCase(), t.name])), [lpTokens]);
 
   if (snapshotOverride === undefined && live.isError) {
     if (variant === "explorer") {
@@ -104,6 +107,8 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
       ? Math.min(100, Math.round((status.windowElapsedHours / 24) * 100))
       : status.chillFactorProgressPct;
 
+  const wellsNeedingAdvance = getWellsNeedingPriorityAdvance(snapshot);
+
   const userIsNextSomewhere = Boolean(
     address &&
       status.isActive &&
@@ -134,6 +139,9 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
               </span>
             )}
             <AutoConvertStatusBadge status={status} />
+            {wellsNeedingAdvance.length > 0 && (
+              <AdvanceAutoConvertQueueButton wells={wellsNeedingAdvance} wellLabels={wellLabelMap} />
+            )}
             {userIsNextSomewhere && (
               <span className="inline-flex items-center h-7 px-3 rounded-full bg-amber-100 border border-amber-300 text-xs sm:text-sm leading-none font-medium text-amber-900 whitespace-nowrap">
                 Your deposit is next in queue

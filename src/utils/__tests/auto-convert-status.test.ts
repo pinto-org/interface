@@ -11,8 +11,10 @@ import {
   formatGrownStalkPerBdv,
   formatPdv6,
   getAutoConvertReasonLabel,
+  getWellsNeedingPriorityAdvance,
+  wellNeedsPriorityAdvance,
 } from "@/utils/autoConvertStatus";
-import { type Address, type Log, encodeAbiParameters, encodeEventTopics } from "viem";
+import { type Address, type Log, encodeAbiParameters, encodeEventTopics, zeroHash } from "viem";
 import { describe, expect, it } from "vitest";
 
 const WELL_A: Address = "0x3e111115A82dF6190e36ADf0d552880663A4dBF1";
@@ -761,5 +763,56 @@ describe("AutoConvert history decoding and classification", () => {
       oracleLookbackSec: undefined,
       invalidWells: [{ well: WELL_A, reason: 5 }],
     });
+  });
+
+  it("identifies active Wells needing advanceAutoConvertPriority strictly when ready=false and nextNode!=0x0", () => {
+    const nonZeroNode = "0x0000000000000000000000000000000000000000000000000000000000000001" as const;
+
+    const readyWell = makeWell({
+      nextCandidate: {
+        available: true,
+        account: USER_A,
+        well: WELL_A,
+        stem: 1n,
+        amount: 100n,
+        ready: true,
+        nextNode: nonZeroNode,
+      },
+    });
+    expect(wellNeedsPriorityAdvance(readyWell, true)).toBe(false);
+
+    const needsScanWell = makeWell({
+      nextCandidate: {
+        available: true,
+        account: ZERO,
+        well: WELL_A,
+        stem: 0n,
+        amount: 0n,
+        ready: false,
+        nextNode: nonZeroNode,
+      },
+    });
+    expect(wellNeedsPriorityAdvance(needsScanWell, true)).toBe(true);
+    expect(wellNeedsPriorityAdvance(needsScanWell, false)).toBe(false);
+
+    // Exhausted / unquoted positionFloor (nextNode === zeroHash) must NOT prompt users to advance
+    const noNextNodeWell = makeWell({
+      nextCandidate: {
+        ...needsScanWell.nextCandidate,
+        nextNode: zeroHash,
+      },
+    });
+    expect(wellNeedsPriorityAdvance(noNextNodeWell, true)).toBe(false);
+
+    // Invalidated flow meter or zero minPositionLp must NOT prompt users to advance
+    expect(wellNeedsPriorityAdvance({ ...needsScanWell, flowInvalidated: true }, true)).toBe(false);
+    expect(
+      wellNeedsPriorityAdvance({ ...needsScanWell, priority: { ...needsScanWell.priority, minPositionLp: 0n } }, true),
+    ).toBe(false);
+
+    const activeStatus = deriveAutoConvertStatus(makeInput());
+    expect(getWellsNeedingPriorityAdvance({ wells: [readyWell, needsScanWell], status: activeStatus })).toEqual([
+      needsScanWell,
+    ]);
   });
 });

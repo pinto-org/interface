@@ -31,6 +31,16 @@ vi.mock("@/state/useTokenData", () => ({
 }));
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: USER_A }),
+  useChainId: () => 8453,
+  useConfig: () => ({}),
+  useWriteContract: () => ({ writeContractAsync: vi.fn(), data: undefined }),
+  useWaitForTransactionReceipt: () => ({ isLoading: false, isSuccess: false, isError: false }),
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
+  useProtocolAddress: () => "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f",
 }));
 vi.mock("@/components/TooltipSimple", () => ({
   default: ({ children }: React.PropsWithChildren) => <>{children}</>,
@@ -382,5 +392,48 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Preserved · target refreshes next Sunrise");
     expect(container.textContent).toContain("Awaiting valid Sunrise");
     expect(container.textContent).toContain("Snapshot Skipped (S18125)");
+  });
+
+  it("shows the Advance Queue button next to Active only when a Well needs priority scanning", () => {
+    const base = makeSnapshot();
+
+    // When ready=true, Advance Queue button must NOT appear
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertStatusPanel variant="silo" snapshotOverride={base} />
+        </MemoryRouter>,
+      );
+    });
+    expect(container.querySelector("[data-testid='advance-autoconvert-queue-button']")).toBeNull();
+
+    // When ready=false and nextNode!=0x0, Advance Queue button MUST appear next to Active
+    const needsScan = makeSnapshot({
+      wells: [
+        {
+          ...base.wells[0],
+          nextCandidate: {
+            available: true,
+            account: ZERO,
+            well: WELL_A,
+            stem: 0n,
+            amount: 0n,
+            ready: false,
+            nextNode: "0x0000000000000000000000000000000000000000000000000000000000000001",
+          },
+        },
+      ],
+    });
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <AutoConvertStatusPanel variant="silo" snapshotOverride={needsScan} />
+        </MemoryRouter>,
+      );
+    });
+    const btn = container.querySelector("[data-testid='advance-autoconvert-queue-button']");
+    expect(btn).not.toBeNull();
+    expect(btn?.textContent).toContain("Advance Queue");
+    expect(btn?.className).toContain("pinto-orbit-pill");
   });
 });

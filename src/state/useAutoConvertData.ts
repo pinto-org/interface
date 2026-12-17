@@ -28,7 +28,16 @@ import {
 } from "@/utils/autoConvertStatus";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { type Address, type Client, type Log, decodeEventLog, parseAbi, toFunctionSelector, zeroAddress } from "viem";
+import {
+  type Address,
+  type Client,
+  type Log,
+  decodeEventLog,
+  parseAbi,
+  toFunctionSelector,
+  zeroAddress,
+  zeroHash,
+} from "viem";
 import { getBlock, getLogs, readContract } from "viem/actions";
 import { useChainId, useConfig } from "wagmi";
 
@@ -976,6 +985,7 @@ export async function readAutoConvertSnapshot(
         stem: 0n,
         amount: 0n,
         ready: false,
+        nextNode: zeroHash,
       };
       if (state.active && prioComplete) {
         try {
@@ -992,6 +1002,7 @@ export async function readAutoConvertSnapshot(
             stem: rawNext[0].stem,
             amount: rawNext[0].amount,
             ready: Boolean(rawNext[1]),
+            nextNode: rawNext[2],
           };
         } catch {
           nextCandidate.available = false;
