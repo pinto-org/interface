@@ -3,6 +3,7 @@
 import type { PendingOrderModification } from "@/components/Tractor/OrderModificationSuccessState";
 import { TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
 import { diamondABI } from "@/constants/abi/diamondABI";
+import { resetPendingOrderModificationsForTests } from "@/state/tractor/pendingOrderModifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -66,15 +67,44 @@ const panelFixture = vi.hoisted(() => ({
   latestOnOrderModified: undefined as ((hash?: `0x${string}`) => void) | undefined,
   latestOnTrackPending: undefined as ((pending: PendingOrderModification) => void) | undefined,
   latestOnOpenChange: undefined as ((open: boolean) => void) | undefined,
-  pendingReceipt: { isSuccess: false, data: undefined as { status: "success"; logs: Log[] } | undefined, error: null },
+  waitForReceiptDeferred: undefined as
+    | {
+        resolve: (receipt: { status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }) => void;
+        reject: (err: Error) => void;
+      }
+    | undefined,
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+  toastDismiss: vi.fn(),
   refetchSowOrders: vi.fn(),
   refetchExecutions: vi.fn(),
 }));
 
+vi.mock("sonner", () => ({
+  toast: {
+    success: (...args: unknown[]) => panelFixture.toastSuccess(...args),
+    error: (...args: unknown[]) => panelFixture.toastError(...args),
+    dismiss: (...args: unknown[]) => panelFixture.toastDismiss(...args),
+  },
+}));
+
+vi.mock("@wagmi/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@wagmi/core")>();
+  return {
+    ...actual,
+    waitForTransactionReceipt: () =>
+      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }>(
+        (resolve, reject) => {
+          panelFixture.waitForReceiptDeferred = { resolve, reject };
+        },
+      ),
+  };
+});
+
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: USER_ADDRESS }),
   useChainId: () => 8453,
-  useWaitForTransactionReceipt: () => panelFixture.pendingReceipt,
+  useConfig: () => ({}),
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -174,10 +204,14 @@ beforeEach(() => {
   panelFixture.isLoading = false;
   panelFixture.modifyMountCount = 0;
   panelFixture.modifyUnmountCount = 0;
+  resetPendingOrderModificationsForTests();
   panelFixture.latestOnOrderModified = undefined;
   panelFixture.latestOnTrackPending = undefined;
   panelFixture.latestOnOpenChange = undefined;
-  panelFixture.pendingReceipt = { isSuccess: false, data: undefined, error: null };
+  panelFixture.waitForReceiptDeferred = undefined;
+  panelFixture.toastSuccess.mockReset();
+  panelFixture.toastError.mockReset();
+  panelFixture.toastDismiss.mockReset();
   panelFixture.refetchSowOrders.mockReset();
   panelFixture.refetchExecutions.mockReset();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -187,6 +221,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetPendingOrderModificationsForTests();
   act(() => root.unmount());
   queryClient.clear();
   container.remove();
@@ -355,8 +390,10 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     expect(scrollSpy).toHaveBeenCalledOnce();
   });
 
-  test("tracks a handed-off pending modification after the outer Modify dialog closes, then refreshes and highlights", () => {
+  test("tracks a handed-off modification across panel unmount/remount, closes open Modify dialog, uses replacement txHash, and highlights", async () => {
     const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+    const originalTxHash = `0x${"cc".repeat(32)}` as `0x${string}`;
+    const speedupTxHash = `0x${"dd".repeat(32)}` as `0x${string}`;
     const publishEvent = diamondABI.find((item) => item.type === "event" && item.name === "PublishRequisition");
     if (!publishEvent || publishEvent.type !== "event") throw new Error("Missing PublishRequisition ABI");
 
@@ -383,37 +420,89 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     if (!modifyBtn) throw new Error("Expected Modify button");
     act(() => modifyBtn.click());
 
-    // Simulate closing the outer Modify dialog while tx is confirming -> hands off to panel tracker
+    // Hand off pending modification (e.g. Back clicked in ConvertUp) -> immediately closes Modify dialog
     act(() => {
       panelFixture.latestOnTrackPending?.({
-        txHash: `0x${"cc".repeat(32)}`,
+        txHash: originalTxHash,
         chainId: 8453,
         protocolAddress,
         oldBlueprintHash: OLD_HASH,
         newBlueprintHash: NEW_HASH,
         orderType: "sow",
+        loadingToastId: "toast-bg-1",
       });
-      panelFixture.latestOnOpenChange?.(false);
     });
 
-    // Outer dialog is closed and old order's Modify button is disabled while pending
+    // Matching Modify dialog is closed immediately without requiring outer onOpenChange
     expect(container.querySelector('[data-testid="mock-modify-sow-dialog"]')).toBeNull();
     const disabledModifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Modify"),
     );
     expect(disabledModifyBtn?.disabled).toBe(true);
 
-    // Receipt confirms in background -> validates logs, triggers refetch, and highlights replacement card
+    // Unmount panel (user switches away from My Orders tab) and remount -> Modify button MUST remain disabled!
+    act(() => root.unmount());
+    root = createRoot(container);
+    renderPanel();
+    const disabledAfterReturn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify"),
+    );
+    expect(disabledAfterReturn?.disabled).toBe(true);
+
+    // Speed-up replacement receipt confirms -> dismisses only scoped toast, links speedupTxHash, refetches, and highlights!
     panelFixture.sowOrders = [makeSowOrder(NEW_HASH)];
-    panelFixture.pendingReceipt = {
-      isSuccess: true,
-      data: { status: "success", logs: [cancelLog, publishLog] },
-      error: null,
-    };
+    await act(async () => {
+      panelFixture.waitForReceiptDeferred?.resolve({
+        status: "success",
+        transactionHash: speedupTxHash,
+        logs: [cancelLog, publishLog],
+      });
+      await Promise.resolve();
+    });
     renderPanel();
 
+    expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-bg-1");
+    expect(panelFixture.toastDismiss).not.toHaveBeenCalledWith();
+    expect(panelFixture.toastSuccess).toHaveBeenCalledOnce();
+    const toastElement = panelFixture.toastSuccess.mock.calls[0][0] as React.ReactElement;
+    const anchor = (toastElement.props.children as React.ReactElement[])[1];
+    expect(anchor.props.href).toContain(speedupTxHash);
+    expect(anchor.props.href).not.toContain(originalTxHash);
     expect(panelFixture.refetchSowOrders).toHaveBeenCalledOnce();
     expect(panelFixture.refetchExecutions).toHaveBeenCalledOnce();
     expect(container.querySelector('[data-order-highlight-ring="true"]')).not.toBeNull();
+  });
+
+  test("dismisses scoped loading toast even if confirmation completes while My Orders panel is unmounted", async () => {
+    const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+    renderPanel();
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    if (!modifyBtn) throw new Error("Expected Modify button");
+    act(() => modifyBtn.click());
+
+    act(() => {
+      panelFixture.latestOnTrackPending?.({
+        txHash: `0x${"ee".repeat(32)}`,
+        chainId: 8453,
+        protocolAddress,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+        loadingToastId: "toast-unmounted-1",
+      });
+    });
+
+    // User switches away from My Orders tab -> panel unmounts completely
+    act(() => root.unmount());
+
+    // Transaction fails while unmounted -> loading toast is still dismissed and error toast is shown
+    await act(async () => {
+      panelFixture.waitForReceiptDeferred?.reject(new Error("RPC error"));
+      await Promise.resolve();
+    });
+
+    expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-unmounted-1");
+    expect(panelFixture.toastError).toHaveBeenCalledWith("RPC error");
   });
 });

@@ -9,6 +9,11 @@ import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetT
 import useTransaction from "@/hooks/useTransaction";
 import { PublisherTractorExecution } from "@/lib/Tractor";
 import type { Blueprint } from "@/lib/Tractor";
+import {
+  subscribeOrderModificationConfirmed,
+  trackPendingOrderModification,
+  usePendingOrderModifications,
+} from "@/state/tractor/pendingOrderModifications";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import usePublisherTractorExecutions from "@/state/tractor/useTractorExecutions";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
@@ -21,10 +26,10 @@ import { arrayify, cn } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAccount } from "wagmi";
+import { useAccount, useConfig } from "wagmi";
 import ModifyConvertUpOrderDialog from "../ModifyConvertUpOrderDialog";
 import ModifyTractorOrderDialog from "../ModifySowOrderDialog";
-import { type PendingOrderModification, PendingOrderModificationTracker } from "../OrderModificationSuccessState";
+import type { PendingOrderModification } from "../OrderModificationSuccessState";
 import FarmerTractorConvertUpOrderCard from "./FarmerTractorConvertUpOrderCard";
 import FarmerTractorSowOrderCard from "./FarmerTractorSowOrderCard";
 import {
@@ -64,17 +69,20 @@ function TractorOrdersPanelGeneric({
   initialFilters,
 }: TractorOrdersPanelProps) {
   const { address } = useAccount();
+  const wagmiConfig = useConfig();
   const protocolAddress = useProtocolAddress();
   const getStrategyProps = useGetTractorTokenStrategyWithBlueprint();
   const queryClient = useQueryClient();
 
   // State for dialogs and filters
   const [selectedOrder, setSelectedOrder] = useState<UnifiedTractorOrder | null>(null);
+  const selectedOrderRef = useRef<UnifiedTractorOrder | null>(null);
+  selectedOrderRef.current = selectedOrder;
   const [showDialog, setShowDialog] = useState<"review" | "modify" | undefined>(undefined);
   const [rawBlueprintCall, setRawBlueprintCall] = useState<`0x${string}` | null>(null);
   const [pendingHighlightHash, setPendingHighlightHash] = useState<string | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<{ hash: string; fading: boolean } | null>(null);
-  const [pendingModifications, setPendingModifications] = useState<PendingOrderModification[]>([]);
+  const pendingModifications = usePendingOrderModifications();
   const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const scrolledHighlightHashRef = useRef<string | null>(null);
 
@@ -325,52 +333,47 @@ function TractorOrdersPanelGeneric({
     setPendingHighlightHash(normalized);
   }, []);
 
-  const handleTrackPendingModification = useCallback((pending: PendingOrderModification) => {
-    setPendingModifications((current) =>
-      current.some((item) => stringEq(item.txHash, pending.txHash)) ? current : [...current, pending],
-    );
-  }, []);
-
-  const removePendingModification = useCallback((txHash: `0x${string}`) => {
-    setPendingModifications((current) => current.filter((item) => !stringEq(item.txHash, txHash)));
-  }, []);
-
-  const handlePendingModificationConfirmed = useCallback(
+  const handleTrackPendingModification = useCallback(
     (pending: PendingOrderModification) => {
-      removePendingModification(pending.txHash);
-      void refreshTractorOrders(queryClient);
-      executionsQuery.refetch();
-      if (pending.orderType === "sow" && filters.orderTypes.includes("sow")) {
-        sowOrdersQuery.refetch();
-      } else if (pending.orderType === "convertUp" && filters.orderTypes.includes("convertUp")) {
-        convertUpOrdersQuery.refetch();
+      trackPendingOrderModification(pending, { config: wagmiConfig, queryClient });
+      // Close the matching Modify dialog immediately (e.g. if user clicked Back in ConvertUp
+      // mid-confirmation) so a fresh review instance cannot submit a duplicate modification.
+      if (
+        selectedOrderRef.current &&
+        stringEq(selectedOrderRef.current.requisition.requisition.blueprintHash, pending.oldBlueprintHash)
+      ) {
+        setShowDialog(undefined);
+        setSelectedOrder(null);
       }
-      setSelectedOrder((current) => {
-        if (current && stringEq(current.requisition.requisition.blueprintHash, pending.oldBlueprintHash)) {
-          setShowDialog(undefined);
-          return null;
-        }
-        return current;
-      });
-      highlightModifiedOrder(pending.newBlueprintHash);
     },
-    [
-      removePendingModification,
-      queryClient,
-      executionsQuery,
-      filters.orderTypes,
-      sowOrdersQuery,
-      convertUpOrdersQuery,
-      highlightModifiedOrder,
-    ],
+    [wagmiConfig, queryClient],
   );
 
-  const handlePendingModificationFailed = useCallback(
-    (pending: PendingOrderModification) => {
-      removePendingModification(pending.txHash);
-    },
-    [removePendingModification],
-  );
+  const refetchExecutionsRef = useRef(executionsQuery.refetch);
+  refetchExecutionsRef.current = executionsQuery.refetch;
+  const refetchSowOrdersRef = useRef(sowOrdersQuery.refetch);
+  refetchSowOrdersRef.current = sowOrdersQuery.refetch;
+  const refetchConvertUpOrdersRef = useRef(convertUpOrdersQuery.refetch);
+  refetchConvertUpOrdersRef.current = convertUpOrdersQuery.refetch;
+
+  useEffect(() => {
+    return subscribeOrderModificationConfirmed((pending) => {
+      refetchExecutionsRef.current();
+      if (pending.orderType === "sow" && filters.orderTypes.includes("sow")) {
+        refetchSowOrdersRef.current();
+      } else if (pending.orderType === "convertUp" && filters.orderTypes.includes("convertUp")) {
+        refetchConvertUpOrdersRef.current();
+      }
+      if (
+        selectedOrderRef.current &&
+        stringEq(selectedOrderRef.current.requisition.requisition.blueprintHash, pending.oldBlueprintHash)
+      ) {
+        setShowDialog(undefined);
+        setSelectedOrder(null);
+      }
+      highlightModifiedOrder(pending.newBlueprintHash);
+    });
+  }, [filters.orderTypes, highlightModifiedOrder]);
 
   if (!address) {
     return (
@@ -544,16 +547,6 @@ function TractorOrdersPanelGeneric({
           )}
         </>
       )}
-
-      {/* Background trackers for broadcast modifications whose dialogs were closed */}
-      {pendingModifications.map((pending) => (
-        <PendingOrderModificationTracker
-          key={pending.txHash}
-          pending={pending}
-          onConfirmed={handlePendingModificationConfirmed}
-          onFailed={handlePendingModificationFailed}
-        />
-      ))}
     </>
   );
 }

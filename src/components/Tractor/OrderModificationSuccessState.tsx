@@ -5,10 +5,7 @@ import { getExplorerLink } from "@/utils/chain";
 import { cn } from "@/utils/utils";
 import { ArrowRightIcon, CheckCircledIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { type Log, parseEventLogs } from "viem";
-import { base } from "viem/chains";
-import { useWaitForTransactionReceipt } from "wagmi";
 
 export const MODIFY_ORDER_AUTO_CLOSE_MS = 3_000;
 
@@ -100,78 +97,6 @@ export function OrderCardHighlightOverlay({ fading }: { fading: boolean }) {
       </div>
     </>
   );
-}
-
-/**
- * Keeps watching a broadcast order-modification transaction after the user
- * closes the review/modify dialogs or navigates Back, so receipt validation,
- * order refresh, toast notifications, and card highlighting still run on confirmation.
- */
-export function PendingOrderModificationTracker({
-  pending,
-  onConfirmed,
-  onFailed,
-}: {
-  pending: PendingOrderModification;
-  onConfirmed: (pending: PendingOrderModification) => void;
-  onFailed: (pending: PendingOrderModification) => void;
-}) {
-  const settledRef = useRef(false);
-  const onConfirmedRef = useRef(onConfirmed);
-  onConfirmedRef.current = onConfirmed;
-  const onFailedRef = useRef(onFailed);
-  onFailedRef.current = onFailed;
-
-  const receipt = useWaitForTransactionReceipt({
-    hash: pending.txHash,
-    chainId: pending.chainId,
-    confirmations: pending.chainId === base.id ? 2 : 1,
-    pollingInterval: 1_000,
-  });
-
-  useEffect(() => {
-    if (settledRef.current || !receipt.isSuccess || !receipt.data) return;
-    settledRef.current = true;
-    if (pending.loadingToastId !== undefined) {
-      toast.dismiss(pending.loadingToastId);
-    }
-    try {
-      validateOrderModificationReceipt(receipt.data, pending);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to modify order");
-      onFailedRef.current(pending);
-      return;
-    }
-
-    const explorerLink = getExplorerLink(pending.txHash, pending.chainId);
-    toast.success(
-      <div className="flex flex-row items-center gap-4">
-        <span className="text-pinto-sm">Order modified successfully</span>
-        <a
-          href={explorerLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="h-auto text-s text-pinto-green-4 hover:underline"
-        >
-          View on Basescan
-        </a>
-      </div>,
-    );
-    onConfirmedRef.current(pending);
-  }, [receipt.isSuccess, receipt.data, pending]);
-
-  useEffect(() => {
-    if (settledRef.current || !receipt.error) return;
-    settledRef.current = true;
-    if (pending.loadingToastId !== undefined) {
-      toast.dismiss(pending.loadingToastId);
-    }
-    const err = receipt.error as { shortMessage?: string; message?: string };
-    toast.error(err.shortMessage || err.message || "Failed to modify order");
-    onFailedRef.current(pending);
-  }, [receipt.error, pending]);
-
-  return null;
 }
 
 interface OrderModificationStepperProps {
