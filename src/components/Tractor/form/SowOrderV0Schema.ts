@@ -39,7 +39,7 @@ export const sowOrderDialogSchema = z.object({
   maxPerSeason: positiveNumber("Max per Season"),
   temperature: positiveNumber("Temperature").refine((val) => {
     const vals = postSanitizedSanitizedValue(val, 6);
-    if (vals.nonAmount) return true;
+    if (vals.nonAmount) return false;
     return vals.tv.gte(1);
   }, "Temperature must be at least 1%"),
   podLineLength: positiveNumber("Pod Line Length"),

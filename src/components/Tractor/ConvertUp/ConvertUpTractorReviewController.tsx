@@ -259,7 +259,7 @@ const ConvertUpTractorReviewController = ({
       )}
 
       {/* Review Dialog for Modified ConvertUp Orders */}
-      {showReviewDialog && state && orderData && mode === "modify" && existingOrder && getStrategyProps && (
+      {state && orderData && mode === "modify" && existingOrder && getStrategyProps && (
         <ConvertUpModifyOrderReviewDialog
           open={showReviewDialog}
           onOpenChange={setShowReviewDialog}

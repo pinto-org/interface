@@ -32,6 +32,8 @@ export interface UseTransactionParams {
   confirmationChainId?: number;
   /** Optional operation-specific receipt check (e.g. a wallet cancellation is not a Tractor execution). */
   validateReceipt?: (receipt: NonNullable<TxnReceipt>) => void;
+  /** Optional scoped toast dismissal callback to avoid dismissing unrelated toasts globally. */
+  dismissLoadingToast?: () => void;
   /**
    * message to be shown on error. Overrides the error message from the error returned txn submissions.
    * If this is not provided, the error message from the error returned txn submissions will be used.
@@ -75,16 +77,21 @@ const parseError = (error: any, errMessage?: string) => {
   }
 };
 
-const sendErrorToast = (error: any, errMessage?: string) => {
+const sendErrorToast = (error: any, errMessage?: string, dismissLoadingToast?: () => void) => {
   const errorMessage = parseError(error, errMessage);
   console.error(error);
-  toast.dismiss();
+  if (dismissLoadingToast) {
+    dismissLoadingToast();
+  } else {
+    toast.dismiss();
+  }
   toast.error(errorMessage);
 };
 
 export default function useTransaction({
   confirmationChainId,
   validateReceipt,
+  dismissLoadingToast,
   errorMessage,
   successMessage,
   token,
@@ -126,7 +133,7 @@ export default function useTransaction({
         const errorHandled = onError?.(error) ?? false;
         if (!errorHandled) {
           // if txn is has been prepared but not submitted and it errors, there is no hash. Handle it here.
-          sendErrorToast(error, errorMessage);
+          sendErrorToast(error, errorMessage, dismissLoadingToast);
         }
       },
     },
@@ -152,11 +159,15 @@ export default function useTransaction({
     if (receipt.isSuccess && exists(hash) && hashes.current?.has(hash)) {
       setSubmitting(false);
       hashes.current.delete(hash);
-      toast.dismiss();
+      if (dismissLoadingToast) {
+        dismissLoadingToast();
+      } else {
+        toast.dismiss();
+      }
       try {
         if (receipt.data) validateReceipt?.(receipt.data);
       } catch (error) {
-        if (!onError?.(error)) sendErrorToast(error, errorMessage);
+        if (!onError?.(error)) sendErrorToast(error, errorMessage, dismissLoadingToast);
         return;
       }
       successCallback?.(receipt.data);
@@ -193,6 +204,7 @@ export default function useTransaction({
     hash,
     successCallback,
     validateReceipt,
+    dismissLoadingToast,
     onError,
     errorMessage,
     token,
@@ -205,14 +217,18 @@ export default function useTransaction({
     if (hash && hashes.current && hashes.current.has(hash)) {
       setSubmitting(false);
       hashes.current.delete(hash);
-      toast.dismiss();
+      if (dismissLoadingToast) {
+        dismissLoadingToast();
+      } else {
+        toast.dismiss();
+      }
 
       const errorHandled = onError?.(receipt.error);
       if (!errorHandled) {
-        sendErrorToast(receipt.error, errorMessage);
+        sendErrorToast(receipt.error, errorMessage, dismissLoadingToast);
       }
     }
-  }, [receipt.error, hash, errorMessage, onError]);
+  }, [receipt.error, hash, errorMessage, onError, dismissLoadingToast]);
 
   const writeWithEstimateGas = useCallback(
     async (args: WriteContractParams) => {
@@ -252,7 +268,11 @@ export default function useTransaction({
         });
       } catch (e: any) {
         setSubmitting(false);
-        toast.dismiss();
+        if (dismissLoadingToast) {
+          dismissLoadingToast();
+        } else {
+          toast.dismiss();
+        }
         toast.error(errorMessage ?? "Transaction failed");
         const parsedError = parseError(e, errorMessage);
         const enrichedError = new Error(`Failed to write contract with gas estimation: ${parsedError}`, { cause: e });
@@ -260,7 +280,7 @@ export default function useTransaction({
         throw enrichedError;
       }
     },
-    [token, account.address, config, chainId, errorMessage, writeContractAsync, onEstimateGas],
+    [token, account.address, config, chainId, errorMessage, writeContractAsync, onEstimateGas, dismissLoadingToast],
   );
 
   const error = mutation.error || receipt.error;

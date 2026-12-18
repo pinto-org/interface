@@ -102,7 +102,8 @@ describe("sowOrderDialogSchema temperature validation", () => {
     selectedTokenStrategy: { type: "LOWEST_SEEDS" as const },
   };
 
-  it("rejects temperatures below 1% and accepts 1% and values above slider max", () => {
+  it("rejects temperatures below 1% (including lone decimal '.') and accepts 1% and values above slider max", () => {
+    expect(sowOrderDialogSchema.safeParse({ ...baseValues, temperature: "." }).success).toBe(false);
     expect(sowOrderDialogSchema.safeParse({ ...baseValues, temperature: "0" }).success).toBe(false);
     expect(sowOrderDialogSchema.safeParse({ ...baseValues, temperature: "0.5" }).success).toBe(false);
     expect(sowOrderDialogSchema.safeParse({ ...baseValues, temperature: "0.99" }).success).toBe(false);

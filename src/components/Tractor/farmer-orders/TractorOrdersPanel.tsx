@@ -74,6 +74,7 @@ function TractorOrdersPanelGeneric({
   const [pendingHighlightHash, setPendingHighlightHash] = useState<string | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<{ hash: string; fading: boolean } | null>(null);
   const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const scrolledHighlightHashRef = useRef<string | null>(null);
 
   const orderTypes = useMemo(() => arrayify(_orderTypes), [_orderTypes]);
 
@@ -271,17 +272,31 @@ function TractorOrdersPanelGeneric({
   }, [pendingHighlightHash, unifiedOrders, loading, error]);
 
   // Scroll the newly modified order into view once, hold the highlight, then fade it out.
-  // Intentionally decoupled from `unifiedOrders` so background refetches never restart timers.
+  // Intentionally decoupled from `unifiedOrders` so background refetches never restart timers,
+  // while preserving pending scroll/highlight if a loading cycle temporarily unmounts the list
+  // before the card has been scrolled into view.
   const activeHighlightHash = activeHighlight?.hash ?? null;
   useEffect(() => {
     if (!activeHighlightHash) return;
 
-    const rafId = requestAnimationFrame(() => {
-      const targetEl = orderCardRefs.current.get(activeHighlightHash);
-      if (targetEl && typeof targetEl.scrollIntoView === "function") {
-        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (loading || error) {
+      if (scrolledHighlightHashRef.current !== activeHighlightHash) {
+        setActiveHighlight(null);
+        setPendingHighlightHash(activeHighlightHash);
       }
-    });
+      return;
+    }
+
+    const rafId =
+      scrolledHighlightHashRef.current === activeHighlightHash
+        ? null
+        : requestAnimationFrame(() => {
+            const targetEl = orderCardRefs.current.get(activeHighlightHash);
+            if (targetEl && typeof targetEl.scrollIntoView === "function") {
+              scrolledHighlightHashRef.current = activeHighlightHash;
+              targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+          });
 
     const fadeTimer = setTimeout(() => {
       setActiveHighlight((current) =>
@@ -294,15 +309,16 @@ function TractorOrdersPanelGeneric({
     }, HIGHLIGHT_DURATION_MS);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId !== null) cancelAnimationFrame(rafId);
       clearTimeout(fadeTimer);
       clearTimeout(clearTimer);
     };
-  }, [activeHighlightHash]);
+  }, [activeHighlightHash, loading, error]);
 
   const highlightModifiedOrder = useCallback((newBlueprintHash?: `0x${string}`) => {
     if (!newBlueprintHash) return;
     const normalized = newBlueprintHash.toLowerCase();
+    scrolledHighlightHashRef.current = null;
     setActiveHighlight(null);
     setPendingHighlightHash(normalized);
   }, []);

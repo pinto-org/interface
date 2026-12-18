@@ -165,11 +165,11 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     }
   }, [customOperatorTip, operatorTipPreset, averageTipPaid, tip, mainToken.decimals, form]);
 
-  // Check if temperature is below the 1% minimum
+  // Check if temperature is below the 1% minimum (also reject incomplete "." input)
   const temperatureBelowMin = useMemo(() => {
     if (!temperature) return false;
     const cleaned = sanitizeNumericInputValue(temperature, 6);
-    if (cleaned.nonAmount) return false;
+    if (cleaned.nonAmount) return true;
     return cleaned.tv.lt(1);
   }, [temperature]);
 

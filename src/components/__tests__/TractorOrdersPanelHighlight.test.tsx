@@ -290,4 +290,48 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     act(() => root.unmount());
     expect(cancelRafSpy).toHaveBeenCalledWith(2);
   });
+
+  test("preserves scroll and highlight if a 5.5s background reload interrupts before rAF executes", async () => {
+    vi.useFakeTimers();
+
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const cancelRafSpy = vi.fn();
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(cancelRafSpy);
+
+    panelFixture.sowOrders = [makeSowOrder(OLD_HASH), makeSowOrder(NEW_HASH)];
+    renderPanel();
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    if (!modifyBtn) throw new Error("Expected Modify button");
+    act(() => modifyBtn.click());
+    act(() => panelFixture.latestOnOrderModified?.(NEW_HASH));
+
+    // Card matched immediately, rAF queued but NOT executed yet.
+    expect(rafCallbacks.length).toBe(1);
+
+    // Background reload starts for 5.5s BEFORE rAF runs, unmounting the list.
+    panelFixture.isLoading = true;
+    renderPanel();
+    expect(cancelRafSpy).toHaveBeenCalledWith(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_500);
+    });
+
+    // Reload finishes -> card returns and STILL gets scrolled into view and highlighted!
+    panelFixture.isLoading = false;
+    renderPanel();
+
+    expect(container.querySelector('[data-order-highlight-ring="true"]')).not.toBeNull();
+    expect(rafCallbacks.length).toBe(2);
+    act(() => rafCallbacks[1](16));
+    expect(scrollSpy).toHaveBeenCalledOnce();
+  });
 });

@@ -1,9 +1,9 @@
+import useTransaction, { type UseTransactionParams } from "@/hooks/useTransaction";
 // @vitest-environment jsdom
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import useTransaction, { type UseTransactionParams } from "@/hooks/useTransaction";
+import { type Root, createRoot } from "react-dom/client";
 import { toast } from "sonner";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
   chain: 1337,
@@ -26,9 +26,10 @@ vi.mock("@/utils/chain", () => ({ getExplorerLink: () => "", getOverrideAllowanc
 vi.mock("@/utils/wagmi/chains", () => ({ getIsProdNetwork: (chain: number) => chain === 8453 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
-let root: Root, container: HTMLDivElement;
-const success = vi.fn(),
-  failure = vi.fn();
+let root: Root;
+let container: HTMLDivElement;
+const success = vi.fn();
+const failure = vi.fn();
 let options: UseTransactionParams;
 function Harness() {
   useTransaction(options);
@@ -92,4 +93,13 @@ test("a validated speed-up replacement receipt succeeds exactly once", () => {
   expect(success).toHaveBeenCalledOnce();
   expect(failure).not.toHaveBeenCalled();
   expect(toast.success).toHaveBeenCalledOnce();
+});
+test("dismissLoadingToast scopes dismissal on confirmation and error without calling global toast.dismiss()", () => {
+  vi.mocked(toast.dismiss).mockClear();
+  const scopedDismiss = vi.fn();
+  options.dismissLoadingToast = scopedDismiss;
+  fixture.receipt = { isSuccess: true, data: { transactionHash: fixture.hash, status: "success", logs: [] } };
+  render();
+  expect(scopedDismiss).toHaveBeenCalledOnce();
+  expect(toast.dismiss).not.toHaveBeenCalled();
 });

@@ -110,6 +110,8 @@ export default function ModifyConvertUpOrderReviewDialog({
   const closedAfterSuccessRef = useRef(false);
   const pendingModificationRef = useRef<ExpectedOrderModification | null>(null);
   const loadingToastIdRef = useRef<string | number | undefined>(undefined);
+  const isOpenRef = useRef(open);
+  isOpenRef.current = open;
 
   const dismissLoadingToast = useCallback(() => {
     if (loadingToastIdRef.current !== undefined) {
@@ -118,41 +120,30 @@ export default function ModifyConvertUpOrderReviewDialog({
     }
   }, []);
 
-  const finishAndClose = useCallback(() => {
-    if (closedAfterSuccessRef.current) return;
-    closedAfterSuccessRef.current = true;
-    const nextHash = confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
-    pendingModificationRef.current = null;
-    dismissLoadingToast();
-    onOpenChange(false);
-    onSuccess?.(nextHash);
-  }, [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess]);
-
-  useEffect(() => {
-    if (!open) {
-      setConfirmedModification(null);
-      setSubmittedChainId(undefined);
+  const finishAndCloseWithHash = useCallback(
+    (hashOverride?: `0x${string}`) => {
+      if (closedAfterSuccessRef.current) return;
+      closedAfterSuccessRef.current = true;
+      const nextHash =
+        hashOverride ?? confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
       pendingModificationRef.current = null;
-      closedAfterSuccessRef.current = false;
       dismissLoadingToast();
-    }
-  }, [open, dismissLoadingToast]);
-
-  useEffect(() => dismissLoadingToast, [dismissLoadingToast]);
-
-  const valueDiffs = useMemo(
-    () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
-    [existingOrder, orderData, getStrategyProps],
+      onOpenChange(false);
+      onSuccess?.(nextHash);
+    },
+    [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess],
   );
 
-  // Use the imported Tractor utilities
-  const { data: blueprintHash } = useGetBlueprintHash(blueprint);
+  const finishAndClose = useCallback(() => {
+    finishAndCloseWithHash();
+  }, [finishAndCloseWithHash]);
 
   // Transaction handling for the cancel + create flow
   const { writeWithEstimateGas, submitting, isConfirming, setSubmitting } = useTransaction({
     confirmationChainId: submittedChainId,
     successMessage: "Order modified successfully",
     errorMessage: "Failed to modify order",
+    dismissLoadingToast,
     validateReceipt: (receipt) => {
       validateOrderModificationReceipt(receipt, pendingModificationRef.current);
     },
@@ -167,6 +158,10 @@ export default function ModifyConvertUpOrderReviewDialog({
       dismissLoadingToast();
       void refreshTractorOrders(queryClient);
       farmerOrders.refetch();
+      if (!isOpenRef.current) {
+        finishAndCloseWithHash(nextHash);
+        return;
+      }
       setConfirmedModification({
         txHash: receipt?.transactionHash,
         chainId: submittedChainId ?? chainId,
@@ -177,9 +172,34 @@ export default function ModifyConvertUpOrderReviewDialog({
 
   const isBusy = Boolean(submitting || isConfirming);
 
+  useEffect(() => {
+    if (!open && !isBusy) {
+      setConfirmedModification(null);
+      setSubmittedChainId(undefined);
+      pendingModificationRef.current = null;
+      closedAfterSuccessRef.current = false;
+      dismissLoadingToast();
+    }
+  }, [open, isBusy, dismissLoadingToast]);
+
+  useEffect(() => dismissLoadingToast, [dismissLoadingToast]);
+
+  const valueDiffs = useMemo(
+    () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
+    [existingOrder, orderData, getStrategyProps],
+  );
+
+  // Use the imported Tractor utilities
+  const { data: blueprintHash } = useGetBlueprintHash(blueprint);
+
   const { signBlueprint, signedRequisition, isSigning } = useSignTractorBlueprint();
+  const activeSignedRequisition =
+    signedRequisition && blueprintHash && signedRequisition.blueprintHash.toLowerCase() === blueprintHash.toLowerCase()
+      ? signedRequisition
+      : undefined;
 
   const handleSignBlueprint = async () => {
+    if (isBusy) return;
     if (!blueprintHash) {
       toast.error("Blueprint hash not ready yet, please try again in a moment");
       return;
@@ -189,12 +209,13 @@ export default function ModifyConvertUpOrderReviewDialog({
   };
 
   const handleModifyOrder = async () => {
+    if (isBusy) return;
     if (!address || !protocolAddress) {
       toast.error("Please connect your wallet");
       return;
     }
 
-    if (!signedRequisition?.signature) {
+    if (!activeSignedRequisition?.signature) {
       toast.error("Please sign the blueprint first");
       return;
     }
@@ -205,14 +226,14 @@ export default function ModifyConvertUpOrderReviewDialog({
       pendingModificationRef.current = {
         protocolAddress,
         oldBlueprintHash: existingOrder.requisition.blueprintHash,
-        newBlueprintHash: signedRequisition.blueprintHash,
+        newBlueprintHash: activeSignedRequisition.blueprintHash,
       };
       setSubmitting(true);
       dismissLoadingToast();
       loadingToastIdRef.current = toast.loading("Submitting order modification...");
 
       const prevRequisition = prepareRequisitionForTxn(existingOrder.requisition);
-      const preparedRequisition = prepareRequisitionForTxn(signedRequisition);
+      const preparedRequisition = prepareRequisitionForTxn(activeSignedRequisition);
 
       // Create the farm call data that cancels the old order and creates the new one
       const farmCalls = [
@@ -257,7 +278,7 @@ export default function ModifyConvertUpOrderReviewDialog({
       finishAndClose();
       return;
     }
-    if (!nextOpen) {
+    if (!nextOpen && !isBusy) {
       pendingModificationRef.current = null;
       dismissLoadingToast();
       setSubmitting(false);
@@ -357,7 +378,7 @@ export default function ModifyConvertUpOrderReviewDialog({
                 </div>
 
                 {/* Two-step signing & submission indicator */}
-                <OrderModificationStepper isSigned={Boolean(signedRequisition)} />
+                <OrderModificationStepper isSigned={Boolean(activeSignedRequisition || isBusy)} />
 
                 {/* Action buttons */}
                 <Row className="justify-between items-center">
@@ -368,9 +389,9 @@ export default function ModifyConvertUpOrderReviewDialog({
                     onClick={() => handleDialogOpenChange(false)}
                     className="flex-1 mr-2"
                   >
-                    {isConfirming ? "Close" : "Cancel"}
+                    {isBusy ? "Close" : "Cancel"}
                   </Button>
-                  {!signedRequisition ? (
+                  {!activeSignedRequisition && !isBusy ? (
                     <Button
                       variant="gradient"
                       size="xl"
@@ -382,7 +403,13 @@ export default function ModifyConvertUpOrderReviewDialog({
                       }
                       className="flex-1 ml-2"
                     >
-                      {isSigning ? "Signing (1/2)..." : "Step 1 of 2: Sign New Order"}
+                      {isSigning ? (
+                        "Signing (1/2)..."
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">Step 1 of 2: </span>Sign New Order
+                        </>
+                      )}
                     </Button>
                   ) : (
                     <Button
@@ -396,11 +423,15 @@ export default function ModifyConvertUpOrderReviewDialog({
                       }
                       className="flex-1 ml-2"
                     >
-                      {isConfirming
-                        ? "Confirming onchain..."
-                        : submitting
-                          ? "Modifying (2/2)..."
-                          : "Step 2 of 2: Modify Order"}
+                      {isConfirming ? (
+                        "Confirming onchain..."
+                      ) : submitting ? (
+                        "Modifying (2/2)..."
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">Step 2 of 2: </span>Modify Order
+                        </>
+                      )}
                     </Button>
                   )}
                 </Row>

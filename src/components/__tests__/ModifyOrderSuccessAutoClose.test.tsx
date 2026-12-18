@@ -545,37 +545,70 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     expect(fixture.setSubmitting).toHaveBeenLastCalledWith(false);
   });
 
-  test("allows closing while confirming so a stalled tx never traps the user", () => {
-    fixture.isConfirming = true;
+  test("allows closing while confirming without losing transaction tracking when receipt arrives while closed", async () => {
     const onOpenChange = vi.fn();
+    const onSuccess = vi.fn();
 
-    act(() => {
-      root.render(
-        <QueryClientProvider client={queryClient}>
-          <ModifyConvertUpOrderReviewDialog
-            open={true}
-            onOpenChange={onOpenChange}
-            onSuccess={vi.fn()}
-            existingOrder={existingConvertUpOrder}
-            orderData={updatedConvertUpOrderData}
-            encodedData="0x"
-            operatorPasteInstrs={[]}
-            blueprint={fixture.signedRequisition.blueprint}
-            getStrategyProps={getStrategyProps}
-          />
-        </QueryClientProvider>,
-      );
+    const renderReview = (open: boolean) =>
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <ModifyConvertUpOrderReviewDialog
+              open={open}
+              onOpenChange={onOpenChange}
+              onSuccess={onSuccess}
+              existingOrder={existingConvertUpOrder}
+              orderData={updatedConvertUpOrderData}
+              encodedData="0x"
+              operatorPasteInstrs={[]}
+              blueprint={fixture.signedRequisition.blueprint}
+              getStrategyProps={getStrategyProps}
+            />
+          </QueryClientProvider>,
+        );
+      });
+
+    renderReview(true);
+
+    // Submit the modification tx so pendingModificationRef is populated
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Modify Order button");
+    await act(async () => {
+      modifyBtn.click();
     });
 
+    // Enter confirming state and click Close while still mounted (open=false)
+    fixture.isConfirming = true;
+    renderReview(true);
     const closeBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Close");
     if (!closeBtn) throw new Error("Expected Close button while confirming");
     expect(closeBtn.disabled).toBe(false);
+    act(() => closeBtn.click());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // Re-render with open=false while tx is still confirming in the background
+    renderReview(false);
+
+    // Receipt arrives while review modal is closed -> validation still succeeds and completes parent close + highlight
+    expect(() =>
+      fixture.txOptions.validateReceipt?.({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+        logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+      }),
+    ).not.toThrow();
 
     act(() => {
-      closeBtn.click();
+      fixture.txOptions.successCallback?.({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+      });
     });
 
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
+    expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
   });
 
   test("clicking Done closes both dialogs immediately without firing onSuccess twice", async () => {
