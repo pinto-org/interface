@@ -205,6 +205,15 @@ function runWithTimeout<T>(run: () => Promise<T>, getTimeoutMs: () => number, la
     promise.then(
       (value) => {
         clearTimeout(timer);
+        try {
+          if (getTimeoutMs() <= 0) {
+            reject(new ReceiptPollTimeoutError(`Timed out waiting for ${label}`));
+            return;
+          }
+        } catch (err) {
+          reject(err);
+          return;
+        }
         resolve(value);
       },
       (err) => {
@@ -379,10 +388,12 @@ async function pollForReceipt(
           );
           if (!scanCursor) {
             // Preserve `firstObservedBlock` even if an earlier nonce lookup failed before a head jump.
-            // If the nonce was already consumed on the very first observed block, look back one chunk.
+            // If the first successful nonce lookup already sees consumption (we never observed the nonce
+            // unused), look back one chunk from `firstObservedBlock` so replacements mined at or before
+            // `firstObservedBlock` are never skipped.
             scanCursor = {
               nextBlock:
-                confirmedNonceCount > senderNonce && latestBlock === firstObservedBlock
+                confirmedNonceCount > senderNonce
                   ? firstObservedBlock > REPLACEMENT_SCAN_CHUNK_SIZE
                     ? firstObservedBlock - REPLACEMENT_SCAN_CHUNK_SIZE
                     : 0n

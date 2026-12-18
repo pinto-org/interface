@@ -818,22 +818,41 @@ describe("pendingOrderModifications real-Viem receipt tracking (transport retryC
     expect(anchor.props.href).toContain(REPLACEMENT_TX_HASH);
   });
 
-  test("does not invoke subsequent RPCs or leak unhandled rejections once deadline has elapsed", async () => {
-    let txLookupCalls = 0;
+  test("preserves 20-block lookback from firstObservedBlock when initial eth_getTransactionCount fails and replacement was mined earlier", async () => {
+    let nonceCalls = 0;
+    let blockCalls = 0;
 
     const client = createPublicClient({
       chain: foundry,
       transport: custom(
         {
-          async request({ method }) {
+          async request({ method, params }) {
             if (method === "eth_getTransactionReceipt") {
-              // Takes longer than overall timeout (35ms) and resolves null (missing receipt)
-              await new Promise((r) => setTimeout(r, 45));
+              const hash = (params as [`0x${string}`])[0];
+              if (hash.toLowerCase() === REPLACEMENT_TX_HASH.toLowerCase()) {
+                return makeRawReceipt("0x1", REPLACEMENT_TX_HASH);
+              }
               return null;
             }
-            if (method === "eth_getTransactionByHash") {
-              txLookupCalls += 1;
-              return null;
+            if (method === "eth_getTransactionByHash") return makeRawTx(TX_HASH, "0x1");
+            if (method === "eth_blockNumber") {
+              blockCalls += 1;
+              return blockCalls === 1 ? "0x64" : "0x65"; // 100 -> 101
+            }
+            if (method === "eth_getTransactionCount") {
+              nonceCalls += 1;
+              if (nonceCalls === 1) throw new Error("Transient nonce RPC error");
+              return "0x2";
+            }
+            if (method === "eth_getBlockByNumber") {
+              const bn = BigInt((params as [string])[0]);
+              return {
+                number: `0x${bn.toString(16)}`,
+                hash: `0x${"00".repeat(32)}`,
+                parentHash: `0x${"00".repeat(32)}`,
+                timestamp: "0x1",
+                transactions: bn === 99n ? [makeRawTx(REPLACEMENT_TX_HASH, "0x1")] : [],
+              };
             }
             throw new Error(`Unexpected RPC method: ${method}`);
           },
@@ -842,10 +861,10 @@ describe("pendingOrderModifications real-Viem receipt tracking (transport retryC
       ),
     });
 
-    const failed = new Promise<void>((resolve) => {
+    const confirmed = new Promise<void>((resolve, reject) => {
       subscribeOrderModificationResult(TX_HASH, {
         onConfirmed: () => resolve(),
-        onFailed: () => resolve(),
+        onFailed: (err) => reject(err),
       });
     });
 
@@ -862,12 +881,144 @@ describe("pendingOrderModifications real-Viem receipt tracking (transport retryC
         config: { getClient: () => client } as never,
         queryClient,
         inBackground: true,
-        retryOptions: { maxRetries: 2, baseDelayMs: 10, pollingInterval: 10, rpcCallTimeoutMs: 50, timeout: 35 },
+        retryOptions: { maxRetries: 2, baseDelayMs: 15, pollingInterval: 15, rpcCallTimeoutMs: 500, timeout: 2_000 },
       },
     );
 
-    await failed;
-    await new Promise((r) => setTimeout(r, 30));
-    expect(txLookupCalls).toBe(0);
+    await confirmed;
+    expect(toastSpy.success).toHaveBeenCalledOnce();
+    const toastEl = toastSpy.success.mock.calls[0][0] as React.ReactElement;
+    const anchor = (toastEl.props.children as React.ReactElement[])[1];
+    expect(anchor.props.href).toContain(REPLACEMENT_TX_HASH);
+  });
+
+  test("does not invoke subsequent RPCs once overall deadline elapses after a receipt-not-found response", async () => {
+    let txLookupCalls = 0;
+    const realNow = Date.now;
+    let clockShift = 0;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => realNow() + clockShift);
+
+    try {
+      const client = createPublicClient({
+        chain: foundry,
+        transport: custom(
+          {
+            async request({ method }) {
+              if (method === "eth_getTransactionReceipt") {
+                // Simulate event loop / clock advancing past the 100ms overall deadline while
+                // the receipt call resolves cleanly with null (before its own timer fires).
+                clockShift = 250;
+                return null;
+              }
+              if (method === "eth_getTransactionByHash") {
+                txLookupCalls += 1;
+                return null;
+              }
+              throw new Error(`Unexpected RPC method: ${method}`);
+            },
+          },
+          { retryCount: 0 },
+        ),
+      });
+
+      const failed = new Promise<unknown>((resolve, reject) => {
+        subscribeOrderModificationResult(TX_HASH, {
+          onConfirmed: () => reject(new Error("Expected timeout")),
+          onFailed: (err) => resolve(err),
+        });
+      });
+
+      trackPendingOrderModification(
+        {
+          txHash: TX_HASH,
+          chainId: foundry.id,
+          protocolAddress: PROTOCOL_ADDRESS,
+          oldBlueprintHash: OLD_HASH,
+          newBlueprintHash: NEW_HASH,
+          orderType: "sow",
+        },
+        {
+          config: { getClient: () => client } as never,
+          queryClient,
+          inBackground: true,
+          retryOptions: { maxRetries: 2, baseDelayMs: 10, pollingInterval: 10, rpcCallTimeoutMs: 100, timeout: 100 },
+        },
+      );
+
+      const err = (await failed) as Error;
+      expect(err.name).toBe("ReceiptPollTimeoutError");
+      expect(txLookupCalls).toBe(0);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  test("rejects late-resolving RPC results that cross the overall deadline (1-conf receipt and Base 2-conf block lookup)", async () => {
+    for (const scenario of ["single-conf-receipt", "base-second-conf"] as const) {
+      resetPendingOrderModificationsForTests();
+      vi.clearAllMocks();
+
+      const realNow = Date.now;
+      let clockShift = 0;
+      const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => realNow() + clockShift);
+      const chain = scenario === "base-second-conf" ? base : foundry;
+
+      try {
+        const client = createPublicClient({
+          chain,
+          transport: custom(
+            {
+              async request({ method }) {
+                if (method === "eth_getTransactionReceipt") {
+                  if (scenario === "single-conf-receipt") {
+                    clockShift = 250;
+                  }
+                  return makeRawReceipt("0x1");
+                }
+                if (method === "eth_blockNumber") {
+                  clockShift = 250;
+                  return "0x5";
+                }
+                throw new Error(`Unexpected RPC method: ${method}`);
+              },
+            },
+            { retryCount: 0 },
+          ),
+        });
+
+        const failed = new Promise<unknown>((resolve, reject) => {
+          subscribeOrderModificationResult(TX_HASH, {
+            onConfirmed: () => reject(new Error(`Expected timeout for ${scenario}`)),
+            onFailed: (err) => resolve(err),
+          });
+        });
+
+        trackPendingOrderModification(
+          {
+            txHash: TX_HASH,
+            chainId: chain.id,
+            protocolAddress: PROTOCOL_ADDRESS,
+            oldBlueprintHash: OLD_HASH,
+            newBlueprintHash: NEW_HASH,
+            orderType: "sow",
+          },
+          {
+            config: { getClient: () => client } as never,
+            queryClient,
+            inBackground: true,
+            retryOptions: { maxRetries: 1, baseDelayMs: 10, pollingInterval: 10, rpcCallTimeoutMs: 100, timeout: 100 },
+          },
+        );
+
+        const err = (await failed) as Error;
+        expect(err.name).toBe("ReceiptPollTimeoutError");
+        expect(toastSpy.success).not.toHaveBeenCalled();
+        expect(toastSpy.error).toHaveBeenCalledWith(
+          "Order modification confirmation timed out. Refresh your orders to check its status.",
+        );
+      } finally {
+        nowSpy.mockRestore();
+      }
+    }
   });
 });
