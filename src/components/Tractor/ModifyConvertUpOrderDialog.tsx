@@ -18,7 +18,7 @@ import { ConvertUpOrderFormController } from "./ConvertUpOrderForm";
 interface ModifyConvertUpOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOrderModified?: () => void;
+  onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: ConvertUpOrderbookEntry;
 }
 

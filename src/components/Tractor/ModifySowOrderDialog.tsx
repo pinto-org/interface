@@ -53,7 +53,7 @@ import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { SowOrderV0TokenStrategyDialog } from "../SowOrderDialog";
-import { OrderModificationSuccessState } from "./OrderModificationSuccessState";
+import { OrderModificationStepper, OrderModificationSuccessState } from "./OrderModificationSuccessState";
 import { SowOrderEstimatedTipPaid } from "./Sow/SowOrderEstimatedTipPaid";
 import {
   SowOrderEntryFormParametersSummary,
@@ -72,7 +72,7 @@ import {
 interface ModifyTractorOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOrderModified?: () => void;
+  onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: RequisitionEvent<SowBlueprintData>;
   executions?: PublisherTractorExecution[];
   // pass in as a prop to ensure data is loaded before the dialog is opened
@@ -614,9 +614,9 @@ export default function ModifyTractorOrderDialog({
         <ModifyTractorOrderReviewDialog
           open={showReview}
           onOpenChange={setShowReview}
-          onSuccess={() => {
+          onSuccess={(newBlueprintHash) => {
             onOpenChange(false);
-            onOrderModified?.();
+            onOrderModified?.(newBlueprintHash);
           }}
           existingOrder={existingOrder}
           orderData={orderData}
@@ -637,7 +637,7 @@ type OrderData = NonNullable<NonNullable<ReturnType<typeof useSowOrderV0State>>[
 interface ModifyTractorOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess?: () => void;
+  onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: RequisitionEvent<SowBlueprintData>;
   orderData: OrderData;
   encodedData: `0x${string}`;
@@ -666,20 +666,24 @@ function ModifyTractorOrderReviewDialog({
   const [confirmedModification, setConfirmedModification] = useState<{
     txHash?: `0x${string}`;
     chainId: number;
+    newBlueprintHash?: `0x${string}`;
   } | null>(null);
   const closedAfterSuccessRef = useRef(false);
+  const submittedBlueprintHashRef = useRef<`0x${string}` | undefined>(undefined);
 
   const finishAndClose = useCallback(() => {
     if (closedAfterSuccessRef.current) return;
     closedAfterSuccessRef.current = true;
+    const nextHash = confirmedModification?.newBlueprintHash ?? submittedBlueprintHashRef.current;
     onOpenChange(false);
-    onSuccess?.();
-  }, [onOpenChange, onSuccess]);
+    onSuccess?.(nextHash);
+  }, [confirmedModification?.newBlueprintHash, onOpenChange, onSuccess]);
 
   useEffect(() => {
     if (!open) {
       setConfirmedModification(null);
       setSubmittedChainId(undefined);
+      submittedBlueprintHashRef.current = undefined;
       closedAfterSuccessRef.current = false;
     }
   }, [open]);
@@ -708,6 +712,7 @@ function ModifyTractorOrderReviewDialog({
       setConfirmedModification({
         txHash: receipt?.transactionHash,
         chainId: submittedChainId ?? chainId,
+        newBlueprintHash: submittedBlueprintHashRef.current,
       });
     },
   });
@@ -738,6 +743,7 @@ function ModifyTractorOrderReviewDialog({
 
     try {
       setSubmittedChainId(chainId);
+      submittedBlueprintHashRef.current = signedRequisition.blueprintHash;
       setSubmitting(true);
       toast.loading("Confirming order modification onchain...");
 
@@ -843,6 +849,9 @@ function ModifyTractorOrderReviewDialog({
                   </div>
                 </div>
 
+                {/* Two-step signing & submission indicator */}
+                <OrderModificationStepper isSigned={Boolean(signedRequisition)} />
+
                 {/* Action buttons */}
                 <Row className="justify-between items-center">
                   <Button
@@ -864,7 +873,7 @@ function ModifyTractorOrderReviewDialog({
                       disabled={isSigning || !valueDiffs.modifications.length}
                       className="flex-1 ml-2"
                     >
-                      {isSigning ? "Signing..." : "Sign New Order"}
+                      {isSigning ? "Signing (1/2)..." : "Step 1 of 2: Sign New Order"}
                     </Button>
                   ) : (
                     <Button
@@ -875,7 +884,11 @@ function ModifyTractorOrderReviewDialog({
                       disabled={isBusy || !valueDiffs.modifications.length}
                       className="flex-1 ml-2"
                     >
-                      {isConfirming ? "Confirming onchain..." : submitting ? "Modifying..." : "Modify Order"}
+                      {isConfirming
+                        ? "Confirming onchain..."
+                        : submitting
+                          ? "Modifying (2/2)..."
+                          : "Step 2 of 2: Modify Order"}
                     </Button>
                   )}
                 </Row>

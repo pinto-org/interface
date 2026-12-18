@@ -1,10 +1,61 @@
 import { Col, Row } from "@/components/Container";
 import { Button } from "@/components/ui/Button";
 import { getExplorerLink } from "@/utils/chain";
-import { CheckCircledIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
+import { cn } from "@/utils/utils";
+import { ArrowRightIcon, CheckCircledIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { useEffect, useRef, useState } from "react";
 
 export const MODIFY_ORDER_AUTO_CLOSE_MS = 3_000;
+
+interface OrderModificationStepperProps {
+  isSigned: boolean;
+}
+
+/**
+ * Clarifies the two-step modification flow inside "Review Order Modification":
+ * Step 1 of 2: Sign the replacement blueprint off-chain.
+ * Step 2 of 2: Submit the on-chain transaction to cancel the old order and publish the new one.
+ */
+export function OrderModificationStepper({ isSigned }: OrderModificationStepperProps) {
+  return (
+    <Row className="items-center justify-between gap-2 rounded-xl border border-pinto-gray-2 bg-pinto-gray-1/60 px-3.5 py-2.5 mb-3">
+      <Row className="items-center gap-2 min-w-0">
+        {isSigned ? (
+          <CheckCircledIcon className="w-5 h-5 text-pinto-green-4 shrink-0" />
+        ) : (
+          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shrink-0">
+            1
+          </span>
+        )}
+        <Col className="gap-0 min-w-0">
+          <span className={cn("text-xs font-medium", isSigned ? "text-pinto-green-4" : "text-pinto-secondary")}>
+            {isSigned ? "1. Blueprint signed" : "Step 1 of 2: Sign blueprint"}
+          </span>
+          <span className="text-[11px] text-pinto-light">Offchain signature</span>
+        </Col>
+      </Row>
+
+      <ArrowRightIcon className="w-3.5 h-3.5 text-pinto-gray-4 shrink-0" />
+
+      <Row className="items-center gap-2 min-w-0">
+        <span
+          className={cn(
+            "flex items-center justify-center w-5 h-5 rounded-full text-xs font-medium shrink-0",
+            isSigned ? "bg-pinto-green-4 text-white" : "bg-pinto-gray-2 text-pinto-gray-4",
+          )}
+        >
+          2
+        </span>
+        <Col className="gap-0 min-w-0">
+          <span className={cn("text-xs font-medium", isSigned ? "text-pinto-secondary" : "text-pinto-light")}>
+            Step 2 of 2: Modify order
+          </span>
+          <span className="text-[11px] text-pinto-light">Onchain transaction</span>
+        </Col>
+      </Row>
+    </Row>
+  );
+}
 
 interface OrderModificationSuccessStateProps {
   orderLabel: string;

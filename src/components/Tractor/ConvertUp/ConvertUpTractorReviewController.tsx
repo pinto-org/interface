@@ -263,9 +263,9 @@ const ConvertUpTractorReviewController = ({
         <ConvertUpModifyOrderReviewDialog
           open={showReviewDialog}
           onOpenChange={setShowReviewDialog}
-          onSuccess={() => {
+          onSuccess={(newBlueprintHash) => {
             onOpenChange(false);
-            onOrderModified?.();
+            onOrderModified?.(newBlueprintHash);
           }}
           existingOrder={existingOrder}
           orderData={orderData}

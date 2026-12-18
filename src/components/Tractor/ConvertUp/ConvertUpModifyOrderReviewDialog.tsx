@@ -35,7 +35,7 @@ import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { IConvertUpOrderFormContext } from ".";
-import { OrderModificationSuccessState } from "../OrderModificationSuccessState";
+import { OrderModificationStepper, OrderModificationSuccessState } from "../OrderModificationSuccessState";
 import { useConvertUpV0State } from "../form/schema/convertUp.schema";
 
 // ============================================================================
@@ -58,7 +58,7 @@ interface IModifyConvertUpOrderFormContext extends IConvertUpOrderFormContext {
 interface ModifyConvertUpOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess?: () => void;
+  onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: ConvertUpOrderbookEntry;
   orderData: NonNullable<ReturnType<typeof useConvertUpV0State>["orderData"]>;
   encodedData: `0x${string}`;
@@ -100,20 +100,24 @@ export default function ModifyConvertUpOrderReviewDialog({
   const [confirmedModification, setConfirmedModification] = useState<{
     txHash?: `0x${string}`;
     chainId: number;
+    newBlueprintHash?: `0x${string}`;
   } | null>(null);
   const closedAfterSuccessRef = useRef(false);
+  const submittedBlueprintHashRef = useRef<`0x${string}` | undefined>(undefined);
 
   const finishAndClose = useCallback(() => {
     if (closedAfterSuccessRef.current) return;
     closedAfterSuccessRef.current = true;
+    const nextHash = confirmedModification?.newBlueprintHash ?? submittedBlueprintHashRef.current;
     onOpenChange(false);
-    onSuccess?.();
-  }, [onOpenChange, onSuccess]);
+    onSuccess?.(nextHash);
+  }, [confirmedModification?.newBlueprintHash, onOpenChange, onSuccess]);
 
   useEffect(() => {
     if (!open) {
       setConfirmedModification(null);
       setSubmittedChainId(undefined);
+      submittedBlueprintHashRef.current = undefined;
       closedAfterSuccessRef.current = false;
     }
   }, [open]);
@@ -142,6 +146,7 @@ export default function ModifyConvertUpOrderReviewDialog({
       setConfirmedModification({
         txHash: receipt?.transactionHash,
         chainId: submittedChainId ?? chainId,
+        newBlueprintHash: submittedBlueprintHashRef.current,
       });
     },
   });
@@ -175,6 +180,7 @@ export default function ModifyConvertUpOrderReviewDialog({
 
     try {
       setSubmittedChainId(chainId);
+      submittedBlueprintHashRef.current = signedRequisition.blueprintHash;
       setSubmitting(true);
       toast.loading("Confirming order modification onchain...");
 
@@ -311,6 +317,9 @@ export default function ModifyConvertUpOrderReviewDialog({
                   </div>
                 </div>
 
+                {/* Two-step signing & submission indicator */}
+                <OrderModificationStepper isSigned={Boolean(signedRequisition)} />
+
                 {/* Action buttons */}
                 <Row className="justify-between items-center">
                   <Button
@@ -335,7 +344,7 @@ export default function ModifyConvertUpOrderReviewDialog({
                       }
                       className="flex-1 ml-2"
                     >
-                      {isSigning ? "Signing..." : "Sign New Order"}
+                      {isSigning ? "Signing (1/2)..." : "Step 1 of 2: Sign New Order"}
                     </Button>
                   ) : (
                     <Button
@@ -349,7 +358,11 @@ export default function ModifyConvertUpOrderReviewDialog({
                       }
                       className="flex-1 ml-2"
                     >
-                      {isConfirming ? "Confirming onchain..." : submitting ? "Modifying..." : "Modify Order"}
+                      {isConfirming
+                        ? "Confirming onchain..."
+                        : submitting
+                          ? "Modifying (2/2)..."
+                          : "Step 2 of 2: Modify Order"}
                     </Button>
                   )}
                 </Row>

@@ -4,6 +4,7 @@ import { TokenValue as TV } from "@/classes/TokenValue";
 import ModifyConvertUpOrderReviewDialog from "@/components/Tractor/ConvertUp/ConvertUpModifyOrderReviewDialog";
 import {
   MODIFY_ORDER_AUTO_CLOSE_MS,
+  OrderModificationStepper,
   OrderModificationSuccessState,
 } from "@/components/Tractor/OrderModificationSuccessState";
 import type { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
@@ -202,6 +203,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("OrderModificationStepper", () => {
+  test("shows Step 1 of 2 before signing and Step 2 of 2 after signing", () => {
+    act(() => {
+      root.render(<OrderModificationStepper isSigned={false} />);
+    });
+    expect(container.textContent).toContain("Step 1 of 2: Sign blueprint");
+    expect(container.textContent).toContain("Step 2 of 2: Modify order");
+
+    act(() => {
+      root.render(<OrderModificationStepper isSigned={true} />);
+    });
+    expect(container.textContent).toContain("1. Blueprint signed");
+    expect(container.textContent).toContain("Step 2 of 2: Modify order");
+  });
+});
+
 describe("OrderModificationSuccessState", () => {
   test("counts down and calls onDone automatically after autoCloseMs", async () => {
     vi.useFakeTimers();
@@ -258,11 +275,11 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
 
     renderDialog();
 
-    // Click Modify Order -> broadcasts tx, must NOT fire premature toast.success or close
+    // Click Step 2 of 2: Modify Order -> broadcasts tx, must NOT fire premature toast.success or close
     const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Modify Order"),
+      b.textContent?.includes("Step 2 of 2: Modify Order"),
     );
-    if (!modifyBtn) throw new Error("Expected Modify Order button");
+    if (!modifyBtn) throw new Error("Expected Step 2 of 2: Modify Order button");
 
     await act(async () => {
       modifyBtn.click();
@@ -302,7 +319,7 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     });
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onSuccess).toHaveBeenCalledOnce();
+    expect(onSuccess).toHaveBeenCalledWith(fixture.signedRequisition.blueprintHash);
   });
 
   test("clicking Done closes both dialogs immediately without firing onSuccess twice", async () => {

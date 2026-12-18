@@ -17,9 +17,9 @@ import { tryExtractErrorMessage } from "@/utils/error";
 import { stringEq } from "@/utils/string";
 import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { MayArray } from "@/utils/types.generic";
-import { arrayify } from "@/utils/utils";
+import { arrayify, cn } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import ModifyConvertUpOrderDialog from "../ModifyConvertUpOrderDialog";
@@ -68,6 +68,9 @@ function TractorOrdersPanelGeneric({
   const [selectedOrder, setSelectedOrder] = useState<UnifiedTractorOrder | null>(null);
   const [showDialog, setShowDialog] = useState<"review" | "modify" | undefined>(undefined);
   const [rawBlueprintCall, setRawBlueprintCall] = useState<`0x${string}` | null>(null);
+  const [highlightedOrderHash, setHighlightedOrderHash] = useState<string | null>(null);
+  const pendingScrollHashRef = useRef<string | null>(null);
+  const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const orderTypes = useMemo(() => arrayify(_orderTypes), [_orderTypes]);
 
@@ -244,6 +247,38 @@ function TractorOrdersPanelGeneric({
     setShowDialog("modify");
   }, []);
 
+  // Scroll the newly modified order into view once it appears after refetch,
+  // and clear the highlight after a few seconds.
+  useEffect(() => {
+    if (!highlightedOrderHash) return;
+
+    const targetEl = orderCardRefs.current.get(highlightedOrderHash);
+    if (targetEl && pendingScrollHashRef.current === highlightedOrderHash) {
+      pendingScrollHashRef.current = null;
+      requestAnimationFrame(() => {
+        if (typeof targetEl.scrollIntoView === "function") {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    }
+
+    const timer = setTimeout(() => {
+      setHighlightedOrderHash((current) => (current === highlightedOrderHash ? null : current));
+      if (pendingScrollHashRef.current === highlightedOrderHash) {
+        pendingScrollHashRef.current = null;
+      }
+    }, 5_000);
+
+    return () => clearTimeout(timer);
+  }, [highlightedOrderHash, unifiedOrders]);
+
+  const highlightModifiedOrder = useCallback((newBlueprintHash?: `0x${string}`) => {
+    if (!newBlueprintHash) return;
+    const normalized = newBlueprintHash.toLowerCase();
+    pendingScrollHashRef.current = normalized;
+    setHighlightedOrderHash(normalized);
+  }, []);
+
   if (!address) {
     return (
       <EmptyContainer>
@@ -279,9 +314,30 @@ function TractorOrdersPanelGeneric({
       {/* Orders List */}
       {unifiedOrders.map((order, index) => {
         const badge = getOrderTypeBadge(order.type);
+        const orderHashLower = order.requisition.requisition.blueprintHash.toLowerCase();
+        const isHighlighted = highlightedOrderHash === orderHashLower;
 
         return (
-          <div key={`order-${order.id}-${index}`} className="relative">
+          <div
+            key={`order-${order.id}-${index}`}
+            ref={(el) => {
+              if (el) {
+                orderCardRefs.current.set(orderHashLower, el);
+              } else {
+                orderCardRefs.current.delete(orderHashLower);
+              }
+            }}
+            data-highlighted-order={isHighlighted ? "true" : undefined}
+            className={cn(
+              "relative rounded-[1rem] transition-all duration-500",
+              isHighlighted && "ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)]",
+            )}
+          >
+            {isHighlighted && (
+              <div className="absolute -top-2.5 right-4 z-10 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm">
+                Updated
+              </div>
+            )}
             {/* Order type badge */}
             {orderTypes.length > 1 && (
               <div className="absolute -top-2 left-4 z-10">
@@ -354,22 +410,26 @@ function TractorOrdersPanelGeneric({
               existingOrder={selectedOrder.requisition}
               executions={selectedOrder.executions}
               getStrategyProps={getStrategyProps}
-              onOrderModified={() => {
+              onOrderModified={(newBlueprintHash) => {
                 executionsQuery.refetch();
                 if (filters.orderTypes.includes("sow")) {
                   sowOrdersQuery.refetch();
                 }
                 setShowDialog(undefined);
                 setSelectedOrder(null);
+                highlightModifiedOrder(newBlueprintHash);
               }}
             />
           )}
           {isConvertUpOrder(selectedOrder) && (
             <ModifyConvertUpOrderDialog
               open={showDialog === "modify"}
-              onOpenChange={(val) => setShowDialog(val ? "modify" : undefined)}
+              onOpenChange={(val) => {
+                setShowDialog(val ? "modify" : undefined);
+                if (!val) setSelectedOrder(null);
+              }}
               existingOrder={selectedOrder.requisition}
-              onOrderModified={() => {
+              onOrderModified={(newBlueprintHash) => {
                 // Refresh data after successful modification
                 executionsQuery.refetch();
                 if (filters.orderTypes.includes("convertUp")) {
@@ -377,6 +437,7 @@ function TractorOrdersPanelGeneric({
                 }
                 setShowDialog(undefined);
                 setSelectedOrder(null);
+                highlightModifiedOrder(newBlueprintHash);
               }}
             />
           )}

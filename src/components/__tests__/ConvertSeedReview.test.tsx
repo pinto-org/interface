@@ -208,8 +208,8 @@ test.each([
       expect(container.textContent).toContain(`${slippage}%`);
       expect(container.textContent).not.toContain("No changes");
     } else expect(container.textContent).toContain("No changes");
-    const sign = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent === "Sign New Order",
+    const sign = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("Sign New Order"),
     );
     expect(sign?.disabled).toBe(!changed);
   },
