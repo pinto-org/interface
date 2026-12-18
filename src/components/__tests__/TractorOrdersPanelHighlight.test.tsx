@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
+import type { PendingOrderModification } from "@/components/Tractor/OrderModificationSuccessState";
 import { TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
+import { diamondABI } from "@/constants/abi/diamondABI";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
+import { type Log, encodeAbiParameters, encodeEventTopics } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const USER_ADDRESS = "0x0000000000000000000000000000000000000001" as `0x${string}`;
@@ -61,6 +64,9 @@ const panelFixture = vi.hoisted(() => ({
   modifyMountCount: 0,
   modifyUnmountCount: 0,
   latestOnOrderModified: undefined as ((hash?: `0x${string}`) => void) | undefined,
+  latestOnTrackPending: undefined as ((pending: PendingOrderModification) => void) | undefined,
+  latestOnOpenChange: undefined as ((open: boolean) => void) | undefined,
+  pendingReceipt: { isSuccess: false, data: undefined as { status: "success"; logs: Log[] } | undefined, error: null },
   refetchSowOrders: vi.fn(),
   refetchExecutions: vi.fn(),
 }));
@@ -68,6 +74,7 @@ const panelFixture = vi.hoisted(() => ({
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: USER_ADDRESS }),
   useChainId: () => 8453,
+  useWaitForTransactionReceipt: () => panelFixture.pendingReceipt,
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -135,8 +142,18 @@ vi.mock("@/components/Tractor/ModifyConvertUpOrderDialog", () => ({
 }));
 
 vi.mock("@/components/Tractor/ModifySowOrderDialog", () => ({
-  default: ({ onOrderModified }: { onOrderModified?: (hash?: `0x${string}`) => void }) => {
+  default: ({
+    onOrderModified,
+    onTrackPendingModification,
+    onOpenChange,
+  }: {
+    onOrderModified?: (hash?: `0x${string}`) => void;
+    onTrackPendingModification?: (pending: PendingOrderModification) => void;
+    onOpenChange?: (open: boolean) => void;
+  }) => {
     panelFixture.latestOnOrderModified = onOrderModified;
+    panelFixture.latestOnTrackPending = onTrackPendingModification;
+    panelFixture.latestOnOpenChange = onOpenChange;
     React.useEffect(() => {
       panelFixture.modifyMountCount += 1;
       return () => {
@@ -158,6 +175,9 @@ beforeEach(() => {
   panelFixture.modifyMountCount = 0;
   panelFixture.modifyUnmountCount = 0;
   panelFixture.latestOnOrderModified = undefined;
+  panelFixture.latestOnTrackPending = undefined;
+  panelFixture.latestOnOpenChange = undefined;
+  panelFixture.pendingReceipt = { isSuccess: false, data: undefined, error: null };
   panelFixture.refetchSowOrders.mockReset();
   panelFixture.refetchExecutions.mockReset();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -333,5 +353,67 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     expect(rafCallbacks.length).toBe(2);
     act(() => rafCallbacks[1](16));
     expect(scrollSpy).toHaveBeenCalledOnce();
+  });
+
+  test("tracks a handed-off pending modification after the outer Modify dialog closes, then refreshes and highlights", () => {
+    const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+    const publishEvent = diamondABI.find((item) => item.type === "event" && item.name === "PublishRequisition");
+    if (!publishEvent || publishEvent.type !== "event") throw new Error("Missing PublishRequisition ABI");
+
+    const cancelLog = {
+      address: protocolAddress,
+      topics: encodeEventTopics({ abi: diamondABI, eventName: "CancelBlueprint", args: { blueprintHash: OLD_HASH } }),
+      data: "0x",
+    } as unknown as Log;
+    const publishLog = {
+      address: protocolAddress,
+      topics: encodeEventTopics({ abi: diamondABI, eventName: "PublishRequisition" }),
+      data: encodeAbiParameters(publishEvent.inputs, [
+        {
+          blueprint: makeSowOrder(NEW_HASH).requisition.blueprint,
+          blueprintHash: NEW_HASH,
+          signature: `0x${"22".repeat(65)}`,
+        },
+      ]),
+    } as unknown as Log;
+
+    renderPanel();
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    if (!modifyBtn) throw new Error("Expected Modify button");
+    act(() => modifyBtn.click());
+
+    // Simulate closing the outer Modify dialog while tx is confirming -> hands off to panel tracker
+    act(() => {
+      panelFixture.latestOnTrackPending?.({
+        txHash: `0x${"cc".repeat(32)}`,
+        chainId: 8453,
+        protocolAddress,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+      });
+      panelFixture.latestOnOpenChange?.(false);
+    });
+
+    // Outer dialog is closed and old order's Modify button is disabled while pending
+    expect(container.querySelector('[data-testid="mock-modify-sow-dialog"]')).toBeNull();
+    const disabledModifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify"),
+    );
+    expect(disabledModifyBtn?.disabled).toBe(true);
+
+    // Receipt confirms in background -> validates logs, triggers refetch, and highlights replacement card
+    panelFixture.sowOrders = [makeSowOrder(NEW_HASH)];
+    panelFixture.pendingReceipt = {
+      isSuccess: true,
+      data: { status: "success", logs: [cancelLog, publishLog] },
+      error: null,
+    };
+    renderPanel();
+
+    expect(panelFixture.refetchSowOrders).toHaveBeenCalledOnce();
+    expect(panelFixture.refetchExecutions).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-order-highlight-ring="true"]')).not.toBeNull();
   });
 });

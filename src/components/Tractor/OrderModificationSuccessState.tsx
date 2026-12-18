@@ -5,7 +5,10 @@ import { getExplorerLink } from "@/utils/chain";
 import { cn } from "@/utils/utils";
 import { ArrowRightIcon, CheckCircledIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { type Log, parseEventLogs } from "viem";
+import { base } from "viem/chains";
+import { useWaitForTransactionReceipt } from "wagmi";
 
 export const MODIFY_ORDER_AUTO_CLOSE_MS = 3_000;
 
@@ -13,6 +16,13 @@ export interface ExpectedOrderModification {
   protocolAddress: `0x${string}`;
   oldBlueprintHash: `0x${string}`;
   newBlueprintHash: `0x${string}`;
+}
+
+export interface PendingOrderModification extends ExpectedOrderModification {
+  txHash: `0x${string}`;
+  chainId: number;
+  orderType: "sow" | "convertUp";
+  loadingToastId?: string | number;
 }
 
 /**
@@ -72,15 +82,17 @@ export function OrderCardHighlightOverlay({ fading }: { fading: boolean }) {
         aria-hidden="true"
         data-order-highlight-ring="true"
         data-fading={fading ? "true" : "false"}
+        style={{ transitionDuration: "1200ms" }}
         className={cn(
-          "pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)] transition-opacity duration-[1200ms] ease-out",
+          "pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)] transition-opacity ease-out",
           fading ? "opacity-0" : "opacity-100",
         )}
       />
       <div
         data-order-highlight-badge="true"
+        style={{ transitionDuration: "1200ms" }}
         className={cn(
-          "pointer-events-none absolute -top-2.5 right-4 z-20 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm transition-opacity duration-[1200ms] ease-out",
+          "pointer-events-none absolute -top-2.5 right-4 z-20 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm transition-opacity ease-out",
           fading ? "opacity-0" : "opacity-100",
         )}
       >
@@ -88,6 +100,78 @@ export function OrderCardHighlightOverlay({ fading }: { fading: boolean }) {
       </div>
     </>
   );
+}
+
+/**
+ * Keeps watching a broadcast order-modification transaction after the user
+ * closes the review/modify dialogs or navigates Back, so receipt validation,
+ * order refresh, toast notifications, and card highlighting still run on confirmation.
+ */
+export function PendingOrderModificationTracker({
+  pending,
+  onConfirmed,
+  onFailed,
+}: {
+  pending: PendingOrderModification;
+  onConfirmed: (pending: PendingOrderModification) => void;
+  onFailed: (pending: PendingOrderModification) => void;
+}) {
+  const settledRef = useRef(false);
+  const onConfirmedRef = useRef(onConfirmed);
+  onConfirmedRef.current = onConfirmed;
+  const onFailedRef = useRef(onFailed);
+  onFailedRef.current = onFailed;
+
+  const receipt = useWaitForTransactionReceipt({
+    hash: pending.txHash,
+    chainId: pending.chainId,
+    confirmations: pending.chainId === base.id ? 2 : 1,
+    pollingInterval: 1_000,
+  });
+
+  useEffect(() => {
+    if (settledRef.current || !receipt.isSuccess || !receipt.data) return;
+    settledRef.current = true;
+    if (pending.loadingToastId !== undefined) {
+      toast.dismiss(pending.loadingToastId);
+    }
+    try {
+      validateOrderModificationReceipt(receipt.data, pending);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to modify order");
+      onFailedRef.current(pending);
+      return;
+    }
+
+    const explorerLink = getExplorerLink(pending.txHash, pending.chainId);
+    toast.success(
+      <div className="flex flex-row items-center gap-4">
+        <span className="text-pinto-sm">Order modified successfully</span>
+        <a
+          href={explorerLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-auto text-s text-pinto-green-4 hover:underline"
+        >
+          View on Basescan
+        </a>
+      </div>,
+    );
+    onConfirmedRef.current(pending);
+  }, [receipt.isSuccess, receipt.data, pending]);
+
+  useEffect(() => {
+    if (settledRef.current || !receipt.error) return;
+    settledRef.current = true;
+    if (pending.loadingToastId !== undefined) {
+      toast.dismiss(pending.loadingToastId);
+    }
+    const err = receipt.error as { shortMessage?: string; message?: string };
+    toast.error(err.shortMessage || err.message || "Failed to modify order");
+    onFailedRef.current(pending);
+  }, [receipt.error, pending]);
+
+  return null;
 }
 
 interface OrderModificationStepperProps {

@@ -85,6 +85,7 @@ vi.mock("sonner", () => ({
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x0000000000000000000000000000000000000001" }),
   useChainId: () => 8453,
+  useWaitForTransactionReceipt: () => ({ isSuccess: false, data: undefined, error: null }),
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -609,6 +610,65 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
 
     expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
     expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
+  });
+
+  test("preserves submitted parameters if draft changes while pending and hands off tracking on unmount", async () => {
+    const onTrackPendingModification = vi.fn();
+
+    const renderReview = (open: boolean, orderData: typeof updatedConvertUpOrderData) =>
+      act(() => {
+        root.render(
+          <QueryClientProvider client={queryClient}>
+            <ModifyConvertUpOrderReviewDialog
+              open={open}
+              onOpenChange={vi.fn()}
+              onSuccess={vi.fn()}
+              onTrackPendingModification={onTrackPendingModification}
+              existingOrder={existingConvertUpOrder}
+              orderData={orderData}
+              encodedData="0x"
+              operatorPasteInstrs={[]}
+              blueprint={fixture.signedRequisition.blueprint}
+              getStrategyProps={getStrategyProps}
+            />
+          </QueryClientProvider>,
+        );
+      });
+
+    renderReview(true, updatedConvertUpOrderData);
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Modify Order button");
+    await act(async () => {
+      modifyBtn.click();
+    });
+
+    // Close review, change draft tip from 6 -> 99 while confirming, then reopen review
+    fixture.isConfirming = true;
+    renderReview(false, { ...(updatedConvertUpOrderData as object), operatorTip: "99" } as never);
+    renderReview(true, { ...(updatedConvertUpOrderData as object), operatorTip: "99" } as never);
+
+    // Must still display submitted tip (2 -> 6), NOT unsubmitted draft (99)
+    expect(container.textContent).toContain("Operator Tip26");
+    expect(container.textContent).not.toContain("99");
+
+    // Unmount review (e.g. user closed parent Modify dialog or clicked Back) -> hands off to panel tracker
+    act(() => root.unmount());
+    expect(onTrackPendingModification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        txHash: `0x${"aa".repeat(32)}`,
+        chainId: 8453,
+        protocolAddress: PROTOCOL_ADDRESS,
+        oldBlueprintHash: OLD_BLUEPRINT_HASH,
+        newBlueprintHash: NEW_BLUEPRINT_HASH,
+        orderType: "convertUp",
+        loadingToastId: "loading-toast-1",
+      }),
+    );
+    // Loading toast ownership moved to tracker, so unmount must not prematurely dismiss it
+    expect(fixture.toastDismiss).not.toHaveBeenCalledWith("loading-toast-1");
   });
 
   test("clicking Done closes both dialogs immediately without firing onSuccess twice", async () => {

@@ -39,6 +39,7 @@ import {
   type ExpectedOrderModification,
   OrderModificationStepper,
   OrderModificationSuccessState,
+  type PendingOrderModification,
   validateOrderModificationReceipt,
 } from "../OrderModificationSuccessState";
 import { useConvertUpV0State } from "../form/schema/convertUp.schema";
@@ -64,6 +65,7 @@ interface ModifyConvertUpOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
+  onTrackPendingModification?: (pending: PendingOrderModification) => void;
   existingOrder: ConvertUpOrderbookEntry;
   orderData: NonNullable<ReturnType<typeof useConvertUpV0State>["orderData"]>;
   encodedData: `0x${string}`;
@@ -88,6 +90,7 @@ export default function ModifyConvertUpOrderReviewDialog({
   open,
   onOpenChange,
   onSuccess,
+  onTrackPendingModification,
   existingOrder,
   orderData,
   getStrategyProps,
@@ -107,11 +110,20 @@ export default function ModifyConvertUpOrderReviewDialog({
     chainId: number;
     newBlueprintHash?: `0x${string}`;
   } | null>(null);
+  const valueDiffs = useMemo(
+    () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
+    [existingOrder, orderData, getStrategyProps],
+  );
+  const [submittedDiffs, setSubmittedDiffs] = useState<typeof valueDiffs | null>(null);
   const closedAfterSuccessRef = useRef(false);
   const pendingModificationRef = useRef<ExpectedOrderModification | null>(null);
+  const submittedTxRef = useRef<PendingOrderModification | null>(null);
   const loadingToastIdRef = useRef<string | number | undefined>(undefined);
   const isOpenRef = useRef(open);
   isOpenRef.current = open;
+  const isMountedRef = useRef(true);
+  const onTrackPendingModificationRef = useRef(onTrackPendingModification);
+  onTrackPendingModificationRef.current = onTrackPendingModification;
 
   const dismissLoadingToast = useCallback(() => {
     if (loadingToastIdRef.current !== undefined) {
@@ -127,6 +139,8 @@ export default function ModifyConvertUpOrderReviewDialog({
       const nextHash =
         hashOverride ?? confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
       pendingModificationRef.current = null;
+      submittedTxRef.current = null;
+      setSubmittedDiffs(null);
       dismissLoadingToast();
       onOpenChange(false);
       onSuccess?.(nextHash);
@@ -149,12 +163,16 @@ export default function ModifyConvertUpOrderReviewDialog({
     },
     onError: () => {
       pendingModificationRef.current = null;
+      submittedTxRef.current = null;
+      setSubmittedDiffs(null);
       dismissLoadingToast();
       return false;
     },
     successCallback: (receipt) => {
       const nextHash = pendingModificationRef.current?.newBlueprintHash;
       pendingModificationRef.current = null;
+      submittedTxRef.current = null;
+      setSubmittedDiffs(null);
       dismissLoadingToast();
       void refreshTractorOrders(queryClient);
       farmerOrders.refetch();
@@ -171,23 +189,33 @@ export default function ModifyConvertUpOrderReviewDialog({
   });
 
   const isBusy = Boolean(submitting || isConfirming);
+  const displayDiffs = isBusy && submittedDiffs ? submittedDiffs : valueDiffs;
 
   useEffect(() => {
     if (!open && !isBusy) {
       setConfirmedModification(null);
       setSubmittedChainId(undefined);
+      setSubmittedDiffs(null);
       pendingModificationRef.current = null;
+      submittedTxRef.current = null;
       closedAfterSuccessRef.current = false;
       dismissLoadingToast();
     }
   }, [open, isBusy, dismissLoadingToast]);
 
-  useEffect(() => dismissLoadingToast, [dismissLoadingToast]);
-
-  const valueDiffs = useMemo(
-    () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
-    [existingOrder, orderData, getStrategyProps],
-  );
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (submittedTxRef.current && onTrackPendingModificationRef.current) {
+        onTrackPendingModificationRef.current(submittedTxRef.current);
+        submittedTxRef.current = null;
+        loadingToastIdRef.current = undefined;
+        return;
+      }
+      dismissLoadingToast();
+    };
+  }, [dismissLoadingToast]);
 
   // Use the imported Tractor utilities
   const { data: blueprintHash } = useGetBlueprintHash(blueprint);
@@ -221,13 +249,17 @@ export default function ModifyConvertUpOrderReviewDialog({
     }
 
     let reachedWrite = false;
+    const expectedModification: ExpectedOrderModification = {
+      protocolAddress,
+      oldBlueprintHash: existingOrder.requisition.blueprintHash,
+      newBlueprintHash: activeSignedRequisition.blueprintHash,
+    };
+    const txChainId = chainId;
     try {
-      setSubmittedChainId(chainId);
-      pendingModificationRef.current = {
-        protocolAddress,
-        oldBlueprintHash: existingOrder.requisition.blueprintHash,
-        newBlueprintHash: activeSignedRequisition.blueprintHash,
-      };
+      setSubmittedChainId(txChainId);
+      setSubmittedDiffs(valueDiffs);
+      pendingModificationRef.current = expectedModification;
+      submittedTxRef.current = null;
       setSubmitting(true);
       dismissLoadingToast();
       loadingToastIdRef.current = toast.loading("Submitting order modification...");
@@ -253,7 +285,7 @@ export default function ModifyConvertUpOrderReviewDialog({
 
       // Execute the farm transaction (useTransaction handles onchain confirmation & success state)
       reachedWrite = true;
-      await writeWithEstimateGas({
+      const txHash = await writeWithEstimateGas({
         address: protocolAddress,
         abi: diamondABI,
         functionName: "farm",
@@ -262,9 +294,26 @@ export default function ModifyConvertUpOrderReviewDialog({
       if (loadingToastIdRef.current !== undefined) {
         toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
       }
+      if (txHash) {
+        const pendingTx: PendingOrderModification = {
+          ...expectedModification,
+          txHash,
+          chainId: txChainId,
+          orderType: "convertUp",
+          loadingToastId: loadingToastIdRef.current,
+        };
+        if (!isMountedRef.current && onTrackPendingModificationRef.current) {
+          onTrackPendingModificationRef.current(pendingTx);
+          loadingToastIdRef.current = undefined;
+        } else {
+          submittedTxRef.current = pendingTx;
+        }
+      }
     } catch (error) {
       console.error("Error modifying order:", error);
       pendingModificationRef.current = null;
+      submittedTxRef.current = null;
+      setSubmittedDiffs(null);
       dismissLoadingToast();
       if (!reachedWrite) {
         toast.error("Failed to modify order");
@@ -321,24 +370,24 @@ export default function ModifyConvertUpOrderReviewDialog({
                 <div className="bg-gray-50 p-4 rounded-lg mb-4">
                   <div className="space-y-4 text-sm">
                     {/* Check if there are any changes */}
-                    {valueDiffs.nonAdvanced.modifications.length || valueDiffs.advanced.modifications.length ? (
+                    {displayDiffs.nonAdvanced.modifications.length || displayDiffs.advanced.modifications.length ? (
                       <div>
                         <h4 className="pinto-body font-medium text-pinto-secondary mb-3">New Order</h4>
 
                         {/* Non-advanced parameters */}
                         <Col className="gap-2 pinto-sm-light mb-3">
                           {/* Show non-advanced modifications first */}
-                          {valueDiffs.nonAdvanced.modifications.map(([key, value]) => {
+                          {displayDiffs.nonAdvanced.modifications.map(([key, value]) => {
                             return <RenderValueDiff key={`convertup-v0-diff-${key}`} {...value} />;
                           })}
                           {/* Show non-advanced constants after modifications */}
-                          {valueDiffs.nonAdvanced.constants.map(([key, value]) => {
+                          {displayDiffs.nonAdvanced.constants.map(([key, value]) => {
                             return <RenderConstantParam key={`convertup-v0-constant-${key}`} {...value} />;
                           })}
                         </Col>
 
                         {/* Advanced parameters accordion - only show if there are advanced changes */}
-                        {valueDiffs.advanced.modifications.length > 0 && (
+                        {displayDiffs.advanced.modifications.length > 0 && (
                           <Accordion
                             className="AccordionRoot"
                             type="single"
@@ -356,11 +405,11 @@ export default function ModifyConvertUpOrderReviewDialog({
                               <AccordionContent>
                                 <Col className="gap-2 pinto-sm-light pt-2">
                                   {/* Show advanced modifications first */}
-                                  {valueDiffs.advanced.modifications.map(([key, value]) => {
+                                  {displayDiffs.advanced.modifications.map(([key, value]) => {
                                     return <RenderValueDiff key={`convertup-v0-adv-diff-${key}`} {...value} />;
                                   })}
                                   {/* Show advanced constants after modifications */}
-                                  {valueDiffs.advanced.constants.map(([key, value]) => {
+                                  {displayDiffs.advanced.constants.map(([key, value]) => {
                                     return <RenderConstantParam key={`convertup-v0-adv-constant-${key}`} {...value} />;
                                   })}
                                 </Col>
@@ -399,7 +448,7 @@ export default function ModifyConvertUpOrderReviewDialog({
                       onClick={handleSignBlueprint}
                       disabled={
                         isSigning ||
-                        (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
+                        (!displayDiffs.nonAdvanced.modifications.length && !displayDiffs.advanced.modifications.length)
                       }
                       className="flex-1 ml-2"
                     >
@@ -419,7 +468,7 @@ export default function ModifyConvertUpOrderReviewDialog({
                       onClick={handleModifyOrder}
                       disabled={
                         isBusy ||
-                        (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
+                        (!displayDiffs.nonAdvanced.modifications.length && !displayDiffs.advanced.modifications.length)
                       }
                       className="flex-1 ml-2"
                     >

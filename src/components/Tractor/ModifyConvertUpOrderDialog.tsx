@@ -10,6 +10,7 @@ import {
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { ConvertUpOrderProvider } from "./ConvertUp";
 import { ConvertUpOrderFormController } from "./ConvertUpOrderForm";
+import type { PendingOrderModification } from "./OrderModificationSuccessState";
 
 // ============================================================================
 // Types & Interfaces
@@ -19,6 +20,7 @@ interface ModifyConvertUpOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
+  onTrackPendingModification?: (pending: PendingOrderModification) => void;
   existingOrder: ConvertUpOrderbookEntry;
 }
 
@@ -30,6 +32,7 @@ export default function ModifyConvertUpOrderDialog({
   open,
   onOpenChange,
   onOrderModified,
+  onTrackPendingModification,
   existingOrder,
 }: ModifyConvertUpOrderDialogProps) {
   if (!open) return null;
@@ -52,6 +55,7 @@ export default function ModifyConvertUpOrderDialog({
             existingOrder={existingOrder}
             onOpenChange={onOpenChange}
             onOrderModified={onOrderModified}
+            onTrackPendingModification={onTrackPendingModification}
           >
             <ConvertUpOrderFormController />
           </ConvertUpOrderProvider>

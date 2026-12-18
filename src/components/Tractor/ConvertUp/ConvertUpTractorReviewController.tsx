@@ -41,6 +41,7 @@ const ConvertUpTractorReviewController = ({
     mode,
     existingOrder,
     onOrderModified,
+    onTrackPendingModification,
     getStrategyProps,
   } = useConvertUpOrderFormContext();
   const { address } = useAccount();
@@ -267,6 +268,7 @@ const ConvertUpTractorReviewController = ({
             onOpenChange(false);
             onOrderModified?.(newBlueprintHash);
           }}
+          onTrackPendingModification={onTrackPendingModification}
           existingOrder={existingOrder}
           orderData={orderData}
           encodedData={state.encodedData}

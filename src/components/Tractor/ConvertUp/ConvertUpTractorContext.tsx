@@ -6,6 +6,7 @@ import { ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
 import { exists } from "@/utils/utils";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import type { PendingOrderModification } from "../OrderModificationSuccessState";
 import { TractorOperatorTipStrategy } from "../form/fields/sharedFields";
 
 export enum ConvertUpTractorOrderFormStep {
@@ -38,6 +39,7 @@ export interface IConvertUpOrderFormContext extends ReturnType<typeof useConvert
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
+  onTrackPendingModification?: (pending: PendingOrderModification) => void;
   getStrategyProps?: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
 }
 
@@ -61,6 +63,7 @@ interface Props {
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
+  onTrackPendingModification?: (pending: PendingOrderModification) => void;
 }
 
 export default function ConvertUpOrderProvider({
@@ -70,6 +73,7 @@ export default function ConvertUpOrderProvider({
   mode = "create",
   existingOrder,
   onOrderModified,
+  onTrackPendingModification,
 }: Props) {
   const [formStep, setFormStep] = useState(ConvertUpTractorOrderFormStep.ENTRY);
 
@@ -216,6 +220,7 @@ export default function ConvertUpOrderProvider({
         ...(mode === "modify" && {
           existingOrder,
           onOrderModified,
+          onTrackPendingModification,
         }),
       }}
     >
