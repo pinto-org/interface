@@ -24,6 +24,7 @@ const qaClient = vi.hoisted(() => ({ getBlock: vi.fn().mockResolvedValue({ numbe
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x0000000000000000000000000000000000000001" }),
   useChainId: () => 1337,
+  useConfig: () => ({ getClient: () => qaClient }),
   usePublicClient: () => qaClient,
 }));
 vi.mock("@/lib/Tractor", async (importOriginal) => ({
@@ -208,8 +209,8 @@ test.each([
       expect(container.textContent).toContain(`${slippage}%`);
       expect(container.textContent).not.toContain("No changes");
     } else expect(container.textContent).toContain("No changes");
-    const sign = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent === "Sign New Order",
+    const sign = Array.from(container.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("Sign New Order"),
     );
     expect(sign?.disabled).toBe(!changed);
   },

@@ -1,8 +1,5 @@
 import { Form } from "@/components/Form";
-import {
-  ConvertUpV0FormSchema,
-  useConvertUpV0Form,
-} from "@/components/Tractor/form/schema/convertUp.schema";
+import { ConvertUpV0FormSchema, useConvertUpV0Form } from "@/components/Tractor/form/schema/convertUp.schema";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
@@ -40,7 +37,7 @@ export interface IConvertUpOrderFormContext extends ReturnType<typeof useConvert
   // Optional fields for modify mode
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
-  onOrderModified?: () => void;
+  onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   getStrategyProps?: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
 }
 
@@ -63,7 +60,7 @@ interface Props {
   // Optional props for modify mode
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
-  onOrderModified?: () => void;
+  onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
 }
 
 export default function ConvertUpOrderProvider({

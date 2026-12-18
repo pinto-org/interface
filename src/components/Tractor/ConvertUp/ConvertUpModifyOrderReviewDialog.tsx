@@ -22,19 +22,31 @@ import { LOW_STALK_DEPOSIT_MODES_TO_LABELS, LowStalkDepositsMode, prepareRequisi
 import { useGetBlueprintHash } from "@/lib/Tractor/blueprint";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { Blueprint, ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
+import {
+  isOrderModificationLocked,
+  markOrderModificationBackground,
+  reserveOrderModification,
+  subscribeOrderModificationResult,
+  trackPendingOrderModification,
+} from "@/state/tractor/pendingOrderModifications";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import { formatter } from "@/utils/format";
-import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
-import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { postSanitizedSanitizedValue, stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
+import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
+import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useChainId, useConfig } from "wagmi";
 import { IConvertUpOrderFormContext } from ".";
+import {
+  OrderModificationStepper,
+  OrderModificationSuccessState,
+  type PendingOrderModification,
+} from "../OrderModificationSuccessState";
 import { useConvertUpV0State } from "../form/schema/convertUp.schema";
 
 // ============================================================================
@@ -57,7 +69,7 @@ interface IModifyConvertUpOrderFormContext extends IConvertUpOrderFormContext {
 interface ModifyConvertUpOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess?: () => void;
+  onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: ConvertUpOrderbookEntry;
   orderData: NonNullable<ReturnType<typeof useConvertUpV0State>["orderData"]>;
   encodedData: `0x${string}`;
@@ -88,38 +100,142 @@ export default function ModifyConvertUpOrderReviewDialog({
   blueprint,
 }: ModifyConvertUpOrderReviewDialogProps) {
   const { address } = useAccount();
+  const chainId = useChainId();
+  const wagmiConfig = useConfig();
   const protocolAddress = useProtocolAddress();
   const queryClient = useQueryClient();
   const farmerOrders = useTractorConvertUpOrderbook({ address });
 
   // Accordion state for advanced fields
   const [accordionValue, setAccordionValue] = useState<string | undefined>(undefined);
-
+  const [confirmedModification, setConfirmedModification] = useState<{
+    txHash?: `0x${string}`;
+    chainId: number;
+    newBlueprintHash?: `0x${string}`;
+  } | null>(null);
+  const [confirmingTxHash, setConfirmingTxHash] = useState<`0x${string}` | null>(null);
   const valueDiffs = useMemo(
     () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
     [existingOrder, orderData, getStrategyProps],
   );
+  const [submittedDiffs, setSubmittedDiffs] = useState<typeof valueDiffs | null>(null);
+  const closedAfterSuccessRef = useRef(false);
+  const activeTxHashRef = useRef<`0x${string}` | null>(null);
+  const activeNewBlueprintHashRef = useRef<`0x${string}` | undefined>(undefined);
+  const awaitingWalletRef = useRef(false);
+  const releaseReservationRef = useRef<(() => void) | null>(null);
+  const unsubscribeResultRef = useRef<(() => void) | null>(null);
+  const loadingToastIdRef = useRef<string | number | undefined>(undefined);
+  const isOpenRef = useRef(open);
+  isOpenRef.current = open;
+  const isMountedRef = useRef(true);
+
+  const releaseReservation = useCallback(() => {
+    releaseReservationRef.current?.();
+    releaseReservationRef.current = null;
+  }, []);
+
+  const dismissLoadingToast = useCallback(() => {
+    if (loadingToastIdRef.current !== undefined) {
+      toast.dismiss(loadingToastIdRef.current);
+      loadingToastIdRef.current = undefined;
+    }
+  }, []);
+
+  const finishAndCloseWithHash = useCallback(
+    (hashOverride?: `0x${string}`) => {
+      if (closedAfterSuccessRef.current) return;
+      closedAfterSuccessRef.current = true;
+      const nextHash = hashOverride ?? confirmedModification?.newBlueprintHash ?? activeNewBlueprintHashRef.current;
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = null;
+      releaseReservation();
+      setConfirmingTxHash(null);
+      setSubmittedDiffs(null);
+      dismissLoadingToast();
+      onOpenChange(false);
+      onSuccess?.(nextHash);
+    },
+    [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess, releaseReservation],
+  );
+
+  const finishAndClose = useCallback(() => {
+    finishAndCloseWithHash();
+  }, [finishAndCloseWithHash]);
+
+  // Transaction submission (single-owner receipt polling is handled by pendingOrderModifications)
+  const {
+    writeWithEstimateGas,
+    submitting,
+    isConfirming: isWalletPending,
+    setSubmitting,
+  } = useTransaction({
+    successMessage: "Order modified successfully",
+    errorMessage: "Failed to modify order",
+    dismissLoadingToast,
+    skipReceiptTracking: true,
+    onError: () => {
+      awaitingWalletRef.current = false;
+      releaseReservation();
+      setSubmittedDiffs(null);
+      dismissLoadingToast();
+      return false;
+    },
+  });
+
+  const isConfirming = Boolean(confirmingTxHash || isWalletPending);
+  const isBusy = Boolean(submitting || isConfirming);
+  const displayDiffs = isBusy && submittedDiffs ? submittedDiffs : valueDiffs;
+
+  useEffect(() => {
+    if (!open && !isBusy) {
+      setConfirmedModification(null);
+      setConfirmingTxHash(null);
+      setSubmittedDiffs(null);
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
+      closedAfterSuccessRef.current = false;
+      if (!awaitingWalletRef.current) {
+        releaseReservation();
+        dismissLoadingToast();
+      }
+    }
+  }, [open, isBusy, dismissLoadingToast, releaseReservation]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = null;
+      if (activeTxHashRef.current) {
+        // Transfer dialog ownership to background without creating a second Viem observer
+        markOrderModificationBackground(activeTxHashRef.current);
+        activeTxHashRef.current = null;
+        loadingToastIdRef.current = undefined;
+        releaseReservation();
+        return;
+      }
+      if (!awaitingWalletRef.current) {
+        releaseReservation();
+        dismissLoadingToast();
+      }
+    };
+  }, [dismissLoadingToast, releaseReservation]);
 
   // Use the imported Tractor utilities
   const { data: blueprintHash } = useGetBlueprintHash(blueprint);
 
-  // Transaction handling for the cancel + create flow
-  const { writeWithEstimateGas, submitting, setSubmitting } = useTransaction({
-    successMessage: "Order modified successfully",
-    errorMessage: "Failed to modify order",
-    successCallback: () => {
-      void refreshTractorOrders(queryClient);
-      farmerOrders.refetch();
-      onOpenChange(false);
-      if (onSuccess) {
-        onSuccess();
-      }
-    },
-  });
-
   const { signBlueprint, signedRequisition, isSigning } = useSignTractorBlueprint();
+  const activeSignedRequisition =
+    signedRequisition && blueprintHash && signedRequisition.blueprintHash.toLowerCase() === blueprintHash.toLowerCase()
+      ? signedRequisition
+      : undefined;
 
   const handleSignBlueprint = async () => {
+    if (isBusy) return;
     if (!blueprintHash) {
       toast.error("Blueprint hash not ready yet, please try again in a moment");
       return;
@@ -129,22 +245,34 @@ export default function ModifyConvertUpOrderReviewDialog({
   };
 
   const handleModifyOrder = async () => {
+    if (isBusy || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
     if (!address || !protocolAddress) {
       toast.error("Please connect your wallet");
       return;
     }
 
-    if (!signedRequisition?.signature) {
+    if (!activeSignedRequisition?.signature) {
       toast.error("Please sign the blueprint first");
       return;
     }
 
-    const prevRequisition = prepareRequisitionForTxn(existingOrder.requisition);
-    const preparedRequisition = prepareRequisitionForTxn(signedRequisition);
-
+    let reachedWrite = false;
+    const oldBlueprintHash = existingOrder.requisition.blueprintHash;
+    const newBlueprintHash = activeSignedRequisition.blueprintHash;
+    const txChainId = chainId;
+    releaseReservation();
+    const release = reserveOrderModification(oldBlueprintHash);
+    releaseReservationRef.current = release;
+    awaitingWalletRef.current = true;
     try {
+      setSubmittedDiffs(valueDiffs);
+      activeNewBlueprintHashRef.current = newBlueprintHash;
       setSubmitting(true);
-      toast.loading("Modifying order...");
+      dismissLoadingToast();
+      loadingToastIdRef.current = toast.loading("Submitting order modification...");
+
+      const prevRequisition = prepareRequisitionForTxn(existingOrder.requisition);
+      const preparedRequisition = prepareRequisitionForTxn(activeSignedRequisition);
 
       // Create the farm call data that cancels the old order and creates the new one
       const farmCalls = [
@@ -162,140 +290,276 @@ export default function ModifyConvertUpOrderReviewDialog({
         }),
       ];
 
-      // Execute the farm transaction
-      await writeWithEstimateGas({
+      reachedWrite = true;
+      const txHash = await writeWithEstimateGas({
         address: protocolAddress,
         abi: diamondABI,
         functionName: "farm",
         args: [farmCalls],
       });
+      awaitingWalletRef.current = false;
+      setSubmitting(false);
 
-      toast.success("Order modified successfully");
+      if (!txHash) {
+        release();
+        if (releaseReservationRef.current === release) {
+          releaseReservationRef.current = null;
+        }
+        setSubmittedDiffs(null);
+        dismissLoadingToast();
+        return;
+      }
+
+      if (loadingToastIdRef.current !== undefined) {
+        toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
+      }
+
+      const pendingTx: PendingOrderModification = {
+        protocolAddress,
+        oldBlueprintHash,
+        newBlueprintHash,
+        txHash,
+        chainId: txChainId,
+        orderType: "convertUp",
+        loadingToastId: loadingToastIdRef.current,
+      };
+
+      if (!isMountedRef.current) {
+        loadingToastIdRef.current = undefined;
+        trackPendingOrderModification(pendingTx, {
+          config: wagmiConfig,
+          queryClient,
+          inBackground: true,
+        });
+        release();
+        if (releaseReservationRef.current === release) {
+          releaseReservationRef.current = null;
+        }
+        return;
+      }
+
+      activeTxHashRef.current = txHash;
+      setConfirmingTxHash(txHash);
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = subscribeOrderModificationResult(txHash, {
+        onConfirmed: (receipt) => {
+          activeTxHashRef.current = null;
+          loadingToastIdRef.current = undefined;
+          setConfirmingTxHash(null);
+          setSubmittedDiffs(null);
+          farmerOrders.refetch();
+          if (!isOpenRef.current) {
+            finishAndCloseWithHash(newBlueprintHash);
+            return;
+          }
+          setConfirmedModification({
+            txHash: receipt.transactionHash ?? txHash,
+            chainId: txChainId,
+            newBlueprintHash,
+          });
+        },
+        onFailed: () => {
+          activeTxHashRef.current = null;
+          loadingToastIdRef.current = undefined;
+          setConfirmingTxHash(null);
+          setSubmittedDiffs(null);
+        },
+      });
+
+      // Single-owner receipt waiter owns the lock + toast from here on
+      trackPendingOrderModification(pendingTx, {
+        config: wagmiConfig,
+        queryClient,
+        inBackground: false,
+      });
+      release();
+      if (releaseReservationRef.current === release) {
+        releaseReservationRef.current = null;
+      }
     } catch (error) {
       console.error("Error modifying order:", error);
-      toast.error("Failed to modify order");
+      awaitingWalletRef.current = false;
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
+      release();
+      if (releaseReservationRef.current === release) {
+        releaseReservationRef.current = null;
+      }
+      setConfirmingTxHash(null);
+      setSubmittedDiffs(null);
+      dismissLoadingToast();
+      if (!reachedWrite) {
+        toast.error("Failed to modify order");
+      }
       setSubmitting(false);
     }
   };
 
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && confirmedModification) {
+      finishAndClose();
+      return;
+    }
+    if (!nextOpen && !isBusy) {
+      activeTxHashRef.current = null;
+      dismissLoadingToast();
+      setSubmitting(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogPortal>
         <DialogOverlay className="fixed inset-0 backdrop-blur-[2px] bg-white/50" />
         <DialogContent className="max-w-[40rem]">
-          <Col className="gap-3">
-            <DialogHeader className="">
-              <DialogTitle>
-                <div className="pinto-body font-medium text-pinto-secondary">Review Order Modification</div>
-              </DialogTitle>
-              <DialogDescription className="pinto-sm-light text-pinto-light pt-2">
-                <div>Your existing Convert Up order will be cancelled and replaced with this new order.</div>
-              </DialogDescription>
-            </DialogHeader>
-            <div>
-              {/* Show a comparison of old vs new */}
-              <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                <div className="space-y-4 text-sm">
-                  {/* Check if there are any changes */}
-                  {valueDiffs.nonAdvanced.modifications.length || valueDiffs.advanced.modifications.length ? (
-                    <div>
-                      <h4 className="pinto-body font-medium text-pinto-secondary mb-3">New Order</h4>
+          {confirmedModification ? (
+            <Col className="gap-2">
+              <DialogHeader className="sr-only">
+                <DialogTitle>Order Modified Onchain</DialogTitle>
+                <DialogDescription>
+                  Your existing Convert Up order has been cancelled and replaced with your updated order.
+                </DialogDescription>
+              </DialogHeader>
+              <OrderModificationSuccessState
+                orderLabel="Convert Up order"
+                txHash={confirmedModification.txHash}
+                chainId={confirmedModification.chainId}
+                onDone={finishAndClose}
+              />
+            </Col>
+          ) : (
+            <Col className="gap-3">
+              <DialogHeader className="">
+                <DialogTitle>
+                  <div className="pinto-body font-medium text-pinto-secondary">Review Order Modification</div>
+                </DialogTitle>
+                <DialogDescription className="pinto-sm-light text-pinto-light pt-2">
+                  <div>Your existing Convert Up order will be cancelled and replaced with this new order.</div>
+                </DialogDescription>
+              </DialogHeader>
+              <div>
+                {/* Show a comparison of old vs new */}
+                <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                  <div className="space-y-4 text-sm">
+                    {/* Check if there are any changes */}
+                    {displayDiffs.nonAdvanced.modifications.length || displayDiffs.advanced.modifications.length ? (
+                      <div>
+                        <h4 className="pinto-body font-medium text-pinto-secondary mb-3">New Order</h4>
 
-                      {/* Non-advanced parameters */}
-                      <Col className="gap-2 pinto-sm-light mb-3">
-                        {/* Show non-advanced modifications first */}
-                        {valueDiffs.nonAdvanced.modifications.map(([key, value]) => {
-                          return <RenderValueDiff key={`convertup-v0-diff-${key}`} {...value} />;
-                        })}
-                        {/* Show non-advanced constants after modifications */}
-                        {valueDiffs.nonAdvanced.constants.map(([key, value]) => {
-                          return <RenderConstantParam key={`convertup-v0-constant-${key}`} {...value} />;
-                        })}
-                      </Col>
+                        {/* Non-advanced parameters */}
+                        <Col className="gap-2 pinto-sm-light mb-3">
+                          {/* Show non-advanced modifications first */}
+                          {displayDiffs.nonAdvanced.modifications.map(([key, value]) => {
+                            return <RenderValueDiff key={`convertup-v0-diff-${key}`} {...value} />;
+                          })}
+                          {/* Show non-advanced constants after modifications */}
+                          {displayDiffs.nonAdvanced.constants.map(([key, value]) => {
+                            return <RenderConstantParam key={`convertup-v0-constant-${key}`} {...value} />;
+                          })}
+                        </Col>
 
-                      {/* Advanced parameters accordion - only show if there are advanced changes */}
-                      {valueDiffs.advanced.modifications.length > 0 && (
-                        <Accordion
-                          className="AccordionRoot"
-                          type="single"
-                          collapsible
-                          value={accordionValue}
-                          onValueChange={setAccordionValue}
-                        >
-                          <AccordionItem className="AccordionItem" value="advanced-changes">
-                            <AccordionTrigger
-                              className="pinto-sm-light text-pinto-secondary pt-3"
-                              iconClassName="text-pinto-secondary"
-                            >
-                              <span className="font-medium">Advanced Parameters</span>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                              <Col className="gap-2 pinto-sm-light pt-2">
-                                {/* Show advanced modifications first */}
-                                {valueDiffs.advanced.modifications.map(([key, value]) => {
-                                  return <RenderValueDiff key={`convertup-v0-adv-diff-${key}`} {...value} />;
-                                })}
-                                {/* Show advanced constants after modifications */}
-                                {valueDiffs.advanced.constants.map(([key, value]) => {
-                                  return <RenderConstantParam key={`convertup-v0-adv-constant-${key}`} {...value} />;
-                                })}
-                              </Col>
-                            </AccordionContent>
-                          </AccordionItem>
-                        </Accordion>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="pinto-body text-pinto-light text-center h-[2rem] flex items-center justify-center">
-                      No changes
-                    </div>
-                  )}
+                        {/* Advanced parameters accordion - only show if there are advanced changes */}
+                        {displayDiffs.advanced.modifications.length > 0 && (
+                          <Accordion
+                            className="AccordionRoot"
+                            type="single"
+                            collapsible
+                            value={accordionValue}
+                            onValueChange={setAccordionValue}
+                          >
+                            <AccordionItem className="AccordionItem" value="advanced-changes">
+                              <AccordionTrigger
+                                className="pinto-sm-light text-pinto-secondary pt-3"
+                                iconClassName="text-pinto-secondary"
+                              >
+                                <span className="font-medium">Advanced Parameters</span>
+                              </AccordionTrigger>
+                              <AccordionContent>
+                                <Col className="gap-2 pinto-sm-light pt-2">
+                                  {/* Show advanced modifications first */}
+                                  {displayDiffs.advanced.modifications.map(([key, value]) => {
+                                    return <RenderValueDiff key={`convertup-v0-adv-diff-${key}`} {...value} />;
+                                  })}
+                                  {/* Show advanced constants after modifications */}
+                                  {displayDiffs.advanced.constants.map(([key, value]) => {
+                                    return <RenderConstantParam key={`convertup-v0-adv-constant-${key}`} {...value} />;
+                                  })}
+                                </Col>
+                              </AccordionContent>
+                            </AccordionItem>
+                          </Accordion>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pinto-body text-pinto-light text-center h-[2rem] flex items-center justify-center">
+                        No changes
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {/* Action buttons */}
-              <Row className="justify-between items-center">
-                <Button
-                  variant="outline"
-                  size="xl"
-                  rounded="full"
-                  onClick={() => onOpenChange(false)}
-                  className="flex-1 mr-2"
-                >
-                  Cancel
-                </Button>
-                {!signedRequisition ? (
+                {/* Two-step signing & submission indicator */}
+                <OrderModificationStepper isSigned={Boolean(activeSignedRequisition || isBusy)} />
+
+                {/* Action buttons */}
+                <Row className="justify-between items-center">
                   <Button
-                    variant="gradient"
+                    variant="outline"
                     size="xl"
                     rounded="full"
-                    onClick={handleSignBlueprint}
-                    disabled={
-                      isSigning ||
-                      (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
-                    }
-                    className="flex-1 ml-2"
+                    onClick={() => handleDialogOpenChange(false)}
+                    className="flex-1 mr-2"
                   >
-                    {isSigning ? "Signing..." : "Sign New Order"}
+                    {isBusy ? "Close" : "Cancel"}
                   </Button>
-                ) : (
-                  <Button
-                    variant="gradient"
-                    size="xl"
-                    rounded="full"
-                    onClick={handleModifyOrder}
-                    disabled={
-                      submitting ||
-                      (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
-                    }
-                    className="flex-1 ml-2"
-                  >
-                    {submitting ? "Modifying..." : "Modify Order"}
-                  </Button>
-                )}
-              </Row>
-            </div>
-          </Col>
+                  {!activeSignedRequisition && !isBusy ? (
+                    <Button
+                      variant="gradient"
+                      size="xl"
+                      rounded="full"
+                      onClick={handleSignBlueprint}
+                      disabled={
+                        isSigning ||
+                        (!displayDiffs.nonAdvanced.modifications.length && !displayDiffs.advanced.modifications.length)
+                      }
+                      className="flex-1 ml-2"
+                    >
+                      {isSigning ? (
+                        "Signing (1/2)..."
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">Step 1 of 2: </span>Sign New Order
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="gradient"
+                      size="xl"
+                      rounded="full"
+                      onClick={handleModifyOrder}
+                      disabled={
+                        isBusy ||
+                        (!displayDiffs.nonAdvanced.modifications.length && !displayDiffs.advanced.modifications.length)
+                      }
+                      className="flex-1 ml-2"
+                    >
+                      {isConfirming ? (
+                        "Confirming onchain..."
+                      ) : submitting ? (
+                        "Modifying (2/2)..."
+                      ) : (
+                        <>
+                          <span className="hidden sm:inline">Step 2 of 2: </span>Modify Order
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </Row>
+              </div>
+            </Col>
+          )}
         </DialogContent>
       </DialogPortal>
     </Dialog>

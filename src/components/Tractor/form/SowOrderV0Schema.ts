@@ -1,10 +1,10 @@
 import { TokenValue } from "@/classes/TokenValue";
-import { MAIN_TOKEN } from "@/constants/tokens";
 import { SILO_HELPERS_ADDRESS, TRACTOR_HELPERS_ADDRESS } from "@/constants/address";
-import { checkSowFunding, quoteSowCapacity, SOW_FORM_MAX_GROWN_STALK } from "@/lib/Tractor/sowOrder/sowCapacity";
+import { MAIN_TOKEN } from "@/constants/tokens";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import { useTokenMap } from "@/hooks/pinto/useTokenMap";
 import { Blueprint, TractorTokenStrategy, createBlueprint, createSowTractorData } from "@/lib/Tractor";
+import { SOW_FORM_MAX_GROWN_STALK, checkSowFunding, quoteSowCapacity } from "@/lib/Tractor/sowOrder/sowCapacity";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { useChainConstant } from "@/utils/chain";
 import { getTokenIndex } from "@/utils/token";
@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import FormUtils from "@/utils/form";
 import { decodeReferralAddress, isValidReferralCode } from "@/utils/referral";
+import { postSanitizedSanitizedValue } from "@/utils/string";
 
 const {
   schema: { tokenStrategy, positiveNumber },
@@ -28,7 +29,7 @@ export const sowOrderSchemaErrors = {
   minLteTotal: "Min per Season cannot exceed the total amount to Sow",
   maxLteTotal: "Max per Season cannot exceed the total amount to Sow",
   totalExceedsDeposits: "Total amount cannot exceed your available deposits",
-  temperatureZero: "Temperature must be greater than 0",
+  temperatureZero: "Temperature must be at least 1%",
 } as const;
 
 // Main schema for sow order dialog
@@ -36,7 +37,11 @@ export const sowOrderDialogSchema = z.object({
   totalAmount: positiveNumber("Total Amount"),
   minSoil: positiveNumber("Min per Season"),
   maxPerSeason: positiveNumber("Max per Season"),
-  temperature: positiveNumber("Temperature"),
+  temperature: positiveNumber("Temperature").refine((val) => {
+    const vals = postSanitizedSanitizedValue(val, 6);
+    if (vals.nonAmount) return false;
+    return vals.tv.gte(1);
+  }, "Temperature must be at least 1%"),
   podLineLength: positiveNumber("Pod Line Length"),
   morningAuction: z.boolean().default(false),
   operatorTip: positiveNumber("Operator Tip"),
@@ -281,8 +286,11 @@ export const useSowOrderV0State = () => {
         const formData = form.getValues();
         // Refresh before preparation; an old form quote is not funding evidence.
         const capacity = await quoteSowCapacity(client, {
-          account: address, diamond: protocolAddress, pinto: mainToken.address,
-          siloHelpers: SILO_HELPERS_ADDRESS, tractorHelpers: TRACTOR_HELPERS_ADDRESS,
+          account: address,
+          diamond: protocolAddress,
+          pinto: mainToken.address,
+          siloHelpers: SILO_HELPERS_ADDRESS,
+          tractorHelpers: TRACTOR_HELPERS_ADDRESS,
           strategy: formData.selectedTokenStrategy,
         });
         if (!checkSowFunding(capacity.pintos, formData.totalAmount, formData.minSoil, formData.operatorTip)) {

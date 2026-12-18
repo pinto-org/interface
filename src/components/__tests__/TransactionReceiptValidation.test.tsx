@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import useTransaction, { type UseTransactionParams } from "@/hooks/useTransaction";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
 import { toast } from "sonner";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
   chain: 1337,
@@ -22,13 +22,17 @@ vi.mock("wagmi", () => ({
   },
 }));
 vi.mock("@/hooks/useClearAllowances", () => ({ default: () => vi.fn() }));
-vi.mock("@/utils/chain", () => ({ getExplorerLink: () => "", getOverrideAllowanceStateOverride: () => undefined }));
+vi.mock("@/utils/chain", () => ({
+  getExplorerLink: (hash: string) => `https://basescan.org/tx/${hash}`,
+  getOverrideAllowanceStateOverride: () => undefined,
+}));
 vi.mock("@/utils/wagmi/chains", () => ({ getIsProdNetwork: (chain: number) => chain === 8453 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }));
 
-let root: Root, container: HTMLDivElement;
-const success = vi.fn(),
-  failure = vi.fn();
+let root: Root;
+let container: HTMLDivElement;
+const success = vi.fn();
+const failure = vi.fn();
 let options: UseTransactionParams;
 function Harness() {
   useTransaction(options);
@@ -83,13 +87,27 @@ test("receipt validation failure invokes error without success callback or succe
   expect(toast.success).not.toHaveBeenCalled();
   expect(toast.error).toHaveBeenCalledOnce();
 });
-test("a validated speed-up replacement receipt succeeds exactly once", () => {
+test("a validated speed-up replacement receipt succeeds exactly once and links the replacement tx hash", () => {
   options.validateReceipt = vi.fn();
-  fixture.receipt = { isSuccess: true, data: { transactionHash: `0x${"22".repeat(32)}`, status: "success", logs: [] } };
+  const replacementHash = `0x${"22".repeat(32)}`;
+  fixture.receipt = { isSuccess: true, data: { transactionHash: replacementHash, status: "success", logs: [] } };
   render();
   render();
   expect(options.validateReceipt).toHaveBeenCalledOnce();
   expect(success).toHaveBeenCalledOnce();
   expect(failure).not.toHaveBeenCalled();
   expect(toast.success).toHaveBeenCalledOnce();
+  const toastEl = vi.mocked(toast.success).mock.calls[0][0] as React.ReactElement;
+  const linksDiv = (toastEl.props.children as React.ReactElement[])[1];
+  const anchorWrapper = (linksDiv.props.children as React.ReactElement[])[0];
+  expect(anchorWrapper.props.children.props.href).toBe(`https://basescan.org/tx/${replacementHash}`);
+});
+test("dismissLoadingToast scopes dismissal on confirmation and error without calling global toast.dismiss()", () => {
+  vi.mocked(toast.dismiss).mockClear();
+  const scopedDismiss = vi.fn();
+  options.dismissLoadingToast = scopedDismiss;
+  fixture.receipt = { isSuccess: true, data: { transactionHash: fixture.hash, status: "success", logs: [] } };
+  render();
+  expect(scopedDismiss).toHaveBeenCalledOnce();
+  expect(toast.dismiss).not.toHaveBeenCalled();
 });

@@ -20,6 +20,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: fixture.account, chainId: fixture.chainId }),
   useChainId: () => fixture.chainId,
+  useConfig: () => ({ getClient: () => ({}) }),
   usePublicClient: () => ({ chain: { id: fixture.chainId } }),
 }));
 

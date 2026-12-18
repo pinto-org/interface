@@ -259,13 +259,13 @@ const ConvertUpTractorReviewController = ({
       )}
 
       {/* Review Dialog for Modified ConvertUp Orders */}
-      {showReviewDialog && state && orderData && mode === "modify" && existingOrder && getStrategyProps && (
+      {state && orderData && mode === "modify" && existingOrder && getStrategyProps && (
         <ConvertUpModifyOrderReviewDialog
           open={showReviewDialog}
           onOpenChange={setShowReviewDialog}
-          onSuccess={() => {
+          onSuccess={(newBlueprintHash) => {
             onOpenChange(false);
-            onOrderModified?.();
+            onOrderModified?.(newBlueprintHash);
           }}
           existingOrder={existingOrder}
           orderData={orderData}

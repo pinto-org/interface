@@ -10,8 +10,8 @@ import { MultiSlider } from "@/components/ui/Slider";
 import { Switch } from "@/components/ui/Switch";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import { useReadBeanstalk_MaxTemperature } from "@/generated/contractHooks";
-import useSowOrderCapacity from "@/hooks/tractor/useSowOrderCapacity";
 import { useTokenMap } from "@/hooks/pinto/useTokenMap";
+import useSowOrderCapacity from "@/hooks/tractor/useSowOrderCapacity";
 import { useTemperature } from "@/state/useFieldData";
 import { useChainConstant } from "@/utils/chain";
 import { NUMBER_ABBR_THRESHOLDS, formatter } from "@/utils/format";
@@ -29,9 +29,9 @@ import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { cn } from "@/utils/utils";
 import { useFormContext, useWatch } from "react-hook-form";
 
+import ReferralCodeStatus from "@/components/referral/ReferralCodeStatus";
 import { useReferralCode } from "@/hooks/tractor/useReferralCode";
 import useReferralRewardPreview from "@/hooks/tractor/useReferralRewardPreview";
-import ReferralCodeStatus from "@/components/referral/ReferralCodeStatus";
 
 const sharedInputProps = {
   type: "text",
@@ -39,10 +39,35 @@ const sharedInputProps = {
   pattern: "[0-9]*.?[0-9]*",
 } as const;
 
-const TEMPERATURE_SLIDER_BOUNDS = {
-  MIN_OFFSET: 100,
-  MAX_OFFSET: 300,
-} as const;
+export const TEMPERATURE_SLIDER_MIN = 1;
+const TEMPERATURE_SLIDER_MIN_MAX = 200;
+
+/**
+ * Computes responsive Minimum Temperature slider bounds from the current protocol
+ * max temperature. Always starts at 1% (the lowest temperature you can Sow at)
+ * and caps near 2x the current temperature rounded to a clean step (nearest 1,000%
+ * above 2,000%). Uses step=1 so dragging reaches both 1% and max% cleanly.
+ * Users can still type any higher value directly into the text input.
+ */
+export function getTemperatureSliderConfig(currentTemp: number): {
+  min: number;
+  max: number;
+  step: number;
+} {
+  const safeCurrent = Number.isFinite(currentTemp) && currentTemp > 0 ? Math.floor(currentTemp) : 0;
+  const target = safeCurrent * 2;
+
+  let max: number;
+  if (target <= 1_000) {
+    max = Math.max(TEMPERATURE_SLIDER_MIN_MAX, Math.ceil(target / 100) * 100);
+  } else if (target <= 2_000) {
+    max = Math.round(target / 500) * 500;
+  } else {
+    max = Math.round(target / 1_000) * 1_000;
+  }
+
+  return { min: TEMPERATURE_SLIDER_MIN, max, step: 1 };
+}
 
 export const TOOLTIP_COPY = {
   tokenStrategy: "The source token(s) to use for the Sow Order.",
@@ -316,24 +341,27 @@ const TemperatureSlider = ({
   ctx,
   minTemp,
   maxTemp,
+  step,
 }: {
   disabled?: boolean;
   ctx: ReturnType<typeof useFormContext<SowOrderV0FormSchema>>;
   minTemp: number;
   maxTemp: number;
+  step: number;
 }) => {
   const [temperature] = useWatch({ control: ctx.control, name: ["temperature"] });
   const sliderValue = useMemo(() => {
-    const value = Number(temperature.replace(/,/g, "") || "0");
+    const parsed = Number((temperature || "").replace(/,/g, ""));
+    const value = Number.isFinite(parsed) ? parsed : minTemp;
     return [Math.max(minTemp, Math.min(maxTemp, value))];
   }, [temperature, minTemp, maxTemp]);
 
   const handleOnChange = useCallback(
     (value: number[]) => {
-      const truncatedValue = Math.floor(value[0]);
+      const truncatedValue = Math.max(minTemp, Math.floor(value[0]));
       ctx.setValue("temperature", truncatedValue.toString(), { shouldValidate: true });
     },
-    [ctx],
+    [ctx, minTemp],
   );
 
   return (
@@ -341,7 +369,7 @@ const TemperatureSlider = ({
       min={minTemp}
       max={maxTemp}
       disabled={disabled}
-      step={1}
+      step={step}
       value={sliderValue}
       onValueChange={handleOnChange}
     />
@@ -356,22 +384,43 @@ SowOrderV0Fields.Temperature = function Temperature() {
   const hasInitialized = useRef(false);
 
   const currentTempValue = useMemo(() => {
-    // Use max temperature from contract if available, otherwise use temperature state
+    // Use max temperature from contract if available, otherwise use temperature state.
+    // Ignore sentinel negative/zero values (e.g. TV.NEGATIVE_ONE before data loads).
     if (maxTemperature !== undefined) {
-      return Math.floor(TV.fromBigInt(maxTemperature, 6).toNumber());
+      const val = Math.floor(TV.fromBigInt(maxTemperature, 6).toNumber());
+      return val > 0 ? val : undefined;
     }
-    return Math.floor(temperature.max?.toNumber() || 0);
+    const stateVal = temperature.max?.toNumber();
+    if (stateVal !== undefined && Number.isFinite(stateVal) && stateVal > 0) {
+      return Math.floor(stateVal);
+    }
+    return undefined;
   }, [maxTemperature, temperature.max]);
 
-  const minTemp = useMemo(
-    () => Math.max(0, currentTempValue - TEMPERATURE_SLIDER_BOUNDS.MIN_OFFSET),
-    [currentTempValue],
-  );
-  const maxTemp = useMemo(() => currentTempValue + TEMPERATURE_SLIDER_BOUNDS.MAX_OFFSET, [currentTempValue]);
+  const {
+    min: minTemp,
+    max: maxTemp,
+    step: tempStep,
+  } = useMemo(() => getTemperatureSliderConfig(currentTempValue ?? 0), [currentTempValue]);
 
-  // Set default value to current temperature only on initial mount
+  const maxMarkerPercent = useMemo(() => {
+    if (currentTempValue === undefined || currentTempValue <= minTemp || currentTempValue >= maxTemp) {
+      return undefined;
+    }
+    return ((currentTempValue - minTemp) / (maxTemp - minTemp)) * 100;
+  }, [currentTempValue, minTemp, maxTemp]);
+
+  const handleQuickSelectTemp = useCallback(
+    (value: number) => {
+      ctx.setValue("temperature", value.toString(), { shouldValidate: true });
+    },
+    [ctx],
+  );
+
+  // Set default value to seasonal max temperature once valid temperature data has loaded,
+  // without overwriting prefilled or manually typed values.
   useEffect(() => {
-    if (hasInitialized.current) return;
+    if (hasInitialized.current || currentTempValue === undefined) return;
     const currentValue = ctx.getValues("temperature");
     if (!currentValue || currentValue === "") {
       ctx.setValue("temperature", currentTempValue.toString(), { shouldValidate: false });
@@ -382,8 +431,39 @@ SowOrderV0Fields.Temperature = function Temperature() {
   return (
     <Col className="flex-1 gap-2">
       <TooltipLabel tooltipText={TOOLTIP_COPY.temperature}>Minimum Temperature to Sow</TooltipLabel>
-      <Row className="flex-1 gap-4 w-full">
-        <TemperatureSlider minTemp={minTemp} maxTemp={maxTemp} disabled={false} ctx={ctx} />
+      <Row className="flex-1 gap-4 w-full items-start">
+        <Col className="flex-1 gap-1.5 pt-3">
+          <TemperatureSlider minTemp={minTemp} maxTemp={maxTemp} step={tempStep} disabled={false} ctx={ctx} />
+          <div className="relative flex justify-between items-center text-xs text-pinto-light select-none">
+            <button
+              type="button"
+              onClick={() => handleQuickSelectTemp(minTemp)}
+              className="hover:text-pinto-primary transition-colors cursor-pointer"
+            >
+              {minTemp}%
+            </button>
+            {currentTempValue !== undefined &&
+              maxMarkerPercent !== undefined &&
+              maxMarkerPercent >= 25 &&
+              maxMarkerPercent <= 75 && (
+                <button
+                  type="button"
+                  onClick={() => handleQuickSelectTemp(currentTempValue)}
+                  style={{ left: `${maxMarkerPercent}%` }}
+                  className="absolute -translate-x-1/2 hover:text-pinto-primary transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Max ({currentTempValue.toLocaleString()}%)
+                </button>
+              )}
+            <button
+              type="button"
+              onClick={() => handleQuickSelectTemp(maxTemp)}
+              className="hover:text-pinto-primary transition-colors cursor-pointer"
+            >
+              {maxTemp.toLocaleString()}%
+            </button>
+          </div>
+        </Col>
         <FormField
           control={ctx.control}
           name="temperature"
@@ -393,7 +473,7 @@ SowOrderV0Fields.Temperature = function Temperature() {
                 {...field}
                 {...sharedInputProps}
                 className="rounded-lg min-w-0 text-ellipsis"
-                placeholder={currentTempValue.toString()}
+                placeholder={(currentTempValue ?? minTemp).toString()}
                 outlined
                 {...handlers}
                 isError={!!fieldState.error}

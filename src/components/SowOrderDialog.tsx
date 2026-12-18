@@ -9,10 +9,10 @@ import {
 } from "@/components/Tractor/form/SowOrderV0Schema";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import { useReferralCode } from "@/hooks/tractor/useReferralCode";
-import useSowOrderV0Calculations from "@/hooks/tractor/useSowOrderV0Calculations";
 import useSowOrderCapacity from "@/hooks/tractor/useSowOrderCapacity";
-import { defaultSowAmounts } from "@/lib/Tractor/sowOrder/sowCapacity";
+import useSowOrderV0Calculations from "@/hooks/tractor/useSowOrderV0Calculations";
 import { tractorTokenStrategyUtil as StrategyUtil, TractorTokenStrategy } from "@/lib/Tractor";
+import { defaultSowAmounts } from "@/lib/Tractor/sowOrder/sowCapacity";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { usePodLine } from "@/state/useFieldData";
@@ -165,12 +165,12 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
     }
   }, [customOperatorTip, operatorTipPreset, averageTipPaid, tip, mainToken.decimals, form]);
 
-  // Check if temperature is zero or empty
-  const temperatureIsZero = useMemo(() => {
+  // Check if temperature is below the 1% minimum (also reject incomplete "." input)
+  const temperatureBelowMin = useMemo(() => {
     if (!temperature) return false;
     const cleaned = sanitizeNumericInputValue(temperature, 6);
-    if (cleaned.nonAmount) return false;
-    return cleaned.tv.toNumber() === 0;
+    if (cleaned.nonAmount) return true;
+    return cleaned.tv.lt(1);
   }, [temperature]);
 
   // Set default values for minSoil and maxPerSeason based on totalAmount
@@ -305,7 +305,7 @@ export default function SowOrderDialog({ open, onOpenChange, onOrderPublished }:
   const isStep1 = formStep === FormStep.MAIN_FORM;
 
   const nextDisabled =
-    (isLoading || isEditingTip || isMissingFields || !allFieldsValid || !capacity.canProceed || temperatureIsZero) &&
+    (isLoading || isEditingTip || isMissingFields || !allFieldsValid || !capacity.canProceed || temperatureBelowMin) &&
     isStep1;
 
   return (
