@@ -9,13 +9,13 @@ import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetT
 import useTransaction from "@/hooks/useTransaction";
 import { PublisherTractorExecution } from "@/lib/Tractor";
 import type { Blueprint } from "@/lib/Tractor";
-import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import usePublisherTractorExecutions from "@/state/tractor/useTractorExecutions";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
 import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
 import { tryExtractErrorMessage } from "@/utils/error";
 import { stringEq } from "@/utils/string";
+import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { MayArray } from "@/utils/types.generic";
 import { arrayify } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -347,10 +347,21 @@ function TractorOrdersPanelGeneric({
           {isSowOrder(selectedOrder) && (
             <ModifyTractorOrderDialog
               open={showDialog === "modify"}
-              onOpenChange={(val) => setShowDialog(val ? "modify" : undefined)}
+              onOpenChange={(val) => {
+                setShowDialog(val ? "modify" : undefined);
+                if (!val) setSelectedOrder(null);
+              }}
               existingOrder={selectedOrder.requisition}
               executions={selectedOrder.executions}
               getStrategyProps={getStrategyProps}
+              onOrderModified={() => {
+                executionsQuery.refetch();
+                if (filters.orderTypes.includes("sow")) {
+                  sowOrdersQuery.refetch();
+                }
+                setShowDialog(undefined);
+                setSelectedOrder(null);
+              }}
             />
           )}
           {isConvertUpOrder(selectedOrder) && (

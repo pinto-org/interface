@@ -24,17 +24,18 @@ import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert
 import { Blueprint, ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import { formatter } from "@/utils/format";
-import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
-import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { postSanitizedSanitizedValue, stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
+import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
+import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
 import { ArrowRightIcon } from "@radix-ui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useChainId } from "wagmi";
 import { IConvertUpOrderFormContext } from ".";
+import { OrderModificationSuccessState } from "../OrderModificationSuccessState";
 import { useConvertUpV0State } from "../form/schema/convertUp.schema";
 
 // ============================================================================
@@ -88,12 +89,34 @@ export default function ModifyConvertUpOrderReviewDialog({
   blueprint,
 }: ModifyConvertUpOrderReviewDialogProps) {
   const { address } = useAccount();
+  const chainId = useChainId();
   const protocolAddress = useProtocolAddress();
   const queryClient = useQueryClient();
   const farmerOrders = useTractorConvertUpOrderbook({ address });
 
   // Accordion state for advanced fields
   const [accordionValue, setAccordionValue] = useState<string | undefined>(undefined);
+  const [submittedChainId, setSubmittedChainId] = useState<number | undefined>(undefined);
+  const [confirmedModification, setConfirmedModification] = useState<{
+    txHash?: `0x${string}`;
+    chainId: number;
+  } | null>(null);
+  const closedAfterSuccessRef = useRef(false);
+
+  const finishAndClose = useCallback(() => {
+    if (closedAfterSuccessRef.current) return;
+    closedAfterSuccessRef.current = true;
+    onOpenChange(false);
+    onSuccess?.();
+  }, [onOpenChange, onSuccess]);
+
+  useEffect(() => {
+    if (!open) {
+      setConfirmedModification(null);
+      setSubmittedChainId(undefined);
+      closedAfterSuccessRef.current = false;
+    }
+  }, [open]);
 
   const valueDiffs = useMemo(
     () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
@@ -104,18 +127,26 @@ export default function ModifyConvertUpOrderReviewDialog({
   const { data: blueprintHash } = useGetBlueprintHash(blueprint);
 
   // Transaction handling for the cancel + create flow
-  const { writeWithEstimateGas, submitting, setSubmitting } = useTransaction({
+  const { writeWithEstimateGas, submitting, isConfirming, setSubmitting } = useTransaction({
+    confirmationChainId: submittedChainId,
     successMessage: "Order modified successfully",
     errorMessage: "Failed to modify order",
-    successCallback: () => {
-      void refreshTractorOrders(queryClient);
-      farmerOrders.refetch();
-      onOpenChange(false);
-      if (onSuccess) {
-        onSuccess();
+    validateReceipt: (receipt) => {
+      if (receipt.status === "reverted") {
+        throw new Error("Order modification transaction reverted onchain");
       }
     },
+    successCallback: (receipt) => {
+      void refreshTractorOrders(queryClient);
+      farmerOrders.refetch();
+      setConfirmedModification({
+        txHash: receipt?.transactionHash,
+        chainId: submittedChainId ?? chainId,
+      });
+    },
   });
+
+  const isBusy = Boolean(submitting || isConfirming);
 
   const { signBlueprint, signedRequisition, isSigning } = useSignTractorBlueprint();
 
@@ -143,8 +174,9 @@ export default function ModifyConvertUpOrderReviewDialog({
     const preparedRequisition = prepareRequisitionForTxn(signedRequisition);
 
     try {
+      setSubmittedChainId(chainId);
       setSubmitting(true);
-      toast.loading("Modifying order...");
+      toast.loading("Confirming order modification onchain...");
 
       // Create the farm call data that cancels the old order and creates the new one
       const farmCalls = [
@@ -162,140 +194,168 @@ export default function ModifyConvertUpOrderReviewDialog({
         }),
       ];
 
-      // Execute the farm transaction
+      // Execute the farm transaction (useTransaction handles onchain confirmation & success state)
       await writeWithEstimateGas({
         address: protocolAddress,
         abi: diamondABI,
         functionName: "farm",
         args: [farmCalls],
       });
-
-      toast.success("Order modified successfully");
     } catch (error) {
       console.error("Error modifying order:", error);
+      toast.dismiss();
       toast.error("Failed to modify order");
       setSubmitting(false);
     }
   };
 
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && confirmedModification) {
+      finishAndClose();
+      return;
+    }
+    if (!nextOpen && isBusy) {
+      return;
+    }
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogPortal>
         <DialogOverlay className="fixed inset-0 backdrop-blur-[2px] bg-white/50" />
         <DialogContent className="max-w-[40rem]">
-          <Col className="gap-3">
-            <DialogHeader className="">
-              <DialogTitle>
-                <div className="pinto-body font-medium text-pinto-secondary">Review Order Modification</div>
-              </DialogTitle>
-              <DialogDescription className="pinto-sm-light text-pinto-light pt-2">
-                <div>Your existing Convert Up order will be cancelled and replaced with this new order.</div>
-              </DialogDescription>
-            </DialogHeader>
-            <div>
-              {/* Show a comparison of old vs new */}
-              <div className="bg-gray-50 p-4 rounded-lg mb-4">
-                <div className="space-y-4 text-sm">
-                  {/* Check if there are any changes */}
-                  {valueDiffs.nonAdvanced.modifications.length || valueDiffs.advanced.modifications.length ? (
-                    <div>
-                      <h4 className="pinto-body font-medium text-pinto-secondary mb-3">New Order</h4>
+          {confirmedModification ? (
+            <Col className="gap-2">
+              <DialogHeader className="sr-only">
+                <DialogTitle>Order Modified Onchain</DialogTitle>
+                <DialogDescription>
+                  Your existing Convert Up order has been cancelled and replaced with your updated order.
+                </DialogDescription>
+              </DialogHeader>
+              <OrderModificationSuccessState
+                orderLabel="Convert Up order"
+                txHash={confirmedModification.txHash}
+                chainId={confirmedModification.chainId}
+                onDone={finishAndClose}
+              />
+            </Col>
+          ) : (
+            <Col className="gap-3">
+              <DialogHeader className="">
+                <DialogTitle>
+                  <div className="pinto-body font-medium text-pinto-secondary">Review Order Modification</div>
+                </DialogTitle>
+                <DialogDescription className="pinto-sm-light text-pinto-light pt-2">
+                  <div>Your existing Convert Up order will be cancelled and replaced with this new order.</div>
+                </DialogDescription>
+              </DialogHeader>
+              <div>
+                {/* Show a comparison of old vs new */}
+                <div className="bg-gray-50 p-4 rounded-lg mb-4">
+                  <div className="space-y-4 text-sm">
+                    {/* Check if there are any changes */}
+                    {valueDiffs.nonAdvanced.modifications.length || valueDiffs.advanced.modifications.length ? (
+                      <div>
+                        <h4 className="pinto-body font-medium text-pinto-secondary mb-3">New Order</h4>
 
-                      {/* Non-advanced parameters */}
-                      <Col className="gap-2 pinto-sm-light mb-3">
-                        {/* Show non-advanced modifications first */}
-                        {valueDiffs.nonAdvanced.modifications.map(([key, value]) => {
-                          return <RenderValueDiff key={`convertup-v0-diff-${key}`} {...value} />;
-                        })}
-                        {/* Show non-advanced constants after modifications */}
-                        {valueDiffs.nonAdvanced.constants.map(([key, value]) => {
-                          return <RenderConstantParam key={`convertup-v0-constant-${key}`} {...value} />;
-                        })}
-                      </Col>
+                        {/* Non-advanced parameters */}
+                        <Col className="gap-2 pinto-sm-light mb-3">
+                          {/* Show non-advanced modifications first */}
+                          {valueDiffs.nonAdvanced.modifications.map(([key, value]) => {
+                            return <RenderValueDiff key={`convertup-v0-diff-${key}`} {...value} />;
+                          })}
+                          {/* Show non-advanced constants after modifications */}
+                          {valueDiffs.nonAdvanced.constants.map(([key, value]) => {
+                            return <RenderConstantParam key={`convertup-v0-constant-${key}`} {...value} />;
+                          })}
+                        </Col>
 
-                      {/* Advanced parameters accordion - only show if there are advanced changes */}
-                      {valueDiffs.advanced.modifications.length > 0 && (
-                        <Accordion
-                          className="AccordionRoot"
-                          type="single"
-                          collapsible
-                          value={accordionValue}
-                          onValueChange={setAccordionValue}
-                        >
-                          <AccordionItem className="AccordionItem" value="advanced-changes">
-                            <AccordionTrigger
-                              className="pinto-sm-light text-pinto-secondary pt-3"
-                              iconClassName="text-pinto-secondary"
-                            >
-                              <span className="font-medium">Advanced Parameters</span>
-                            </AccordionTrigger>
-                            <AccordionContent>
-                              <Col className="gap-2 pinto-sm-light pt-2">
-                                {/* Show advanced modifications first */}
-                                {valueDiffs.advanced.modifications.map(([key, value]) => {
-                                  return <RenderValueDiff key={`convertup-v0-adv-diff-${key}`} {...value} />;
-                                })}
-                                {/* Show advanced constants after modifications */}
-                                {valueDiffs.advanced.constants.map(([key, value]) => {
-                                  return <RenderConstantParam key={`convertup-v0-adv-constant-${key}`} {...value} />;
-                                })}
-                              </Col>
-                            </AccordionContent>
-                          </AccordionItem>
-                        </Accordion>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="pinto-body text-pinto-light text-center h-[2rem] flex items-center justify-center">
-                      No changes
-                    </div>
-                  )}
+                        {/* Advanced parameters accordion - only show if there are advanced changes */}
+                        {valueDiffs.advanced.modifications.length > 0 && (
+                          <Accordion
+                            className="AccordionRoot"
+                            type="single"
+                            collapsible
+                            value={accordionValue}
+                            onValueChange={setAccordionValue}
+                          >
+                            <AccordionItem className="AccordionItem" value="advanced-changes">
+                              <AccordionTrigger
+                                className="pinto-sm-light text-pinto-secondary pt-3"
+                                iconClassName="text-pinto-secondary"
+                              >
+                                <span className="font-medium">Advanced Parameters</span>
+                              </AccordionTrigger>
+                              <AccordionContent>
+                                <Col className="gap-2 pinto-sm-light pt-2">
+                                  {/* Show advanced modifications first */}
+                                  {valueDiffs.advanced.modifications.map(([key, value]) => {
+                                    return <RenderValueDiff key={`convertup-v0-adv-diff-${key}`} {...value} />;
+                                  })}
+                                  {/* Show advanced constants after modifications */}
+                                  {valueDiffs.advanced.constants.map(([key, value]) => {
+                                    return <RenderConstantParam key={`convertup-v0-adv-constant-${key}`} {...value} />;
+                                  })}
+                                </Col>
+                              </AccordionContent>
+                            </AccordionItem>
+                          </Accordion>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pinto-body text-pinto-light text-center h-[2rem] flex items-center justify-center">
+                        No changes
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {/* Action buttons */}
-              <Row className="justify-between items-center">
-                <Button
-                  variant="outline"
-                  size="xl"
-                  rounded="full"
-                  onClick={() => onOpenChange(false)}
-                  className="flex-1 mr-2"
-                >
-                  Cancel
-                </Button>
-                {!signedRequisition ? (
+                {/* Action buttons */}
+                <Row className="justify-between items-center">
                   <Button
-                    variant="gradient"
+                    variant="outline"
                     size="xl"
                     rounded="full"
-                    onClick={handleSignBlueprint}
-                    disabled={
-                      isSigning ||
-                      (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
-                    }
-                    className="flex-1 ml-2"
+                    onClick={() => handleDialogOpenChange(false)}
+                    disabled={isBusy}
+                    className="flex-1 mr-2"
                   >
-                    {isSigning ? "Signing..." : "Sign New Order"}
+                    Cancel
                   </Button>
-                ) : (
-                  <Button
-                    variant="gradient"
-                    size="xl"
-                    rounded="full"
-                    onClick={handleModifyOrder}
-                    disabled={
-                      submitting ||
-                      (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
-                    }
-                    className="flex-1 ml-2"
-                  >
-                    {submitting ? "Modifying..." : "Modify Order"}
-                  </Button>
-                )}
-              </Row>
-            </div>
-          </Col>
+                  {!signedRequisition ? (
+                    <Button
+                      variant="gradient"
+                      size="xl"
+                      rounded="full"
+                      onClick={handleSignBlueprint}
+                      disabled={
+                        isSigning ||
+                        (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
+                      }
+                      className="flex-1 ml-2"
+                    >
+                      {isSigning ? "Signing..." : "Sign New Order"}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="gradient"
+                      size="xl"
+                      rounded="full"
+                      onClick={handleModifyOrder}
+                      disabled={
+                        isBusy ||
+                        (!valueDiffs.nonAdvanced.modifications.length && !valueDiffs.advanced.modifications.length)
+                      }
+                      className="flex-1 ml-2"
+                    >
+                      {isConfirming ? "Confirming onchain..." : submitting ? "Modifying..." : "Modify Order"}
+                    </Button>
+                  )}
+                </Row>
+              </div>
+            </Col>
+          )}
         </DialogContent>
       </DialogPortal>
     </Dialog>
