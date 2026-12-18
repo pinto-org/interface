@@ -39,7 +39,7 @@ const sharedInputProps = {
   pattern: "[0-9]*.?[0-9]*",
 } as const;
 
-const TEMPERATURE_SLIDER_MIN = 1;
+export const TEMPERATURE_SLIDER_MIN = 1;
 const TEMPERATURE_SLIDER_MIN_MAX = 200;
 
 /**
@@ -58,10 +58,10 @@ export function getTemperatureSliderConfig(currentTemp: number): {
   const target = safeCurrent * 2;
 
   let max: number;
-  if (target <= 500) {
+  if (target <= 1_000) {
     max = Math.max(TEMPERATURE_SLIDER_MIN_MAX, Math.ceil(target / 100) * 100);
   } else if (target <= 2_000) {
-    max = Math.ceil(target / 500) * 500;
+    max = Math.round(target / 500) * 500;
   } else {
     max = Math.round(target / 1_000) * 1_000;
   }
@@ -384,18 +384,31 @@ SowOrderV0Fields.Temperature = function Temperature() {
   const hasInitialized = useRef(false);
 
   const currentTempValue = useMemo(() => {
-    // Use max temperature from contract if available, otherwise use temperature state
+    // Use max temperature from contract if available, otherwise use temperature state.
+    // Ignore sentinel negative/zero values (e.g. TV.NEGATIVE_ONE before data loads).
     if (maxTemperature !== undefined) {
-      return Math.floor(TV.fromBigInt(maxTemperature, 6).toNumber());
+      const val = Math.floor(TV.fromBigInt(maxTemperature, 6).toNumber());
+      return val > 0 ? val : undefined;
     }
-    return Math.floor(temperature.max?.toNumber() || 0);
+    const stateVal = temperature.max?.toNumber();
+    if (stateVal !== undefined && Number.isFinite(stateVal) && stateVal > 0) {
+      return Math.floor(stateVal);
+    }
+    return undefined;
   }, [maxTemperature, temperature.max]);
 
   const {
     min: minTemp,
     max: maxTemp,
     step: tempStep,
-  } = useMemo(() => getTemperatureSliderConfig(currentTempValue), [currentTempValue]);
+  } = useMemo(() => getTemperatureSliderConfig(currentTempValue ?? 0), [currentTempValue]);
+
+  const maxMarkerPercent = useMemo(() => {
+    if (currentTempValue === undefined || currentTempValue <= minTemp || currentTempValue >= maxTemp) {
+      return undefined;
+    }
+    return ((currentTempValue - minTemp) / (maxTemp - minTemp)) * 100;
+  }, [currentTempValue, minTemp, maxTemp]);
 
   const handleQuickSelectTemp = useCallback(
     (value: number) => {
@@ -404,9 +417,10 @@ SowOrderV0Fields.Temperature = function Temperature() {
     [ctx],
   );
 
-  // Set default value to current temperature only on initial mount
+  // Set default value to seasonal max temperature once valid temperature data has loaded,
+  // without overwriting prefilled or manually typed values.
   useEffect(() => {
-    if (hasInitialized.current) return;
+    if (hasInitialized.current || currentTempValue === undefined) return;
     const currentValue = ctx.getValues("temperature");
     if (!currentValue || currentValue === "") {
       ctx.setValue("temperature", currentTempValue.toString(), { shouldValidate: false });
@@ -420,7 +434,7 @@ SowOrderV0Fields.Temperature = function Temperature() {
       <Row className="flex-1 gap-4 w-full items-start">
         <Col className="flex-1 gap-1.5 pt-3">
           <TemperatureSlider minTemp={minTemp} maxTemp={maxTemp} step={tempStep} disabled={false} ctx={ctx} />
-          <Row className="justify-between items-center text-xs text-pinto-light select-none">
+          <div className="relative flex justify-between items-center text-xs text-pinto-light select-none">
             <button
               type="button"
               onClick={() => handleQuickSelectTemp(minTemp)}
@@ -428,15 +442,19 @@ SowOrderV0Fields.Temperature = function Temperature() {
             >
               {minTemp}%
             </button>
-            {currentTempValue > minTemp && currentTempValue < maxTemp && (
-              <button
-                type="button"
-                onClick={() => handleQuickSelectTemp(currentTempValue)}
-                className="hover:text-pinto-primary transition-colors cursor-pointer"
-              >
-                Current ({currentTempValue.toLocaleString()}%)
-              </button>
-            )}
+            {currentTempValue !== undefined &&
+              maxMarkerPercent !== undefined &&
+              maxMarkerPercent >= 25 &&
+              maxMarkerPercent <= 75 && (
+                <button
+                  type="button"
+                  onClick={() => handleQuickSelectTemp(currentTempValue)}
+                  style={{ left: `${maxMarkerPercent}%` }}
+                  className="absolute -translate-x-1/2 hover:text-pinto-primary transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Max ({currentTempValue.toLocaleString()}%)
+                </button>
+              )}
             <button
               type="button"
               onClick={() => handleQuickSelectTemp(maxTemp)}
@@ -444,7 +462,7 @@ SowOrderV0Fields.Temperature = function Temperature() {
             >
               {maxTemp.toLocaleString()}%
             </button>
-          </Row>
+          </div>
         </Col>
         <FormField
           control={ctx.control}
@@ -455,7 +473,7 @@ SowOrderV0Fields.Temperature = function Temperature() {
                 {...field}
                 {...sharedInputProps}
                 className="rounded-lg min-w-0 text-ellipsis"
-                placeholder={currentTempValue.toString()}
+                placeholder={(currentTempValue ?? minTemp).toString()}
                 outlined
                 {...handlers}
                 isError={!!fieldState.error}

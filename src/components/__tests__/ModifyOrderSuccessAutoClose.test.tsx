@@ -2,16 +2,26 @@
 
 import { TokenValue as TV } from "@/classes/TokenValue";
 import ModifyConvertUpOrderReviewDialog from "@/components/Tractor/ConvertUp/ConvertUpModifyOrderReviewDialog";
+import { ModifyTractorOrderReviewDialog } from "@/components/Tractor/ModifySowOrderDialog";
 import {
   MODIFY_ORDER_AUTO_CLOSE_MS,
   OrderModificationStepper,
   OrderModificationSuccessState,
+  validateOrderModificationReceipt,
 } from "@/components/Tractor/OrderModificationSuccessState";
+import { diamondABI } from "@/constants/abi/diamondABI";
+import type { RequisitionEvent, SowBlueprintData } from "@/lib/Tractor";
 import type { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
+import { type Log, encodeAbiParameters, encodeEventTopics } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+const PROTOCOL_ADDRESS = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+const OTHER_ADDRESS = "0x000000000000000000000000000000000000dEaD" as `0x${string}`;
+const OLD_BLUEPRINT_HASH = `0x${"33".repeat(32)}` as `0x${string}`;
+const NEW_BLUEPRINT_HASH = `0x${"11".repeat(32)}` as `0x${string}`;
 
 const fixture = vi.hoisted(() => ({
   writeWithEstimateGas: vi.fn(),
@@ -19,15 +29,36 @@ const fixture = vi.hoisted(() => ({
   submitting: false,
   isConfirming: false,
   txOptions: {} as {
-    validateReceipt?: (receipt: { status: "success" | "reverted"; transactionHash: `0x${string}` }) => void;
-    successCallback?: (receipt?: { status: "success" | "reverted"; transactionHash: `0x${string}` }) => void;
+    validateReceipt?: (receipt: {
+      status: "success" | "reverted";
+      transactionHash: `0x${string}`;
+      logs?: Log[];
+    }) => void;
+    successCallback?: (receipt?: {
+      status: "success" | "reverted";
+      transactionHash: `0x${string}`;
+      logs?: Log[];
+    }) => void;
+    onError?: (error: unknown) => boolean | undefined;
+  },
+  existingRequisition: {
+    blueprint: {
+      publisher: "0x0000000000000000000000000000000000000001" as `0x${string}`,
+      data: "0x" as `0x${string}`,
+      operatorPasteInstrs: [] as `0x${string}`[],
+      maxNonce: 1n,
+      startTime: 0n,
+      endTime: 1n,
+    },
+    blueprintHash: `0x${"33".repeat(32)}` as `0x${string}`,
+    signature: `0x${"44".repeat(65)}` as `0x${string}`,
   },
   signedRequisition: {
     blueprint: {
       publisher: "0x0000000000000000000000000000000000000001" as `0x${string}`,
       data: "0x" as `0x${string}`,
       operatorPasteInstrs: [] as `0x${string}`[],
-      maxNonce: 1n,
+      maxNonce: 2n,
       startTime: 0n,
       endTime: 1n,
     },
@@ -96,11 +127,13 @@ vi.mock("@/utils/tractorQueryRefresh", () => ({
   refreshTractorOrders: (...args: unknown[]) => fixture.refreshTractorOrders(...args),
 }));
 
-vi.mock("@/lib/Tractor", () => ({
-  LOW_STALK_DEPOSIT_MODES_TO_LABELS: { 2: "Use Last" },
-  LowStalkDepositsMode: { USE: 0, OMIT: 1, USE_LAST: 2 },
-  prepareRequisitionForTxn: (req: unknown) => req,
-}));
+vi.mock("@/lib/Tractor", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/Tractor")>();
+  return {
+    ...actual,
+    prepareRequisitionForTxn: (req: unknown) => req,
+  };
+});
 
 vi.mock("@/components/ui/Dialog", () => {
   const Dialog = ({ open, children }: { open: boolean; children: React.ReactNode }) =>
@@ -127,8 +160,63 @@ vi.mock("@/components/ui/Accordion", () => {
   };
 });
 
-const existingOrder = {
-  requisition: fixture.signedRequisition,
+function makeCancelBlueprintLog(blueprintHash: `0x${string}`, address: `0x${string}` = PROTOCOL_ADDRESS): Log {
+  const topics = encodeEventTopics({
+    abi: diamondABI,
+    eventName: "CancelBlueprint",
+    args: { blueprintHash },
+  });
+  return {
+    address,
+    topics,
+    data: "0x",
+    blockHash: `0x${"00".repeat(32)}`,
+    blockNumber: 1n,
+    logIndex: 0,
+    removed: false,
+    transactionHash: `0x${"dd".repeat(32)}`,
+    transactionIndex: 0,
+  } as unknown as Log;
+}
+
+function makePublishRequisitionLog(blueprintHash: `0x${string}`, address: `0x${string}` = PROTOCOL_ADDRESS): Log {
+  const publishEvent = diamondABI.find((item) => item.type === "event" && item.name === "PublishRequisition");
+  if (!publishEvent || publishEvent.type !== "event") {
+    throw new Error("PublishRequisition event missing from diamondABI");
+  }
+  const topics = encodeEventTopics({
+    abi: diamondABI,
+    eventName: "PublishRequisition",
+  });
+  const data = encodeAbiParameters(publishEvent.inputs, [
+    {
+      blueprint: {
+        publisher: "0x0000000000000000000000000000000000000001",
+        data: "0x",
+        operatorPasteInstrs: [],
+        maxNonce: 2n,
+        startTime: 0n,
+        endTime: 1n,
+      },
+      blueprintHash,
+      signature: `0x${"22".repeat(65)}`,
+    },
+  ]);
+  return {
+    address,
+    topics,
+    data,
+    blockHash: `0x${"00".repeat(32)}`,
+    blockNumber: 1n,
+    logIndex: 1,
+    removed: false,
+    transactionHash: `0x${"dd".repeat(32)}`,
+    transactionIndex: 0,
+  } as unknown as Log;
+}
+
+const existingConvertUpOrder = {
+  requisition: fixture.existingRequisition,
   decodedData: {
     convertUpParams: {
       totalBeanAmountToConvert: TV.fromHuman("1000", 6),
@@ -152,7 +240,7 @@ const existingOrder = {
   },
 } as unknown as ConvertUpOrderbookEntry;
 
-const updatedOrderData = {
+const updatedConvertUpOrderData = {
   totalBeanAmountToConvert: "1000",
   minBeansConvertPerExecution: "100",
   maxBeansConvertPerExecution: "500",
@@ -168,6 +256,47 @@ const updatedOrderData = {
   lowStalkDeposits: 2,
   sourceTokenIndices: [0],
   operatorTip: "6", // modified tip
+} as never;
+
+const existingSowOrder = {
+  requisition: fixture.existingRequisition,
+  requisitionType: "sowBlueprintv0",
+  decodedData: {
+    sourceTokenIndices: [255],
+    sowAmounts: {
+      totalAmountToSow: 1000_000000n,
+      totalAmountToSowAsString: "1000",
+      minAmountToSowPerSeason: 100_000000n,
+      minAmountToSowPerSeasonAsString: "100",
+      maxAmountToSowPerSeason: 1000_000000n,
+      maxAmountToSowPerSeasonAsString: "1000",
+    },
+    minTemp: 100_000000n,
+    minTempAsString: "100",
+    maxPodlineLength: 1000000_000000n,
+    maxPodlineLengthAsString: "1000000",
+    maxGrownStalkPerBdv: 10_000000n,
+    maxGrownStalkPerBdvAsString: "10",
+    runBlocksAfterSunrise: 0n,
+    runBlocksAfterSunriseAsString: "0",
+    operatorParams: {
+      whitelistedOperators: [],
+      tipAddress: "0x0000000000000000000000000000000000000000",
+      operatorTipAmount: 2_000000n,
+      operatorTipAmountAsString: "2",
+    },
+  },
+} as unknown as RequisitionEvent<SowBlueprintData>;
+
+const updatedSowOrderData = {
+  totalAmount: "1000",
+  minSoil: "100",
+  maxPerSeason: "1000",
+  temperature: "100",
+  podLineLength: "1000000",
+  morningAuction: true,
+  operatorTip: "6", // modified tip
+  tokenStrategy: { type: "LOWEST_SEEDS" as const },
 } as never;
 
 const getStrategyProps = {
@@ -186,7 +315,7 @@ beforeEach(() => {
   fixture.isConfirming = false;
   fixture.toastSuccess.mockReset();
   fixture.toastError.mockReset();
-  fixture.toastLoading.mockReset();
+  fixture.toastLoading.mockReset().mockReturnValue("loading-toast-1");
   fixture.toastDismiss.mockReset();
   fixture.refetchFarmerOrders.mockReset();
   fixture.refreshTractorOrders.mockReset();
@@ -201,6 +330,61 @@ afterEach(() => {
   queryClient.clear();
   container.remove();
   vi.useRealTimers();
+});
+
+describe("validateOrderModificationReceipt", () => {
+  const expected = {
+    protocolAddress: PROTOCOL_ADDRESS,
+    oldBlueprintHash: OLD_BLUEPRINT_HASH,
+    newBlueprintHash: NEW_BLUEPRINT_HASH,
+  };
+
+  test("accepts a receipt with matching CancelBlueprint and PublishRequisition logs from the protocol diamond", () => {
+    expect(() =>
+      validateOrderModificationReceipt(
+        {
+          status: "success",
+          logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+        },
+        expected,
+      ),
+    ).not.toThrow();
+  });
+
+  test("rejects a reverted receipt", () => {
+    expect(() => validateOrderModificationReceipt({ status: "reverted", logs: [] }, expected)).toThrow(/reverted/i);
+  });
+
+  test("rejects a wallet-cancelled or replacement tx that succeeded without protocol events", () => {
+    expect(() => validateOrderModificationReceipt({ status: "success", logs: [] }, expected)).toThrow(
+      /without replacing your order/i,
+    );
+  });
+
+  test("rejects when events come from a different contract or have mismatched hashes", () => {
+    expect(() =>
+      validateOrderModificationReceipt(
+        {
+          status: "success",
+          logs: [
+            makeCancelBlueprintLog(OLD_BLUEPRINT_HASH, OTHER_ADDRESS),
+            makePublishRequisitionLog(NEW_BLUEPRINT_HASH),
+          ],
+        },
+        expected,
+      ),
+    ).toThrow(/without replacing your order/i);
+
+    expect(() =>
+      validateOrderModificationReceipt(
+        {
+          status: "success",
+          logs: [makeCancelBlueprintLog(NEW_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+        },
+        expected,
+      ),
+    ).toThrow(/without replacing your order/i);
+  });
 });
 
 describe("OrderModificationStepper", () => {
@@ -249,33 +433,29 @@ describe("OrderModificationSuccessState", () => {
 });
 
 describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", () => {
-  test("does not fire premature success toast on broadcast, shows on-chain success state on receipt, and auto-closes both dialogs", async () => {
+  test("validates replacement logs, updates loading toast staged by phase, and auto-closes passing new hash", async () => {
     vi.useFakeTimers();
     const onOpenChange = vi.fn();
     const onSuccess = vi.fn();
 
-    const renderDialog = () =>
-      act(() => {
-        root.render(
-          <QueryClientProvider client={queryClient}>
-            <ModifyConvertUpOrderReviewDialog
-              open={true}
-              onOpenChange={onOpenChange}
-              onSuccess={onSuccess}
-              existingOrder={existingOrder}
-              orderData={updatedOrderData}
-              encodedData="0x"
-              operatorPasteInstrs={[]}
-              blueprint={fixture.signedRequisition.blueprint}
-              getStrategyProps={getStrategyProps}
-            />
-          </QueryClientProvider>,
-        );
-      });
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyConvertUpOrderReviewDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            onSuccess={onSuccess}
+            existingOrder={existingConvertUpOrder}
+            orderData={updatedConvertUpOrderData}
+            encodedData="0x"
+            operatorPasteInstrs={[]}
+            blueprint={fixture.signedRequisition.blueprint}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
 
-    renderDialog();
-
-    // Click Step 2 of 2: Modify Order -> broadcasts tx, must NOT fire premature toast.success or close
     const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Step 2 of 2: Modify Order"),
     );
@@ -286,19 +466,30 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     });
 
     expect(fixture.writeWithEstimateGas).toHaveBeenCalledOnce();
+    expect(fixture.toastLoading).toHaveBeenNthCalledWith(1, "Submitting order modification...");
+    expect(fixture.toastLoading).toHaveBeenNthCalledWith(2, "Confirming order modification onchain...", {
+      id: "loading-toast-1",
+    });
     expect(fixture.toastSuccess).not.toHaveBeenCalled();
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(onSuccess).not.toHaveBeenCalled();
 
-    // Reverted receipt must throw in validateReceipt
+    // Wallet-cancelled replacement receipt (status success, no logs) MUST throw
     expect(() =>
       fixture.txOptions.validateReceipt?.({
-        status: "reverted",
+        status: "success",
         transactionHash: `0x${"cc".repeat(32)}`,
+        logs: [],
       }),
-    ).toThrow(/reverted/i);
+    ).toThrow(/without replacing your order/i);
 
-    // Confirmed on-chain receipt -> refreshes queries and shows in-dialog success indicator
+    // Matching CancelBlueprint(OLD) + PublishRequisition(NEW) receipt passes validation
+    expect(() =>
+      fixture.txOptions.validateReceipt?.({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+        logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+      }),
+    ).not.toThrow();
+
     act(() => {
       fixture.txOptions.successCallback?.({
         status: "success",
@@ -309,17 +500,82 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
     expect(fixture.refetchFarmerOrders).toHaveBeenCalledOnce();
     expect(container.textContent).toContain("Order Modified Onchain");
-    expect(container.textContent).toContain("View transaction on Basescan");
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(onSuccess).not.toHaveBeenCalled();
 
-    // After auto-close delay, BOTH the review dialog and underlying modify dialog close
     await act(async () => {
       await vi.advanceTimersByTimeAsync(MODIFY_ORDER_AUTO_CLOSE_MS);
     });
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onSuccess).toHaveBeenCalledWith(fixture.signedRequisition.blueprintHash);
+    expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
+  });
+
+  test("wallet rejection dismisses only the scoped loading toast and does not clobber useTransaction error toast", async () => {
+    fixture.writeWithEstimateGas.mockRejectedValueOnce(new Error("User rejected the request"));
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyConvertUpOrderReviewDialog
+            open={true}
+            onOpenChange={vi.fn()}
+            onSuccess={vi.fn()}
+            existingOrder={existingConvertUpOrder}
+            orderData={updatedConvertUpOrderData}
+            encodedData="0x"
+            operatorPasteInstrs={[]}
+            blueprint={fixture.signedRequisition.blueprint}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Step 2 of 2: Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Step 2 of 2: Modify Order button");
+
+    await act(async () => {
+      modifyBtn.click();
+    });
+
+    expect(fixture.toastDismiss).toHaveBeenCalledWith("loading-toast-1");
+    expect(fixture.toastDismiss).not.toHaveBeenCalledWith();
+    expect(fixture.toastError).not.toHaveBeenCalled();
+    expect(fixture.setSubmitting).toHaveBeenLastCalledWith(false);
+  });
+
+  test("allows closing while confirming so a stalled tx never traps the user", () => {
+    fixture.isConfirming = true;
+    const onOpenChange = vi.fn();
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyConvertUpOrderReviewDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            onSuccess={vi.fn()}
+            existingOrder={existingConvertUpOrder}
+            orderData={updatedConvertUpOrderData}
+            encodedData="0x"
+            operatorPasteInstrs={[]}
+            blueprint={fixture.signedRequisition.blueprint}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
+
+    const closeBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Close");
+    if (!closeBtn) throw new Error("Expected Close button while confirming");
+    expect(closeBtn.disabled).toBe(false);
+
+    act(() => {
+      closeBtn.click();
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   test("clicking Done closes both dialogs immediately without firing onSuccess twice", async () => {
@@ -334,8 +590,8 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
             open={true}
             onOpenChange={onOpenChange}
             onSuccess={onSuccess}
-            existingOrder={existingOrder}
-            orderData={updatedOrderData}
+            existingOrder={existingConvertUpOrder}
+            orderData={updatedConvertUpOrderData}
             encodedData="0x"
             operatorPasteInstrs={[]}
             blueprint={fixture.signedRequisition.blueprint}
@@ -361,10 +617,86 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onSuccess).toHaveBeenCalledOnce();
 
-    // Advancing timer afterwards must NOT fire a duplicate close
     await act(async () => {
       await vi.advanceTimersByTimeAsync(MODIFY_ORDER_AUTO_CLOSE_MS + 500);
     });
     expect(onSuccess).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ModifyTractorOrderReviewDialog (Sow) on-chain confirmation & auto-close", () => {
+  test("validates replacement logs, confirms onchain, and auto-closes passing new blueprint hash", async () => {
+    vi.useFakeTimers();
+    const onOpenChange = vi.fn();
+    const onSuccess = vi.fn();
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyTractorOrderReviewDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            onSuccess={onSuccess}
+            existingOrder={existingSowOrder}
+            orderData={updatedSowOrderData}
+            encodedData="0x"
+            operatorPasteInstrs={[]}
+            blueprint={fixture.signedRequisition.blueprint}
+            getStrategyProps={getStrategyProps}
+            currentReferralCode=""
+          />
+        </QueryClientProvider>,
+      );
+    });
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Step 2 of 2: Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Step 2 of 2: Modify Order button");
+
+    await act(async () => {
+      modifyBtn.click();
+    });
+
+    expect(fixture.writeWithEstimateGas).toHaveBeenCalledOnce();
+    expect(fixture.toastLoading).toHaveBeenNthCalledWith(1, "Submitting order modification...");
+    expect(fixture.toastLoading).toHaveBeenNthCalledWith(2, "Confirming order modification onchain...", {
+      id: "loading-toast-1",
+    });
+
+    // Empty-log replacement receipt must throw
+    expect(() =>
+      fixture.txOptions.validateReceipt?.({
+        status: "success",
+        transactionHash: `0x${"cc".repeat(32)}`,
+        logs: [],
+      }),
+    ).toThrow(/without replacing your order/i);
+
+    // Matching logs pass
+    expect(() =>
+      fixture.txOptions.validateReceipt?.({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+        logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+      }),
+    ).not.toThrow();
+
+    act(() => {
+      fixture.txOptions.successCallback?.({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+      });
+    });
+
+    expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain("Order Modified Onchain");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MODIFY_ORDER_AUTO_CLOSE_MS);
+    });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
   });
 });

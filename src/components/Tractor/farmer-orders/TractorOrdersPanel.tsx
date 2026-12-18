@@ -51,6 +51,9 @@ interface TractorOrdersPanelProps {
 }
 
 const ORDER_TYPES: OrderType[] = ["sow", "convertUp"];
+const HIGHLIGHT_WAIT_TIMEOUT_MS = 30_000;
+const HIGHLIGHT_HOLD_MS = 3_800;
+const HIGHLIGHT_DURATION_MS = 5_000;
 
 function TractorOrdersPanelGeneric({
   orderTypes: _orderTypes = ORDER_TYPES,
@@ -68,9 +71,8 @@ function TractorOrdersPanelGeneric({
   const [selectedOrder, setSelectedOrder] = useState<UnifiedTractorOrder | null>(null);
   const [showDialog, setShowDialog] = useState<"review" | "modify" | undefined>(undefined);
   const [rawBlueprintCall, setRawBlueprintCall] = useState<`0x${string}` | null>(null);
-  const [highlightedOrderHash, setHighlightedOrderHash] = useState<string | null>(null);
-  const [highlightFading, setHighlightFading] = useState(false);
-  const pendingScrollHashRef = useRef<string | null>(null);
+  const [pendingHighlightHash, setPendingHighlightHash] = useState<string | null>(null);
+  const [activeHighlight, setActiveHighlight] = useState<{ hash: string; fading: boolean } | null>(null);
   const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const orderTypes = useMemo(() => arrayify(_orderTypes), [_orderTypes]);
@@ -248,46 +250,61 @@ function TractorOrdersPanelGeneric({
     setShowDialog("modify");
   }, []);
 
-  // Scroll the newly modified order into view once it appears after refetch,
-  // hold the highlight, then smoothly fade it out before clearing.
+  // Bounded wait when a replacement order takes longer to arrive after refetch.
   useEffect(() => {
-    if (!highlightedOrderHash) return;
+    if (!pendingHighlightHash) return;
+    const waitTimer = setTimeout(() => {
+      setPendingHighlightHash((current) => (current === pendingHighlightHash ? null : current));
+    }, HIGHLIGHT_WAIT_TIMEOUT_MS);
+    return () => clearTimeout(waitTimer);
+  }, [pendingHighlightHash]);
 
-    const targetEl = orderCardRefs.current.get(highlightedOrderHash);
-    if (targetEl && pendingScrollHashRef.current === highlightedOrderHash) {
-      pendingScrollHashRef.current = null;
-      requestAnimationFrame(() => {
-        if (typeof targetEl.scrollIntoView === "function") {
-          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      });
-    }
+  // Promote pending highlight to active once the replacement card is actually mounted.
+  useEffect(() => {
+    if (!pendingHighlightHash || loading || error) return;
+    const isOrderPresent = unifiedOrders.some(
+      (order) => order.requisition.requisition.blueprintHash.toLowerCase() === pendingHighlightHash,
+    );
+    if (!isOrderPresent || !orderCardRefs.current.has(pendingHighlightHash)) return;
+    setActiveHighlight({ hash: pendingHighlightHash, fading: false });
+    setPendingHighlightHash(null);
+  }, [pendingHighlightHash, unifiedOrders, loading, error]);
 
-    setHighlightFading(false);
+  // Scroll the newly modified order into view once, hold the highlight, then fade it out.
+  // Intentionally decoupled from `unifiedOrders` so background refetches never restart timers.
+  const activeHighlightHash = activeHighlight?.hash ?? null;
+  useEffect(() => {
+    if (!activeHighlightHash) return;
+
+    const rafId = requestAnimationFrame(() => {
+      const targetEl = orderCardRefs.current.get(activeHighlightHash);
+      if (targetEl && typeof targetEl.scrollIntoView === "function") {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+
     const fadeTimer = setTimeout(() => {
-      setHighlightFading(true);
-    }, 3_800);
+      setActiveHighlight((current) =>
+        current && current.hash === activeHighlightHash ? { ...current, fading: true } : current,
+      );
+    }, HIGHLIGHT_HOLD_MS);
 
     const clearTimer = setTimeout(() => {
-      setHighlightedOrderHash((current) => (current === highlightedOrderHash ? null : current));
-      setHighlightFading(false);
-      if (pendingScrollHashRef.current === highlightedOrderHash) {
-        pendingScrollHashRef.current = null;
-      }
-    }, 5_000);
+      setActiveHighlight((current) => (current?.hash === activeHighlightHash ? null : current));
+    }, HIGHLIGHT_DURATION_MS);
 
     return () => {
+      cancelAnimationFrame(rafId);
       clearTimeout(fadeTimer);
       clearTimeout(clearTimer);
     };
-  }, [highlightedOrderHash, unifiedOrders]);
+  }, [activeHighlightHash]);
 
   const highlightModifiedOrder = useCallback((newBlueprintHash?: `0x${string}`) => {
     if (!newBlueprintHash) return;
     const normalized = newBlueprintHash.toLowerCase();
-    pendingScrollHashRef.current = normalized;
-    setHighlightFading(false);
-    setHighlightedOrderHash(normalized);
+    setActiveHighlight(null);
+    setPendingHighlightHash(normalized);
   }, []);
 
   if (!address) {
@@ -298,107 +315,96 @@ function TractorOrdersPanelGeneric({
     );
   }
 
+  let bodyContent: React.ReactNode;
   if (loading) {
-    return (
+    bodyContent = (
       <EmptyContainer>
         <div className="pinto-body-light text-pinto-light">Loading Tractor Orders...</div>
         <Skeleton className="h-6 w-48" />
       </EmptyContainer>
     );
-  }
-
-  if (error) {
-    return (
+  } else if (error) {
+    bodyContent = (
       <EmptyContainer>
         <div className="pinto-h4 text-pinto-red-2">Error Loading Tractor Orders</div>
       </EmptyContainer>
     );
-  }
+  } else if (!unifiedOrders.length) {
+    bodyContent = <EmptyTable type="tractor" onTractorClick={onCreateOrder} />;
+  } else {
+    bodyContent = (
+      <div className="flex flex-col gap-4 w-full">
+        {/* Filter and Sort Controls (if enabled) */}
+        {/* Orders List */}
+        {unifiedOrders.map((order, index) => {
+          const badge = getOrderTypeBadge(order.type);
+          const orderHashLower = order.requisition.requisition.blueprintHash.toLowerCase();
+          const isHighlighted = activeHighlight?.hash === orderHashLower;
+          const isHighlightFading = isHighlighted && Boolean(activeHighlight?.fading);
 
-  if (!unifiedOrders.length) {
-    return <EmptyTable type="tractor" onTractorClick={onCreateOrder} />;
+          return (
+            <div
+              key={`order-${order.id}-${index}`}
+              ref={(el) => {
+                if (el) {
+                  orderCardRefs.current.set(orderHashLower, el);
+                } else {
+                  orderCardRefs.current.delete(orderHashLower);
+                }
+              }}
+              data-highlighted-order={isHighlighted ? "true" : undefined}
+              className="relative"
+            >
+              {/* Order type badge */}
+              {orderTypes.length > 1 && (
+                <div className="absolute -top-2 left-4 z-10">
+                  <div className={`px-2 py-1 rounded-md text-xs font-medium border ${badge.className}`}>
+                    <span className="mr-1">{badge.icon}</span>
+                    {badge.label}
+                  </div>
+                </div>
+              )}
+
+              <div className={cn(orderTypes.length > 1 && "mt-3")}>
+                {isSowOrder(order) && (
+                  <FarmerTractorSowOrderCard
+                    req={order.requisition}
+                    executions={order.executions}
+                    getStrategyProps={getStrategyProps}
+                    onOrderClick={() => handleOrderClick(order)}
+                    onModifyClick={() => handleModifyClick(order)}
+                    onCancelClick={(_, e) => handleCancelOrder(order, e)}
+                    isSubmitting={submitting}
+                    isConfirming={isConfirming}
+                    isHighlighted={isHighlighted}
+                    isHighlightFading={isHighlightFading}
+                  />
+                )}
+
+                {isConvertUpOrder(order) && (
+                  <FarmerTractorConvertUpOrderCard
+                    req={order.requisition}
+                    getStrategyProps={getStrategyProps}
+                    onOrderClick={() => handleOrderClick(order)}
+                    onModifyClick={() => handleModifyClick(order)}
+                    onCancelClick={(_, e) => handleCancelOrder(order, e)}
+                    isSubmitting={submitting}
+                    isConfirming={isConfirming}
+                    isHighlighted={isHighlighted}
+                    isHighlightFading={isHighlightFading}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-4 w-full">
-      {/* Filter and Sort Controls (if enabled) */}
-      {/* Orders List */}
-      {unifiedOrders.map((order, index) => {
-        const badge = getOrderTypeBadge(order.type);
-        const orderHashLower = order.requisition.requisition.blueprintHash.toLowerCase();
-        const isHighlighted = highlightedOrderHash === orderHashLower;
-
-        return (
-          <div
-            key={`order-${order.id}-${index}`}
-            ref={(el) => {
-              if (el) {
-                orderCardRefs.current.set(orderHashLower, el);
-              } else {
-                orderCardRefs.current.delete(orderHashLower);
-              }
-            }}
-            data-highlighted-order={isHighlighted ? "true" : undefined}
-            className="relative"
-          >
-            {/* Order type badge */}
-            {orderTypes.length > 1 && (
-              <div className="absolute -top-2 left-4 z-10">
-                <div className={`px-2 py-1 rounded-md text-xs font-medium border ${badge.className}`}>
-                  <span className="mr-1">{badge.icon}</span>
-                  {badge.label}
-                </div>
-              </div>
-            )}
-
-            <div className={cn("relative rounded-xl", orderTypes.length > 1 && "mt-3")}>
-              {isHighlighted && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      "pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)] transition-opacity duration-[1200ms] ease-out",
-                      highlightFading ? "opacity-0" : "opacity-100",
-                    )}
-                  />
-                  <div
-                    className={cn(
-                      "pointer-events-none absolute -top-2.5 right-4 z-20 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm transition-opacity duration-[1200ms] ease-out",
-                      highlightFading ? "opacity-0" : "opacity-100",
-                    )}
-                  >
-                    Updated
-                  </div>
-                </>
-              )}
-              {isSowOrder(order) && (
-                <FarmerTractorSowOrderCard
-                  req={order.requisition}
-                  executions={order.executions}
-                  getStrategyProps={getStrategyProps}
-                  onOrderClick={() => handleOrderClick(order)}
-                  onModifyClick={() => handleModifyClick(order)}
-                  onCancelClick={(_, e) => handleCancelOrder(order, e)}
-                  isSubmitting={submitting}
-                  isConfirming={isConfirming}
-                />
-              )}
-
-              {isConvertUpOrder(order) && (
-                <FarmerTractorConvertUpOrderCard
-                  req={order.requisition}
-                  getStrategyProps={getStrategyProps}
-                  onOrderClick={() => handleOrderClick(order)}
-                  onModifyClick={() => handleModifyClick(order)}
-                  onCancelClick={(_, e) => handleCancelOrder(order, e)}
-                  isSubmitting={submitting}
-                  isConfirming={isConfirming}
-                />
-              )}
-            </div>
-          </div>
-        );
-      })}
+    <>
+      {bodyContent}
 
       {/* Review Dialog */}
       {selectedOrder && (selectedOrder.requisition as any).decodedData && (
@@ -465,7 +471,7 @@ function TractorOrdersPanelGeneric({
           )}
         </>
       )}
-    </div>
+    </>
   );
 }
 

@@ -1,11 +1,94 @@
 import { Col, Row } from "@/components/Container";
 import { Button } from "@/components/ui/Button";
+import { diamondABI } from "@/constants/abi/diamondABI";
 import { getExplorerLink } from "@/utils/chain";
 import { cn } from "@/utils/utils";
 import { ArrowRightIcon, CheckCircledIcon, ExternalLinkIcon } from "@radix-ui/react-icons";
 import { useEffect, useRef, useState } from "react";
+import { type Log, parseEventLogs } from "viem";
 
 export const MODIFY_ORDER_AUTO_CLOSE_MS = 3_000;
+
+export interface ExpectedOrderModification {
+  protocolAddress: `0x${string}`;
+  oldBlueprintHash: `0x${string}`;
+  newBlueprintHash: `0x${string}`;
+}
+
+/**
+ * Verifies that a confirmed transaction receipt actually cancelled the original
+ * blueprint and published the signed replacement blueprint on the protocol diamond.
+ * Prevents wallet-cancelled or replaced transactions (which resolve with
+ * status === "success" and zero protocol logs) from showing a false success screen.
+ */
+export function validateOrderModificationReceipt(
+  receipt: { status?: string; logs?: readonly Log[] },
+  expected: ExpectedOrderModification | null,
+): void {
+  if (receipt.status === "reverted") {
+    throw new Error("Order modification transaction reverted onchain");
+  }
+  if (!expected) {
+    throw new Error("Unable to verify order modification receipt. Please refresh and check your orders.");
+  }
+
+  const targetDiamond = expected.protocolAddress.toLowerCase();
+  const oldHash = expected.oldBlueprintHash.toLowerCase();
+  const newHash = expected.newBlueprintHash.toLowerCase();
+  const logs = [...(receipt.logs ?? [])];
+
+  const cancelledOld = parseEventLogs({
+    abi: diamondABI,
+    eventName: "CancelBlueprint",
+    logs,
+  }).some(
+    (event) => event.address.toLowerCase() === targetDiamond && event.args.blueprintHash.toLowerCase() === oldHash,
+  );
+
+  const publishedNew = parseEventLogs({
+    abi: diamondABI,
+    eventName: "PublishRequisition",
+    logs,
+  }).some(
+    (event) =>
+      event.address.toLowerCase() === targetDiamond && event.args.requisition.blueprintHash.toLowerCase() === newHash,
+  );
+
+  if (!cancelledOld || !publishedNew) {
+    throw new Error(
+      "Transaction confirmed without replacing your order. Please refresh and check your orders before retrying.",
+    );
+  }
+}
+
+/**
+ * Renders the aligned green outline ring and "Updated" pill directly over a
+ * modified order's bordered <Card>, fading smoothly out on completion.
+ */
+export function OrderCardHighlightOverlay({ fading }: { fading: boolean }) {
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        data-order-highlight-ring="true"
+        data-fading={fading ? "true" : "false"}
+        className={cn(
+          "pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)] transition-opacity duration-[1200ms] ease-out",
+          fading ? "opacity-0" : "opacity-100",
+        )}
+      />
+      <div
+        data-order-highlight-badge="true"
+        className={cn(
+          "pointer-events-none absolute -top-2.5 right-4 z-20 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm transition-opacity duration-[1200ms] ease-out",
+          fading ? "opacity-0" : "opacity-100",
+        )}
+      >
+        Updated
+      </div>
+    </>
+  );
+}
 
 interface OrderModificationStepperProps {
   isSigned: boolean;

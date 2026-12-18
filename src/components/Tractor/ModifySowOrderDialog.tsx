@@ -53,7 +53,12 @@ import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { SowOrderV0TokenStrategyDialog } from "../SowOrderDialog";
-import { OrderModificationStepper, OrderModificationSuccessState } from "./OrderModificationSuccessState";
+import {
+  type ExpectedOrderModification,
+  OrderModificationStepper,
+  OrderModificationSuccessState,
+  validateOrderModificationReceipt,
+} from "./OrderModificationSuccessState";
 import { SowOrderEstimatedTipPaid } from "./Sow/SowOrderEstimatedTipPaid";
 import {
   SowOrderEntryFormParametersSummary,
@@ -647,7 +652,7 @@ interface ModifyTractorOrderReviewDialogProps {
   currentReferralCode: string;
 }
 
-function ModifyTractorOrderReviewDialog({
+export function ModifyTractorOrderReviewDialog({
   open,
   onOpenChange,
   onSuccess,
@@ -669,24 +674,37 @@ function ModifyTractorOrderReviewDialog({
     newBlueprintHash?: `0x${string}`;
   } | null>(null);
   const closedAfterSuccessRef = useRef(false);
-  const submittedBlueprintHashRef = useRef<`0x${string}` | undefined>(undefined);
+  const pendingModificationRef = useRef<ExpectedOrderModification | null>(null);
+  const loadingToastIdRef = useRef<string | number | undefined>(undefined);
+
+  const dismissLoadingToast = useCallback(() => {
+    if (loadingToastIdRef.current !== undefined) {
+      toast.dismiss(loadingToastIdRef.current);
+      loadingToastIdRef.current = undefined;
+    }
+  }, []);
 
   const finishAndClose = useCallback(() => {
     if (closedAfterSuccessRef.current) return;
     closedAfterSuccessRef.current = true;
-    const nextHash = confirmedModification?.newBlueprintHash ?? submittedBlueprintHashRef.current;
+    const nextHash = confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
+    pendingModificationRef.current = null;
+    dismissLoadingToast();
     onOpenChange(false);
     onSuccess?.(nextHash);
-  }, [confirmedModification?.newBlueprintHash, onOpenChange, onSuccess]);
+  }, [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess]);
 
   useEffect(() => {
     if (!open) {
       setConfirmedModification(null);
       setSubmittedChainId(undefined);
-      submittedBlueprintHashRef.current = undefined;
+      pendingModificationRef.current = null;
       closedAfterSuccessRef.current = false;
+      dismissLoadingToast();
     }
-  }, [open]);
+  }, [open, dismissLoadingToast]);
+
+  useEffect(() => dismissLoadingToast, [dismissLoadingToast]);
 
   const valueDiffs = useMemo(
     () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps, currentReferralCode)),
@@ -702,17 +720,23 @@ function ModifyTractorOrderReviewDialog({
     successMessage: "Order modified successfully",
     errorMessage: "Failed to modify order",
     validateReceipt: (receipt) => {
-      if (receipt.status === "reverted") {
-        throw new Error("Order modification transaction reverted onchain");
-      }
+      validateOrderModificationReceipt(receipt, pendingModificationRef.current);
+    },
+    onError: () => {
+      pendingModificationRef.current = null;
+      dismissLoadingToast();
+      return false;
     },
     successCallback: (receipt) => {
+      const nextHash = pendingModificationRef.current?.newBlueprintHash;
+      pendingModificationRef.current = null;
+      dismissLoadingToast();
       // Invalidate tractor-related queries immediately so the list updates in the background
       void refreshTractorOrders(queryClient);
       setConfirmedModification({
         txHash: receipt?.transactionHash,
         chainId: submittedChainId ?? chainId,
-        newBlueprintHash: submittedBlueprintHashRef.current,
+        newBlueprintHash: nextHash,
       });
     },
   });
@@ -741,11 +765,17 @@ function ModifyTractorOrderReviewDialog({
       return;
     }
 
+    let reachedWrite = false;
     try {
       setSubmittedChainId(chainId);
-      submittedBlueprintHashRef.current = signedRequisition.blueprintHash;
+      pendingModificationRef.current = {
+        protocolAddress,
+        oldBlueprintHash: existingOrder.requisition.blueprintHash,
+        newBlueprintHash: signedRequisition.blueprintHash,
+      };
       setSubmitting(true);
-      toast.loading("Confirming order modification onchain...");
+      dismissLoadingToast();
+      loadingToastIdRef.current = toast.loading("Submitting order modification...");
 
       const prevRequisition = prepareRequisitionForTxn(existingOrder.requisition);
       const preparedRequisition = prepareRequisitionForTxn(signedRequisition);
@@ -767,16 +797,23 @@ function ModifyTractorOrderReviewDialog({
       ];
 
       // Execute the farm transaction (useTransaction handles onchain confirmation & success state)
+      reachedWrite = true;
       await writeWithEstimateGas({
         address: protocolAddress,
         abi: diamondABI,
         functionName: "farm",
         args: [farmCalls],
       });
+      if (loadingToastIdRef.current !== undefined) {
+        toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
+      }
     } catch (error) {
       console.error("Error modifying order:", error);
-      toast.dismiss();
-      toast.error("Failed to modify order");
+      pendingModificationRef.current = null;
+      dismissLoadingToast();
+      if (!reachedWrite) {
+        toast.error("Failed to modify order");
+      }
       setSubmitting(false);
     }
   };
@@ -786,8 +823,10 @@ function ModifyTractorOrderReviewDialog({
       finishAndClose();
       return;
     }
-    if (!nextOpen && isBusy) {
-      return;
+    if (!nextOpen) {
+      pendingModificationRef.current = null;
+      dismissLoadingToast();
+      setSubmitting(false);
     }
     onOpenChange(nextOpen);
   };
@@ -859,10 +898,9 @@ function ModifyTractorOrderReviewDialog({
                     size="xl"
                     rounded="full"
                     onClick={() => handleDialogOpenChange(false)}
-                    disabled={isBusy}
                     className="flex-1 mr-2"
                   >
-                    Cancel
+                    {isConfirming ? "Close" : "Cancel"}
                   </Button>
                   {!signedRequisition ? (
                     <Button
