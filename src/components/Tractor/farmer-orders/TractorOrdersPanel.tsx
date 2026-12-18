@@ -69,6 +69,7 @@ function TractorOrdersPanelGeneric({
   const [showDialog, setShowDialog] = useState<"review" | "modify" | undefined>(undefined);
   const [rawBlueprintCall, setRawBlueprintCall] = useState<`0x${string}` | null>(null);
   const [highlightedOrderHash, setHighlightedOrderHash] = useState<string | null>(null);
+  const [highlightFading, setHighlightFading] = useState(false);
   const pendingScrollHashRef = useRef<string | null>(null);
   const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -248,7 +249,7 @@ function TractorOrdersPanelGeneric({
   }, []);
 
   // Scroll the newly modified order into view once it appears after refetch,
-  // and clear the highlight after a few seconds.
+  // hold the highlight, then smoothly fade it out before clearing.
   useEffect(() => {
     if (!highlightedOrderHash) return;
 
@@ -262,20 +263,30 @@ function TractorOrdersPanelGeneric({
       });
     }
 
-    const timer = setTimeout(() => {
+    setHighlightFading(false);
+    const fadeTimer = setTimeout(() => {
+      setHighlightFading(true);
+    }, 3_800);
+
+    const clearTimer = setTimeout(() => {
       setHighlightedOrderHash((current) => (current === highlightedOrderHash ? null : current));
+      setHighlightFading(false);
       if (pendingScrollHashRef.current === highlightedOrderHash) {
         pendingScrollHashRef.current = null;
       }
     }, 5_000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(clearTimer);
+    };
   }, [highlightedOrderHash, unifiedOrders]);
 
   const highlightModifiedOrder = useCallback((newBlueprintHash?: `0x${string}`) => {
     if (!newBlueprintHash) return;
     const normalized = newBlueprintHash.toLowerCase();
     pendingScrollHashRef.current = normalized;
+    setHighlightFading(false);
     setHighlightedOrderHash(normalized);
   }, []);
 
@@ -328,16 +339,8 @@ function TractorOrdersPanelGeneric({
               }
             }}
             data-highlighted-order={isHighlighted ? "true" : undefined}
-            className={cn(
-              "relative rounded-[1rem] transition-all duration-500",
-              isHighlighted && "ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)]",
-            )}
+            className="relative"
           >
-            {isHighlighted && (
-              <div className="absolute -top-2.5 right-4 z-10 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm">
-                Updated
-              </div>
-            )}
             {/* Order type badge */}
             {orderTypes.length > 1 && (
               <div className="absolute -top-2 left-4 z-10">
@@ -348,7 +351,26 @@ function TractorOrdersPanelGeneric({
               </div>
             )}
 
-            <div className={orderTypes.length > 1 ? "pt-3" : ""}>
+            <div className={cn("relative rounded-xl", orderTypes.length > 1 && "mt-3")}>
+              {isHighlighted && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "pointer-events-none absolute inset-0 z-10 rounded-xl ring-2 ring-pinto-green-4 shadow-[0_0_24px_rgba(36,102,69,0.22)] transition-opacity duration-[1200ms] ease-out",
+                      highlightFading ? "opacity-0" : "opacity-100",
+                    )}
+                  />
+                  <div
+                    className={cn(
+                      "pointer-events-none absolute -top-2.5 right-4 z-20 px-2.5 py-0.5 rounded-full bg-pinto-green-4 text-white text-xs font-medium shadow-sm transition-opacity duration-[1200ms] ease-out",
+                      highlightFading ? "opacity-0" : "opacity-100",
+                    )}
+                  >
+                    Updated
+                  </div>
+                </>
+              )}
               {isSowOrder(order) && (
                 <FarmerTractorSowOrderCard
                   req={order.requisition}
