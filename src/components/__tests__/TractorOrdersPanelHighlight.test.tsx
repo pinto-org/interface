@@ -92,8 +92,8 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("@wagmi/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@wagmi/core")>();
+vi.mock("viem/actions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem/actions")>();
   return {
     ...actual,
     waitForTransactionReceipt: () =>
@@ -108,7 +108,6 @@ vi.mock("@wagmi/core", async (importOriginal) => {
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: USER_ADDRESS }),
   useChainId: () => 8453,
-  useConfig: () => ({}),
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -424,17 +423,20 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     if (!modifyBtn) throw new Error("Expected Modify button");
     act(() => modifyBtn.click());
 
-    // Hand off pending modification (e.g. Back clicked in ConvertUp) -> immediately closes Modify dialog
+    // Hand off pending modification in background (e.g. Back clicked in ConvertUp) -> immediately closes Modify dialog
     act(() => {
-      panelFixture.latestOnTrackPending?.({
-        txHash: originalTxHash,
-        chainId: 8453,
-        protocolAddress,
-        oldBlueprintHash: OLD_HASH,
-        newBlueprintHash: NEW_HASH,
-        orderType: "sow",
-        loadingToastId: "toast-bg-1",
-      });
+      trackPendingOrderModification(
+        {
+          txHash: originalTxHash,
+          chainId: 8453,
+          protocolAddress,
+          oldBlueprintHash: OLD_HASH,
+          newBlueprintHash: NEW_HASH,
+          orderType: "sow",
+          loadingToastId: "toast-bg-1",
+        },
+        { config: { getClient: () => ({}) } as never, queryClient, inBackground: true },
+      );
     });
 
     // Matching Modify dialog is closed immediately without requiring outer onOpenChange
@@ -506,15 +508,18 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     act(() => modifyBtn.click());
 
     act(() => {
-      panelFixture.latestOnTrackPending?.({
-        txHash: `0x${"ef".repeat(32)}`,
-        chainId: 8453,
-        protocolAddress,
-        oldBlueprintHash: OLD_HASH,
-        newBlueprintHash: NEW_HASH,
-        orderType: "sow",
-        loadingToastId: "toast-retry-1",
-      });
+      trackPendingOrderModification(
+        {
+          txHash: `0x${"ef".repeat(32)}`,
+          chainId: 8453,
+          protocolAddress,
+          oldBlueprintHash: OLD_HASH,
+          newBlueprintHash: NEW_HASH,
+          orderType: "sow",
+          loadingToastId: "toast-retry-1",
+        },
+        { config: { getClient: () => ({}) } as never, queryClient, inBackground: true },
+      );
     });
 
     // First attempt hits transient RPC timeout -> order stays locked and toast is NOT prematurely dismissed
@@ -578,7 +583,7 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
           newBlueprintHash: NEW_HASH,
           orderType: "sow",
         },
-        { config: {} as never, queryClient },
+        { config: { getClient: () => ({}) } as never, queryClient, inBackground: true },
       );
     });
 
@@ -586,7 +591,7 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     expect(container.querySelector('[data-testid="mock-modify-sow-dialog"]')).toBeNull();
   });
 
-  test("dismisses scoped loading toast even if confirmation fails while My Orders panel is unmounted", async () => {
+  test("dismisses scoped loading toast even if confirmation reverts while My Orders panel is unmounted", async () => {
     const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
     renderPanel();
 
@@ -595,27 +600,34 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     act(() => modifyBtn.click());
 
     act(() => {
-      panelFixture.latestOnTrackPending?.({
-        txHash: `0x${"ee".repeat(32)}`,
-        chainId: 8453,
-        protocolAddress,
-        oldBlueprintHash: OLD_HASH,
-        newBlueprintHash: NEW_HASH,
-        orderType: "sow",
-        loadingToastId: "toast-unmounted-1",
-      });
+      trackPendingOrderModification(
+        {
+          txHash: `0x${"ee".repeat(32)}`,
+          chainId: 8453,
+          protocolAddress,
+          oldBlueprintHash: OLD_HASH,
+          newBlueprintHash: NEW_HASH,
+          orderType: "sow",
+          loadingToastId: "toast-unmounted-1",
+        },
+        { config: { getClient: () => ({}) } as never, queryClient, inBackground: true },
+      );
     });
 
     // User switches away from My Orders tab -> panel unmounts completely
     act(() => root.unmount());
 
-    // Transaction reverts while unmounted -> loading toast is still dismissed and error toast is shown
+    // Transaction reverts structurally (receipt.status === "reverted") while unmounted
     await act(async () => {
-      panelFixture.waitForReceiptDeferred?.reject(new Error("Transaction reverted"));
+      panelFixture.waitForReceiptDeferred?.resolve({
+        status: "reverted",
+        transactionHash: `0x${"ee".repeat(32)}`,
+        logs: [],
+      });
       await Promise.resolve();
     });
 
     expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-unmounted-1");
-    expect(panelFixture.toastError).toHaveBeenCalledWith("Transaction reverted");
+    expect(panelFixture.toastError).toHaveBeenCalledWith("Order modification transaction reverted onchain");
   });
 });

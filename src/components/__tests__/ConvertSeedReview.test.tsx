@@ -24,6 +24,7 @@ const qaClient = vi.hoisted(() => ({ getBlock: vi.fn().mockResolvedValue({ numbe
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x0000000000000000000000000000000000000001" }),
   useChainId: () => 1337,
+  useConfig: () => ({ getClient: () => qaClient }),
   usePublicClient: () => qaClient,
 }));
 vi.mock("@/lib/Tractor", async (importOriginal) => ({

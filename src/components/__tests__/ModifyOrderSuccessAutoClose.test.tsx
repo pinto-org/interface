@@ -29,17 +29,14 @@ const fixture = vi.hoisted(() => ({
   setSubmitting: vi.fn(),
   submitting: false,
   isConfirming: false,
+  waitForReceiptDeferred: undefined as
+    | {
+        resolve: (receipt: { status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }) => void;
+        reject: (err: Error) => void;
+      }
+    | undefined,
   txOptions: {} as {
-    validateReceipt?: (receipt: {
-      status: "success" | "reverted";
-      transactionHash: `0x${string}`;
-      logs?: Log[];
-    }) => void;
-    successCallback?: (receipt?: {
-      status: "success" | "reverted";
-      transactionHash: `0x${string}`;
-      logs?: Log[];
-    }) => void;
+    skipReceiptTracking?: boolean;
     onError?: (error: unknown) => boolean | undefined;
   },
   existingRequisition: {
@@ -83,10 +80,23 @@ vi.mock("sonner", () => ({
   },
 }));
 
+vi.mock("viem/actions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem/actions")>();
+  return {
+    ...actual,
+    waitForTransactionReceipt: () =>
+      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }>(
+        (resolve, reject) => {
+          fixture.waitForReceiptDeferred = { resolve, reject };
+        },
+      ),
+  };
+});
+
 vi.mock("wagmi", () => ({
   useAccount: () => ({ address: "0x0000000000000000000000000000000000000001" }),
   useChainId: () => 8453,
-  useWaitForTransactionReceipt: () => ({ isSuccess: false, data: undefined, error: null }),
+  useConfig: () => ({ getClient: () => ({}) }),
 }));
 
 vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
@@ -316,6 +326,7 @@ beforeEach(() => {
   fixture.setSubmitting.mockReset();
   fixture.submitting = false;
   fixture.isConfirming = false;
+  fixture.waitForReceiptDeferred = undefined;
   fixture.toastSuccess.mockReset();
   fixture.toastError.mockReset();
   fixture.toastLoading.mockReset().mockReturnValue("loading-toast-1");
@@ -470,35 +481,21 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     });
 
     expect(fixture.writeWithEstimateGas).toHaveBeenCalledOnce();
+    expect(fixture.txOptions.skipReceiptTracking).toBe(true);
     expect(fixture.toastLoading).toHaveBeenNthCalledWith(1, "Submitting order modification...");
     expect(fixture.toastLoading).toHaveBeenNthCalledWith(2, "Confirming order modification onchain...", {
       id: "loading-toast-1",
     });
     expect(fixture.toastSuccess).not.toHaveBeenCalled();
 
-    // Wallet-cancelled replacement receipt (status success, no logs) MUST throw
-    expect(() =>
-      fixture.txOptions.validateReceipt?.({
-        status: "success",
-        transactionHash: `0x${"cc".repeat(32)}`,
-        logs: [],
-      }),
-    ).toThrow(/without replacing your order/i);
-
-    // Matching CancelBlueprint(OLD) + PublishRequisition(NEW) receipt passes validation
-    expect(() =>
-      fixture.txOptions.validateReceipt?.({
+    // Matching CancelBlueprint(OLD) + PublishRequisition(NEW) receipt confirms through single-owner tracker
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
         status: "success",
         transactionHash: `0x${"dd".repeat(32)}`,
         logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
-      }),
-    ).not.toThrow();
-
-    act(() => {
-      fixture.txOptions.successCallback?.({
-        status: "success",
-        transactionHash: `0x${"dd".repeat(32)}`,
       });
+      await Promise.resolve();
     });
 
     expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
@@ -511,6 +508,48 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
+  });
+
+  test("rejects a wallet-cancelled empty-log replacement receipt without showing success screen", async () => {
+    const onOpenChange = vi.fn();
+    const onSuccess = vi.fn();
+
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ModifyConvertUpOrderReviewDialog
+            open={true}
+            onOpenChange={onOpenChange}
+            onSuccess={onSuccess}
+            existingOrder={existingConvertUpOrder}
+            orderData={updatedConvertUpOrderData}
+            encodedData="0x"
+            operatorPasteInstrs={[]}
+            blueprint={fixture.signedRequisition.blueprint}
+            getStrategyProps={getStrategyProps}
+          />
+        </QueryClientProvider>,
+      );
+    });
+
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Step 2 of 2: Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Step 2 of 2: Modify Order button");
+    await act(async () => modifyBtn.click());
+
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
+        status: "success",
+        transactionHash: `0x${"cc".repeat(32)}`,
+        logs: [],
+      });
+      await Promise.resolve();
+    });
+
+    expect(container.textContent).not.toContain("Order Modified Onchain");
+    expect(fixture.toastError).toHaveBeenCalledWith(expect.stringMatching(/without replacing your order/i));
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   test("wallet rejection dismisses only the scoped loading toast and does not clobber useTransaction error toast", async () => {
@@ -583,41 +622,31 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
       modifyBtn.click();
     });
 
-    // Enter confirming state and click Close while still mounted (open=false)
-    fixture.isConfirming = true;
-    renderReview(true);
+    // Enter confirming state (already confirming via single-owner tracker) and click Close while mounted
     const closeBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Close");
     if (!closeBtn) throw new Error("Expected Close button while confirming");
     expect(closeBtn.disabled).toBe(false);
     act(() => closeBtn.click());
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
-    // Re-render with open=false while tx is still confirming in the background
+    // Re-render with open=false while tx is still confirming
     renderReview(false);
 
-    // Receipt arrives while review modal is closed -> validation still succeeds and completes parent close + highlight
-    expect(() =>
-      fixture.txOptions.validateReceipt?.({
+    // Receipt arrives while review modal is closed -> completes parent close + highlight
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
         status: "success",
         transactionHash: `0x${"dd".repeat(32)}`,
         logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
-      }),
-    ).not.toThrow();
-
-    act(() => {
-      fixture.txOptions.successCallback?.({
-        status: "success",
-        transactionHash: `0x${"dd".repeat(32)}`,
       });
+      await Promise.resolve();
     });
 
     expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
     expect(onSuccess).toHaveBeenCalledWith(NEW_BLUEPRINT_HASH);
   });
 
-  test("preserves submitted parameters if draft changes while pending and hands off tracking on unmount", async () => {
-    const onTrackPendingModification = vi.fn();
-
+  test("preserves submitted parameters if draft changes while pending and keeps tracking in background on unmount", async () => {
     const renderReview = (open: boolean, orderData: typeof updatedConvertUpOrderData) =>
       act(() => {
         root.render(
@@ -626,7 +655,6 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
               open={open}
               onOpenChange={vi.fn()}
               onSuccess={vi.fn()}
-              onTrackPendingModification={onTrackPendingModification}
               existingOrder={existingConvertUpOrder}
               orderData={orderData}
               encodedData="0x"
@@ -649,7 +677,6 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     });
 
     // Close review, change draft tip from 6 -> 99 while confirming, then reopen review
-    fixture.isConfirming = true;
     renderReview(false, { ...(updatedConvertUpOrderData as object), operatorTip: "99" } as never);
     renderReview(true, { ...(updatedConvertUpOrderData as object), operatorTip: "99" } as never);
 
@@ -657,21 +684,21 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
     expect(container.textContent).toContain("Operator Tip26");
     expect(container.textContent).not.toContain("99");
 
-    // Unmount review (e.g. user closed parent Modify dialog or clicked Back) -> hands off to panel tracker
+    // Unmount review (e.g. user closed parent Modify dialog or clicked Back) -> marks background without dismissing toast
     act(() => root.unmount());
-    expect(onTrackPendingModification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        txHash: `0x${"aa".repeat(32)}`,
-        chainId: 8453,
-        protocolAddress: PROTOCOL_ADDRESS,
-        oldBlueprintHash: OLD_BLUEPRINT_HASH,
-        newBlueprintHash: NEW_BLUEPRINT_HASH,
-        orderType: "convertUp",
-        loadingToastId: "loading-toast-1",
-      }),
-    );
-    // Loading toast ownership moved to tracker, so unmount must not prematurely dismiss it
     expect(fixture.toastDismiss).not.toHaveBeenCalledWith("loading-toast-1");
+
+    // Receipt arrives after unmount -> single-owner tracker still validates, dismisses scoped toast, and refreshes!
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
+        status: "success",
+        transactionHash: `0x${"dd".repeat(32)}`,
+        logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
+      });
+      await Promise.resolve();
+    });
+    expect(fixture.toastDismiss).toHaveBeenCalledWith("loading-toast-1");
+    expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();
   });
 
   test("clicking Done closes both dialogs immediately without firing onSuccess twice", async () => {
@@ -697,11 +724,19 @@ describe("ModifyConvertUpOrderReviewDialog on-chain confirmation & auto-close", 
       );
     });
 
-    act(() => {
-      fixture.txOptions.successCallback?.({
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify Order"),
+    );
+    if (!modifyBtn) throw new Error("Expected Modify Order button");
+    await act(async () => modifyBtn.click());
+
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
         status: "success",
         transactionHash: `0x${"ee".repeat(32)}`,
+        logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
       });
+      await Promise.resolve();
     });
 
     const doneBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Done");
@@ -755,34 +790,19 @@ describe("ModifyTractorOrderReviewDialog (Sow) on-chain confirmation & auto-clos
     });
 
     expect(fixture.writeWithEstimateGas).toHaveBeenCalledOnce();
+    expect(fixture.txOptions.skipReceiptTracking).toBe(true);
     expect(fixture.toastLoading).toHaveBeenNthCalledWith(1, "Submitting order modification...");
     expect(fixture.toastLoading).toHaveBeenNthCalledWith(2, "Confirming order modification onchain...", {
       id: "loading-toast-1",
     });
 
-    // Empty-log replacement receipt must throw
-    expect(() =>
-      fixture.txOptions.validateReceipt?.({
-        status: "success",
-        transactionHash: `0x${"cc".repeat(32)}`,
-        logs: [],
-      }),
-    ).toThrow(/without replacing your order/i);
-
-    // Matching logs pass
-    expect(() =>
-      fixture.txOptions.validateReceipt?.({
+    await act(async () => {
+      fixture.waitForReceiptDeferred?.resolve({
         status: "success",
         transactionHash: `0x${"dd".repeat(32)}`,
         logs: [makeCancelBlueprintLog(OLD_BLUEPRINT_HASH), makePublishRequisitionLog(NEW_BLUEPRINT_HASH)],
-      }),
-    ).not.toThrow();
-
-    act(() => {
-      fixture.txOptions.successCallback?.({
-        status: "success",
-        transactionHash: `0x${"dd".repeat(32)}`,
       });
+      await Promise.resolve();
     });
 
     expect(fixture.refreshTractorOrders).toHaveBeenCalledOnce();

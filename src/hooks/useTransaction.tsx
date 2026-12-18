@@ -34,6 +34,8 @@ export interface UseTransactionParams {
   validateReceipt?: (receipt: NonNullable<TxnReceipt>) => void;
   /** Optional scoped toast dismissal callback to avoid dismissing unrelated toasts globally. */
   dismissLoadingToast?: () => void;
+  /** Skip internal receipt polling when an external single-owner tracker watches the tx hash. */
+  skipReceiptTracking?: boolean;
   /**
    * message to be shown on error. Overrides the error message from the error returned txn submissions.
    * If this is not provided, the error message from the error returned txn submissions will be used.
@@ -92,6 +94,7 @@ export default function useTransaction({
   confirmationChainId,
   validateReceipt,
   dismissLoadingToast,
+  skipReceiptTracking,
   errorMessage,
   successMessage,
   token,
@@ -140,7 +143,7 @@ export default function useTransaction({
   });
 
   const receipt = useWaitForTransactionReceipt({
-    hash,
+    hash: skipReceiptTracking ? undefined : hash,
     chainId: confirmationChainId ?? chainId,
     // 2 confirmation on production networks
     confirmations: getIsProdNetwork(confirmationChainId ?? chainId) ? 2 : 1,

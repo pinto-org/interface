@@ -22,7 +22,13 @@ import { LOW_STALK_DEPOSIT_MODES_TO_LABELS, LowStalkDepositsMode, prepareRequisi
 import { useGetBlueprintHash } from "@/lib/Tractor/blueprint";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { Blueprint, ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
-import { isOrderModificationLocked, reserveOrderModification } from "@/state/tractor/pendingOrderModifications";
+import {
+  isOrderModificationLocked,
+  markOrderModificationBackground,
+  reserveOrderModification,
+  subscribeOrderModificationResult,
+  trackPendingOrderModification,
+} from "@/state/tractor/pendingOrderModifications";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import { formatter } from "@/utils/format";
 import { postSanitizedSanitizedValue, stringEq } from "@/utils/string";
@@ -34,14 +40,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { encodeFunctionData } from "viem";
-import { useAccount, useChainId } from "wagmi";
+import { useAccount, useChainId, useConfig } from "wagmi";
 import { IConvertUpOrderFormContext } from ".";
 import {
-  type ExpectedOrderModification,
   OrderModificationStepper,
   OrderModificationSuccessState,
   type PendingOrderModification,
-  validateOrderModificationReceipt,
 } from "../OrderModificationSuccessState";
 import { useConvertUpV0State } from "../form/schema/convertUp.schema";
 
@@ -66,7 +70,6 @@ interface ModifyConvertUpOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
-  onTrackPendingModification?: (pending: PendingOrderModification) => void;
   existingOrder: ConvertUpOrderbookEntry;
   orderData: NonNullable<ReturnType<typeof useConvertUpV0State>["orderData"]>;
   encodedData: `0x${string}`;
@@ -91,7 +94,6 @@ export default function ModifyConvertUpOrderReviewDialog({
   open,
   onOpenChange,
   onSuccess,
-  onTrackPendingModification,
   existingOrder,
   orderData,
   getStrategyProps,
@@ -99,34 +101,34 @@ export default function ModifyConvertUpOrderReviewDialog({
 }: ModifyConvertUpOrderReviewDialogProps) {
   const { address } = useAccount();
   const chainId = useChainId();
+  const wagmiConfig = useConfig();
   const protocolAddress = useProtocolAddress();
   const queryClient = useQueryClient();
   const farmerOrders = useTractorConvertUpOrderbook({ address });
 
   // Accordion state for advanced fields
   const [accordionValue, setAccordionValue] = useState<string | undefined>(undefined);
-  const [submittedChainId, setSubmittedChainId] = useState<number | undefined>(undefined);
   const [confirmedModification, setConfirmedModification] = useState<{
     txHash?: `0x${string}`;
     chainId: number;
     newBlueprintHash?: `0x${string}`;
   } | null>(null);
+  const [confirmingTxHash, setConfirmingTxHash] = useState<`0x${string}` | null>(null);
   const valueDiffs = useMemo(
     () => getDiffs(getMapping(existingOrder, orderData, getStrategyProps)),
     [existingOrder, orderData, getStrategyProps],
   );
   const [submittedDiffs, setSubmittedDiffs] = useState<typeof valueDiffs | null>(null);
   const closedAfterSuccessRef = useRef(false);
-  const pendingModificationRef = useRef<ExpectedOrderModification | null>(null);
-  const submittedTxRef = useRef<PendingOrderModification | null>(null);
+  const activeTxHashRef = useRef<`0x${string}` | null>(null);
+  const activeNewBlueprintHashRef = useRef<`0x${string}` | undefined>(undefined);
   const awaitingWalletRef = useRef(false);
   const releaseReservationRef = useRef<(() => void) | null>(null);
+  const unsubscribeResultRef = useRef<(() => void) | null>(null);
   const loadingToastIdRef = useRef<string | number | undefined>(undefined);
   const isOpenRef = useRef(open);
   isOpenRef.current = open;
   const isMountedRef = useRef(true);
-  const onTrackPendingModificationRef = useRef(onTrackPendingModification);
-  onTrackPendingModificationRef.current = onTrackPendingModification;
 
   const releaseReservation = useCallback(() => {
     releaseReservationRef.current?.();
@@ -144,11 +146,13 @@ export default function ModifyConvertUpOrderReviewDialog({
     (hashOverride?: `0x${string}`) => {
       if (closedAfterSuccessRef.current) return;
       closedAfterSuccessRef.current = true;
-      const nextHash =
-        hashOverride ?? confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
-      pendingModificationRef.current = null;
-      submittedTxRef.current = null;
+      const nextHash = hashOverride ?? confirmedModification?.newBlueprintHash ?? activeNewBlueprintHashRef.current;
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = null;
       releaseReservation();
+      setConfirmingTxHash(null);
       setSubmittedDiffs(null);
       dismissLoadingToast();
       onOpenChange(false);
@@ -161,56 +165,37 @@ export default function ModifyConvertUpOrderReviewDialog({
     finishAndCloseWithHash();
   }, [finishAndCloseWithHash]);
 
-  // Transaction handling for the cancel + create flow
-  const { writeWithEstimateGas, submitting, isConfirming, setSubmitting } = useTransaction({
-    confirmationChainId: submittedChainId,
+  // Transaction submission (single-owner receipt polling is handled by pendingOrderModifications)
+  const {
+    writeWithEstimateGas,
+    submitting,
+    isConfirming: isWalletPending,
+    setSubmitting,
+  } = useTransaction({
     successMessage: "Order modified successfully",
     errorMessage: "Failed to modify order",
     dismissLoadingToast,
-    validateReceipt: (receipt) => {
-      validateOrderModificationReceipt(receipt, pendingModificationRef.current);
-    },
+    skipReceiptTracking: true,
     onError: () => {
-      pendingModificationRef.current = null;
-      submittedTxRef.current = null;
       awaitingWalletRef.current = false;
       releaseReservation();
       setSubmittedDiffs(null);
       dismissLoadingToast();
       return false;
     },
-    successCallback: (receipt) => {
-      const nextHash = pendingModificationRef.current?.newBlueprintHash;
-      pendingModificationRef.current = null;
-      submittedTxRef.current = null;
-      awaitingWalletRef.current = false;
-      releaseReservation();
-      setSubmittedDiffs(null);
-      dismissLoadingToast();
-      void refreshTractorOrders(queryClient);
-      farmerOrders.refetch();
-      if (!isOpenRef.current) {
-        finishAndCloseWithHash(nextHash);
-        return;
-      }
-      setConfirmedModification({
-        txHash: receipt?.transactionHash,
-        chainId: submittedChainId ?? chainId,
-        newBlueprintHash: nextHash,
-      });
-    },
   });
 
+  const isConfirming = Boolean(confirmingTxHash || isWalletPending);
   const isBusy = Boolean(submitting || isConfirming);
   const displayDiffs = isBusy && submittedDiffs ? submittedDiffs : valueDiffs;
 
   useEffect(() => {
     if (!open && !isBusy) {
       setConfirmedModification(null);
-      setSubmittedChainId(undefined);
+      setConfirmingTxHash(null);
       setSubmittedDiffs(null);
-      pendingModificationRef.current = null;
-      submittedTxRef.current = null;
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
       closedAfterSuccessRef.current = false;
       if (!awaitingWalletRef.current) {
         releaseReservation();
@@ -223,9 +208,12 @@ export default function ModifyConvertUpOrderReviewDialog({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
-      if (submittedTxRef.current && onTrackPendingModificationRef.current) {
-        onTrackPendingModificationRef.current(submittedTxRef.current);
-        submittedTxRef.current = null;
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = null;
+      if (activeTxHashRef.current) {
+        // Transfer dialog ownership to background without creating a second Viem observer
+        markOrderModificationBackground(activeTxHashRef.current);
+        activeTxHashRef.current = null;
         loadingToastIdRef.current = undefined;
         releaseReservation();
         return;
@@ -269,21 +257,16 @@ export default function ModifyConvertUpOrderReviewDialog({
     }
 
     let reachedWrite = false;
-    const expectedModification: ExpectedOrderModification = {
-      protocolAddress,
-      oldBlueprintHash: existingOrder.requisition.blueprintHash,
-      newBlueprintHash: activeSignedRequisition.blueprintHash,
-    };
+    const oldBlueprintHash = existingOrder.requisition.blueprintHash;
+    const newBlueprintHash = activeSignedRequisition.blueprintHash;
     const txChainId = chainId;
     releaseReservation();
-    const release = reserveOrderModification(expectedModification.oldBlueprintHash);
+    const release = reserveOrderModification(oldBlueprintHash);
     releaseReservationRef.current = release;
     awaitingWalletRef.current = true;
     try {
-      setSubmittedChainId(txChainId);
       setSubmittedDiffs(valueDiffs);
-      pendingModificationRef.current = expectedModification;
-      submittedTxRef.current = null;
+      activeNewBlueprintHashRef.current = newBlueprintHash;
       setSubmitting(true);
       dismissLoadingToast();
       loadingToastIdRef.current = toast.loading("Submitting order modification...");
@@ -307,7 +290,6 @@ export default function ModifyConvertUpOrderReviewDialog({
         }),
       ];
 
-      // Execute the farm transaction (useTransaction handles onchain confirmation & success state)
       reachedWrite = true;
       const txHash = await writeWithEstimateGas({
         address: protocolAddress,
@@ -316,42 +298,94 @@ export default function ModifyConvertUpOrderReviewDialog({
         args: [farmCalls],
       });
       awaitingWalletRef.current = false;
-      if (loadingToastIdRef.current !== undefined) {
-        toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
-      }
-      if (txHash) {
-        const pendingTx: PendingOrderModification = {
-          ...expectedModification,
-          txHash,
-          chainId: txChainId,
-          orderType: "convertUp",
-          loadingToastId: loadingToastIdRef.current,
-        };
-        if (!isMountedRef.current && onTrackPendingModificationRef.current) {
-          onTrackPendingModificationRef.current(pendingTx);
-          loadingToastIdRef.current = undefined;
-          release();
-          if (releaseReservationRef.current === release) {
-            releaseReservationRef.current = null;
-          }
-        } else {
-          submittedTxRef.current = pendingTx;
-        }
-      } else {
+      setSubmitting(false);
+
+      if (!txHash) {
         release();
         if (releaseReservationRef.current === release) {
           releaseReservationRef.current = null;
         }
+        setSubmittedDiffs(null);
+        dismissLoadingToast();
+        return;
       }
-    } catch (error) {
-      console.error("Error modifying order:", error);
-      awaitingWalletRef.current = false;
-      pendingModificationRef.current = null;
-      submittedTxRef.current = null;
+
+      if (loadingToastIdRef.current !== undefined) {
+        toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
+      }
+
+      const pendingTx: PendingOrderModification = {
+        protocolAddress,
+        oldBlueprintHash,
+        newBlueprintHash,
+        txHash,
+        chainId: txChainId,
+        orderType: "convertUp",
+        loadingToastId: loadingToastIdRef.current,
+      };
+
+      if (!isMountedRef.current) {
+        loadingToastIdRef.current = undefined;
+        trackPendingOrderModification(pendingTx, {
+          config: wagmiConfig,
+          queryClient,
+          inBackground: true,
+        });
+        release();
+        if (releaseReservationRef.current === release) {
+          releaseReservationRef.current = null;
+        }
+        return;
+      }
+
+      activeTxHashRef.current = txHash;
+      setConfirmingTxHash(txHash);
+      unsubscribeResultRef.current?.();
+      unsubscribeResultRef.current = subscribeOrderModificationResult(txHash, {
+        onConfirmed: (receipt) => {
+          activeTxHashRef.current = null;
+          loadingToastIdRef.current = undefined;
+          setConfirmingTxHash(null);
+          setSubmittedDiffs(null);
+          farmerOrders.refetch();
+          if (!isOpenRef.current) {
+            finishAndCloseWithHash(newBlueprintHash);
+            return;
+          }
+          setConfirmedModification({
+            txHash: receipt.transactionHash ?? txHash,
+            chainId: txChainId,
+            newBlueprintHash,
+          });
+        },
+        onFailed: () => {
+          activeTxHashRef.current = null;
+          loadingToastIdRef.current = undefined;
+          setConfirmingTxHash(null);
+          setSubmittedDiffs(null);
+        },
+      });
+
+      // Single-owner receipt waiter owns the lock + toast from here on
+      trackPendingOrderModification(pendingTx, {
+        config: wagmiConfig,
+        queryClient,
+        inBackground: false,
+      });
       release();
       if (releaseReservationRef.current === release) {
         releaseReservationRef.current = null;
       }
+    } catch (error) {
+      console.error("Error modifying order:", error);
+      awaitingWalletRef.current = false;
+      activeTxHashRef.current = null;
+      activeNewBlueprintHashRef.current = undefined;
+      release();
+      if (releaseReservationRef.current === release) {
+        releaseReservationRef.current = null;
+      }
+      setConfirmingTxHash(null);
       setSubmittedDiffs(null);
       dismissLoadingToast();
       if (!reachedWrite) {
@@ -367,7 +401,7 @@ export default function ModifyConvertUpOrderReviewDialog({
       return;
     }
     if (!nextOpen && !isBusy) {
-      pendingModificationRef.current = null;
+      activeTxHashRef.current = null;
       dismissLoadingToast();
       setSubmitting(false);
     }
