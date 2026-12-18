@@ -185,12 +185,19 @@ function isNotFoundError(error: unknown): boolean {
   return name === "TransactionReceiptNotFoundError" || name === "TransactionNotFoundError";
 }
 
-function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-  // Prevent late rejections from becoming unhandled promise rejections after timeout wins.
-  promise.catch(() => undefined);
+function runWithTimeout<T>(run: () => Promise<T>, getTimeoutMs: () => number, label: string): Promise<T> {
+  let timeoutMs: number;
+  try {
+    timeoutMs = getTimeoutMs();
+  } catch (err) {
+    return Promise.reject(err);
+  }
   if (timeoutMs <= 0) {
     return Promise.reject(new ReceiptPollTimeoutError(`Timed out waiting for ${label}`));
   }
+  const promise = run();
+  // Prevent late rejections from becoming unhandled promise rejections after timeout wins.
+  promise.catch(() => undefined);
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new ReceiptPollTimeoutError(`Timed out waiting for ${label}`));
@@ -206,6 +213,19 @@ function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: st
       },
     );
   });
+}
+
+/**
+ * Fetches the latest block number directly via `client.request` with `dedupe: false`,
+ * bypassing Viem's `withCache("blockNumber." + client.uid)` in-flight promise sharing
+ * so a timed-out `eth_blockNumber` call is never reused by subsequent retries.
+ */
+async function fetchFreshBlockNumber(client: Client): Promise<bigint> {
+  if (typeof client?.request === "function") {
+    const hex = await client.request({ method: "eth_blockNumber" }, { dedupe: false });
+    return BigInt(hex as string);
+  }
+  return getBlockNumber(client, { cacheTime: 0 });
 }
 
 async function sleep(ms: number): Promise<void> {
@@ -247,9 +267,9 @@ async function scanBlocksForReplacementTx(
       : latestBlock;
 
   for (let bn = scanCursor.nextBlock; bn <= chunkEnd; bn += 1n) {
-    const block = await withBoundedTimeout(
-      getBlock(client, { blockNumber: bn, includeTransactions: true }),
-      getCallTimeout(),
+    const block = await runWithTimeout(
+      () => getBlock(client, { blockNumber: bn, includeTransactions: true }),
+      getCallTimeout,
       "block lookup",
     );
     // Advance cursor only after the block lookup succeeded so a transient timeout retries this block.
@@ -297,6 +317,7 @@ async function pollForReceipt(
 
   let currentHash: `0x${string}` = pending.txHash;
   let originalTx: { from: `0x${string}`; nonce: number } | undefined;
+  let firstObservedBlock: bigint | undefined;
   let scanCursor: { nextBlock: bigint } | undefined;
   let consecutiveErrors = 0;
 
@@ -312,9 +333,9 @@ async function pollForReceipt(
     try {
       let receipt: TransactionReceipt | undefined;
       try {
-        receipt = await withBoundedTimeout(
-          getTransactionReceipt(client, { hash: currentHash }),
-          getCallTimeout(),
+        receipt = await runWithTimeout(
+          () => getTransactionReceipt(client, { hash: currentHash }),
+          getCallTimeout,
           "transaction receipt",
         );
       } catch (err) {
@@ -322,20 +343,10 @@ async function pollForReceipt(
       }
 
       if (receipt) {
-        if (Date.now() > deadline) {
-          throw new ReceiptPollTimeoutError("Timed out waiting for transaction receipt");
-        }
         if (confirmations <= 1n) {
           return receipt;
         }
-        const latestBlock = await withBoundedTimeout(
-          getBlockNumber(client, { cacheTime: 0 }),
-          getCallTimeout(),
-          "block number",
-        );
-        if (Date.now() > deadline) {
-          throw new ReceiptPollTimeoutError("Timed out waiting for transaction receipt");
-        }
+        const latestBlock = await runWithTimeout(() => fetchFreshBlockNumber(client), getCallTimeout, "block number");
         if (receipt.blockNumber !== undefined && latestBlock - receipt.blockNumber + 1n >= confirmations) {
           return receipt;
         }
@@ -344,9 +355,9 @@ async function pollForReceipt(
         // Not mined yet — capture sender/nonce once so wallet speed-up or cancel replacements are detected.
         if (!originalTx) {
           try {
-            const tx = await withBoundedTimeout(
-              getTransaction(client, { hash: currentHash }),
-              getCallTimeout(),
+            const tx = await runWithTimeout(
+              () => getTransaction(client, { hash: currentHash }),
+              getCallTimeout,
               "transaction lookup",
             );
             originalTx = { from: tx.from, nonce: tx.nonce };
@@ -356,52 +367,49 @@ async function pollForReceipt(
         }
 
         if (originalTx) {
-          const latestBlock = await withBoundedTimeout(
-            getBlockNumber(client, { cacheTime: 0 }),
-            getCallTimeout(),
-            "block number",
-          );
-          const confirmedNonceCount = await withBoundedTimeout(
-            getTransactionCount(client, { address: originalTx.from, blockTag: "latest" }),
-            getCallTimeout(),
+          const { from: senderAddress, nonce: senderNonce } = originalTx;
+          const latestBlock = await runWithTimeout(() => fetchFreshBlockNumber(client), getCallTimeout, "block number");
+          if (firstObservedBlock === undefined) {
+            firstObservedBlock = latestBlock;
+          }
+          const confirmedNonceCount = await runWithTimeout(
+            () => getTransactionCount(client, { address: senderAddress, blockTag: "latest" }),
+            getCallTimeout,
             "nonce lookup",
           );
           if (!scanCursor) {
-            // If the nonce is already consumed on our first observation, look back one chunk;
-            // otherwise start scanning forward from the current head so no future block is skipped.
+            // Preserve `firstObservedBlock` even if an earlier nonce lookup failed before a head jump.
+            // If the nonce was already consumed on the very first observed block, look back one chunk.
             scanCursor = {
               nextBlock:
-                confirmedNonceCount > originalTx.nonce
-                  ? latestBlock > REPLACEMENT_SCAN_CHUNK_SIZE
-                    ? latestBlock - REPLACEMENT_SCAN_CHUNK_SIZE
+                confirmedNonceCount > senderNonce && latestBlock === firstObservedBlock
+                  ? firstObservedBlock > REPLACEMENT_SCAN_CHUNK_SIZE
+                    ? firstObservedBlock - REPLACEMENT_SCAN_CHUNK_SIZE
                     : 0n
-                  : latestBlock,
+                  : firstObservedBlock,
             };
           }
-          if (confirmedNonceCount > originalTx.nonce) {
+          if (confirmedNonceCount > senderNonce) {
             // Re-check original hash first in case it was just mined; otherwise scan forward for replacement.
             let originalReceipt: TransactionReceipt | undefined;
             try {
-              originalReceipt = await withBoundedTimeout(
-                getTransactionReceipt(client, { hash: currentHash }),
-                getCallTimeout(),
+              originalReceipt = await runWithTimeout(
+                () => getTransactionReceipt(client, { hash: currentHash }),
+                getCallTimeout,
                 "transaction receipt",
               );
             } catch (err) {
               if (!isNotFoundError(err)) throw err;
             }
             if (originalReceipt) {
-              if (Date.now() > deadline) {
-                throw new ReceiptPollTimeoutError("Timed out waiting for transaction receipt");
-              }
               if (confirmations <= 1n || latestBlock - originalReceipt.blockNumber + 1n >= confirmations) {
                 return originalReceipt;
               }
             } else if (scanCursor.nextBlock <= latestBlock) {
               const foundHash = await scanBlocksForReplacementTx(
                 client,
-                originalTx.from,
-                originalTx.nonce,
+                senderAddress,
+                senderNonce,
                 latestBlock,
                 scanCursor,
                 getCallTimeout,
