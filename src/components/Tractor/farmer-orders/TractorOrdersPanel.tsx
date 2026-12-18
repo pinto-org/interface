@@ -82,7 +82,7 @@ function TractorOrdersPanelGeneric({
   const [rawBlueprintCall, setRawBlueprintCall] = useState<`0x${string}` | null>(null);
   const [pendingHighlightHash, setPendingHighlightHash] = useState<string | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<{ hash: string; fading: boolean } | null>(null);
-  const pendingModifications = usePendingOrderModifications();
+  const { pending: pendingModifications, lockedOrderHashes } = usePendingOrderModifications();
   const orderCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const scrolledHighlightHashRef = useRef<string | null>(null);
 
@@ -356,6 +356,17 @@ function TractorOrdersPanelGeneric({
   const refetchConvertUpOrdersRef = useRef(convertUpOrdersQuery.refetch);
   refetchConvertUpOrdersRef.current = convertUpOrdersQuery.refetch;
 
+  // Close any open Modify dialog if a background modification for the same order
+  // is tracked (including late wallet handoffs originating from a previously unmounted panel).
+  useEffect(() => {
+    if (showDialog !== "modify" || !selectedOrder) return;
+    const selectedHash = selectedOrder.requisition.requisition.blueprintHash.toLowerCase();
+    if (pendingModifications.some((item) => stringEq(item.oldBlueprintHash, selectedHash))) {
+      setShowDialog(undefined);
+      setSelectedOrder(null);
+    }
+  }, [pendingModifications, showDialog, selectedOrder]);
+
   useEffect(() => {
     return subscribeOrderModificationConfirmed((pending) => {
       refetchExecutionsRef.current();
@@ -443,10 +454,7 @@ function TractorOrdersPanelGeneric({
                     onModifyClick={() => handleModifyClick(order)}
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
-                    isConfirming={
-                      isConfirming ||
-                      pendingModifications.some((pending) => stringEq(pending.oldBlueprintHash, orderHashLower))
-                    }
+                    isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />
@@ -460,10 +468,7 @@ function TractorOrdersPanelGeneric({
                     onModifyClick={() => handleModifyClick(order)}
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
-                    isConfirming={
-                      isConfirming ||
-                      pendingModifications.some((pending) => stringEq(pending.oldBlueprintHash, orderHashLower))
-                    }
+                    isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />

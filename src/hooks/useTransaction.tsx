@@ -171,7 +171,8 @@ export default function useTransaction({
         return;
       }
       successCallback?.(receipt.data);
-      const explorerLink = getExplorerLink(hash, confirmationChainId ?? chainId);
+      const confirmedHash = receipt.data?.transactionHash ?? hash;
+      const explorerLink = getExplorerLink(confirmedHash, confirmationChainId ?? chainId);
       toast.success(
         <div className="flex flex-row items-center gap-4">
           <span className="text-pinto-sm">{successMessage ?? "Transaction successful"}</span>

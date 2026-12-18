@@ -12,6 +12,7 @@ import {
 import { diamondABI } from "@/constants/abi/diamondABI";
 import type { RequisitionEvent, SowBlueprintData } from "@/lib/Tractor";
 import type { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
+import { resetPendingOrderModificationsForTests } from "@/state/tractor/pendingOrderModifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -309,6 +310,7 @@ let container: HTMLDivElement;
 let queryClient: QueryClient;
 
 beforeEach(() => {
+  resetPendingOrderModificationsForTests();
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   fixture.writeWithEstimateGas.mockReset().mockResolvedValue(`0x${"aa".repeat(32)}`);
   fixture.setSubmitting.mockReset();
@@ -327,6 +329,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetPendingOrderModificationsForTests();
   act(() => root.unmount());
   queryClient.clear();
   container.remove();

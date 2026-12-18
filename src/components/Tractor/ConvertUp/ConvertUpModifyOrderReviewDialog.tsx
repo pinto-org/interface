@@ -22,6 +22,7 @@ import { LOW_STALK_DEPOSIT_MODES_TO_LABELS, LowStalkDepositsMode, prepareRequisi
 import { useGetBlueprintHash } from "@/lib/Tractor/blueprint";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { Blueprint, ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
+import { isOrderModificationLocked, reserveOrderModification } from "@/state/tractor/pendingOrderModifications";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
 import { formatter } from "@/utils/format";
 import { postSanitizedSanitizedValue, stringEq } from "@/utils/string";
@@ -118,12 +119,19 @@ export default function ModifyConvertUpOrderReviewDialog({
   const closedAfterSuccessRef = useRef(false);
   const pendingModificationRef = useRef<ExpectedOrderModification | null>(null);
   const submittedTxRef = useRef<PendingOrderModification | null>(null);
+  const awaitingWalletRef = useRef(false);
+  const releaseReservationRef = useRef<(() => void) | null>(null);
   const loadingToastIdRef = useRef<string | number | undefined>(undefined);
   const isOpenRef = useRef(open);
   isOpenRef.current = open;
   const isMountedRef = useRef(true);
   const onTrackPendingModificationRef = useRef(onTrackPendingModification);
   onTrackPendingModificationRef.current = onTrackPendingModification;
+
+  const releaseReservation = useCallback(() => {
+    releaseReservationRef.current?.();
+    releaseReservationRef.current = null;
+  }, []);
 
   const dismissLoadingToast = useCallback(() => {
     if (loadingToastIdRef.current !== undefined) {
@@ -140,12 +148,13 @@ export default function ModifyConvertUpOrderReviewDialog({
         hashOverride ?? confirmedModification?.newBlueprintHash ?? pendingModificationRef.current?.newBlueprintHash;
       pendingModificationRef.current = null;
       submittedTxRef.current = null;
+      releaseReservation();
       setSubmittedDiffs(null);
       dismissLoadingToast();
       onOpenChange(false);
       onSuccess?.(nextHash);
     },
-    [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess],
+    [confirmedModification?.newBlueprintHash, dismissLoadingToast, onOpenChange, onSuccess, releaseReservation],
   );
 
   const finishAndClose = useCallback(() => {
@@ -164,6 +173,8 @@ export default function ModifyConvertUpOrderReviewDialog({
     onError: () => {
       pendingModificationRef.current = null;
       submittedTxRef.current = null;
+      awaitingWalletRef.current = false;
+      releaseReservation();
       setSubmittedDiffs(null);
       dismissLoadingToast();
       return false;
@@ -172,6 +183,8 @@ export default function ModifyConvertUpOrderReviewDialog({
       const nextHash = pendingModificationRef.current?.newBlueprintHash;
       pendingModificationRef.current = null;
       submittedTxRef.current = null;
+      awaitingWalletRef.current = false;
+      releaseReservation();
       setSubmittedDiffs(null);
       dismissLoadingToast();
       void refreshTractorOrders(queryClient);
@@ -199,9 +212,12 @@ export default function ModifyConvertUpOrderReviewDialog({
       pendingModificationRef.current = null;
       submittedTxRef.current = null;
       closedAfterSuccessRef.current = false;
-      dismissLoadingToast();
+      if (!awaitingWalletRef.current) {
+        releaseReservation();
+        dismissLoadingToast();
+      }
     }
-  }, [open, isBusy, dismissLoadingToast]);
+  }, [open, isBusy, dismissLoadingToast, releaseReservation]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -211,11 +227,15 @@ export default function ModifyConvertUpOrderReviewDialog({
         onTrackPendingModificationRef.current(submittedTxRef.current);
         submittedTxRef.current = null;
         loadingToastIdRef.current = undefined;
+        releaseReservation();
         return;
       }
-      dismissLoadingToast();
+      if (!awaitingWalletRef.current) {
+        releaseReservation();
+        dismissLoadingToast();
+      }
     };
-  }, [dismissLoadingToast]);
+  }, [dismissLoadingToast, releaseReservation]);
 
   // Use the imported Tractor utilities
   const { data: blueprintHash } = useGetBlueprintHash(blueprint);
@@ -237,7 +257,7 @@ export default function ModifyConvertUpOrderReviewDialog({
   };
 
   const handleModifyOrder = async () => {
-    if (isBusy) return;
+    if (isBusy || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
     if (!address || !protocolAddress) {
       toast.error("Please connect your wallet");
       return;
@@ -255,6 +275,10 @@ export default function ModifyConvertUpOrderReviewDialog({
       newBlueprintHash: activeSignedRequisition.blueprintHash,
     };
     const txChainId = chainId;
+    releaseReservation();
+    const release = reserveOrderModification(expectedModification.oldBlueprintHash);
+    releaseReservationRef.current = release;
+    awaitingWalletRef.current = true;
     try {
       setSubmittedChainId(txChainId);
       setSubmittedDiffs(valueDiffs);
@@ -291,6 +315,7 @@ export default function ModifyConvertUpOrderReviewDialog({
         functionName: "farm",
         args: [farmCalls],
       });
+      awaitingWalletRef.current = false;
       if (loadingToastIdRef.current !== undefined) {
         toast.loading("Confirming order modification onchain...", { id: loadingToastIdRef.current });
       }
@@ -305,14 +330,28 @@ export default function ModifyConvertUpOrderReviewDialog({
         if (!isMountedRef.current && onTrackPendingModificationRef.current) {
           onTrackPendingModificationRef.current(pendingTx);
           loadingToastIdRef.current = undefined;
+          release();
+          if (releaseReservationRef.current === release) {
+            releaseReservationRef.current = null;
+          }
         } else {
           submittedTxRef.current = pendingTx;
+        }
+      } else {
+        release();
+        if (releaseReservationRef.current === release) {
+          releaseReservationRef.current = null;
         }
       }
     } catch (error) {
       console.error("Error modifying order:", error);
+      awaitingWalletRef.current = false;
       pendingModificationRef.current = null;
       submittedTxRef.current = null;
+      release();
+      if (releaseReservationRef.current === release) {
+        releaseReservationRef.current = null;
+      }
       setSubmittedDiffs(null);
       dismissLoadingToast();
       if (!reachedWrite) {

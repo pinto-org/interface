@@ -3,7 +3,11 @@
 import type { PendingOrderModification } from "@/components/Tractor/OrderModificationSuccessState";
 import { TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
 import { diamondABI } from "@/constants/abi/diamondABI";
-import { resetPendingOrderModificationsForTests } from "@/state/tractor/pendingOrderModifications";
+import {
+  reserveOrderModification,
+  resetPendingOrderModificationsForTests,
+  trackPendingOrderModification,
+} from "@/state/tractor/pendingOrderModifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
@@ -473,7 +477,116 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     expect(container.querySelector('[data-order-highlight-ring="true"]')).not.toBeNull();
   });
 
-  test("dismisses scoped loading toast even if confirmation completes while My Orders panel is unmounted", async () => {
+  test("retries transient RPC errors while keeping Modify locked, then succeeds on retry", async () => {
+    vi.useFakeTimers();
+    const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+    const publishEvent = diamondABI.find((item) => item.type === "event" && item.name === "PublishRequisition");
+    if (!publishEvent || publishEvent.type !== "event") throw new Error("Missing PublishRequisition ABI");
+
+    const cancelLog = {
+      address: protocolAddress,
+      topics: encodeEventTopics({ abi: diamondABI, eventName: "CancelBlueprint", args: { blueprintHash: OLD_HASH } }),
+      data: "0x",
+    } as unknown as Log;
+    const publishLog = {
+      address: protocolAddress,
+      topics: encodeEventTopics({ abi: diamondABI, eventName: "PublishRequisition" }),
+      data: encodeAbiParameters(publishEvent.inputs, [
+        {
+          blueprint: makeSowOrder(NEW_HASH).requisition.blueprint,
+          blueprintHash: NEW_HASH,
+          signature: `0x${"22".repeat(65)}`,
+        },
+      ]),
+    } as unknown as Log;
+
+    renderPanel();
+    const modifyBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    if (!modifyBtn) throw new Error("Expected Modify button");
+    act(() => modifyBtn.click());
+
+    act(() => {
+      panelFixture.latestOnTrackPending?.({
+        txHash: `0x${"ef".repeat(32)}`,
+        chainId: 8453,
+        protocolAddress,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+        loadingToastId: "toast-retry-1",
+      });
+    });
+
+    // First attempt hits transient RPC timeout -> order stays locked and toast is NOT prematurely dismissed
+    await act(async () => {
+      panelFixture.waitForReceiptDeferred?.reject(new Error("RPC timeout"));
+      await Promise.resolve();
+    });
+    expect(panelFixture.toastDismiss).not.toHaveBeenCalled();
+    expect(panelFixture.toastError).not.toHaveBeenCalled();
+    const stillDisabledBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modify"),
+    );
+    expect(stillDisabledBtn?.disabled).toBe(true);
+
+    // Advance backoff timer (1s) -> retry fires and succeeds
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    panelFixture.sowOrders = [makeSowOrder(NEW_HASH)];
+    await act(async () => {
+      panelFixture.waitForReceiptDeferred?.resolve({
+        status: "success",
+        transactionHash: `0x${"ef".repeat(32)}`,
+        logs: [cancelLog, publishLog],
+      });
+      await Promise.resolve();
+    });
+    renderPanel();
+
+    expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-retry-1");
+    expect(panelFixture.toastSuccess).toHaveBeenCalledOnce();
+    expect(container.querySelector('[data-order-highlight-ring="true"]')).not.toBeNull();
+  });
+
+  test("reserves order pre-broadcast and closes an already-open Modify dialog if a late handoff arrives from another panel", () => {
+    const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
+    renderPanel();
+
+    // Pre-broadcast reservation locks Modify immediately before wallet returns a txHash
+    const release = reserveOrderModification(OLD_HASH);
+    renderPanel();
+    const lockedBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    expect(lockedBtn?.disabled).toBe(true);
+    act(() => release());
+    renderPanel();
+
+    // Open Modify dialog on the currently mounted panel
+    const openBtn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Modify"));
+    if (!openBtn) throw new Error("Expected Modify button");
+    act(() => openBtn.click());
+    expect(container.querySelector('[data-testid="mock-modify-sow-dialog"]')).not.toBeNull();
+
+    // Late handoff directly into shared store (simulating an unmounted panel's wallet promise resolving)
+    act(() => {
+      trackPendingOrderModification(
+        {
+          txHash: `0x${"ab".repeat(32)}`,
+          chainId: 8453,
+          protocolAddress,
+          oldBlueprintHash: OLD_HASH,
+          newBlueprintHash: NEW_HASH,
+          orderType: "sow",
+        },
+        { config: {} as never, queryClient },
+      );
+    });
+
+    // Mounted panel reactively closes the matching Modify dialog
+    expect(container.querySelector('[data-testid="mock-modify-sow-dialog"]')).toBeNull();
+  });
+
+  test("dismisses scoped loading toast even if confirmation fails while My Orders panel is unmounted", async () => {
     const protocolAddress = "0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f" as `0x${string}`;
     renderPanel();
 
@@ -496,13 +609,13 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     // User switches away from My Orders tab -> panel unmounts completely
     act(() => root.unmount());
 
-    // Transaction fails while unmounted -> loading toast is still dismissed and error toast is shown
+    // Transaction reverts while unmounted -> loading toast is still dismissed and error toast is shown
     await act(async () => {
-      panelFixture.waitForReceiptDeferred?.reject(new Error("RPC error"));
+      panelFixture.waitForReceiptDeferred?.reject(new Error("Transaction reverted"));
       await Promise.resolve();
     });
 
     expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-unmounted-1");
-    expect(panelFixture.toastError).toHaveBeenCalledWith("RPC error");
+    expect(panelFixture.toastError).toHaveBeenCalledWith("Transaction reverted");
   });
 });
