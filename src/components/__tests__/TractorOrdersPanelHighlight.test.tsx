@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import type { PendingOrderModification } from "@/components/Tractor/OrderModificationSuccessState";
 import { TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
 import { diamondABI } from "@/constants/abi/diamondABI";
 import {
@@ -69,7 +68,6 @@ const panelFixture = vi.hoisted(() => ({
   modifyMountCount: 0,
   modifyUnmountCount: 0,
   latestOnOrderModified: undefined as ((hash?: `0x${string}`) => void) | undefined,
-  latestOnTrackPending: undefined as ((pending: PendingOrderModification) => void) | undefined,
   latestOnOpenChange: undefined as ((open: boolean) => void) | undefined,
   waitForReceiptDeferred: undefined as
     | {
@@ -96,10 +94,14 @@ vi.mock("viem/actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("viem/actions")>();
   return {
     ...actual,
-    waitForTransactionReceipt: () =>
-      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }>(
+    getBlockNumber: async () => 100n,
+    getTransactionReceipt: () =>
+      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; blockNumber: bigint; logs: Log[] }>(
         (resolve, reject) => {
-          panelFixture.waitForReceiptDeferred = { resolve, reject };
+          panelFixture.waitForReceiptDeferred = {
+            resolve: (receipt) => resolve({ blockNumber: 1n, ...receipt }),
+            reject,
+          };
         },
       ),
   };
@@ -177,15 +179,12 @@ vi.mock("@/components/Tractor/ModifyConvertUpOrderDialog", () => ({
 vi.mock("@/components/Tractor/ModifySowOrderDialog", () => ({
   default: ({
     onOrderModified,
-    onTrackPendingModification,
     onOpenChange,
   }: {
     onOrderModified?: (hash?: `0x${string}`) => void;
-    onTrackPendingModification?: (pending: PendingOrderModification) => void;
     onOpenChange?: (open: boolean) => void;
   }) => {
     panelFixture.latestOnOrderModified = onOrderModified;
-    panelFixture.latestOnTrackPending = onTrackPendingModification;
     panelFixture.latestOnOpenChange = onOpenChange;
     React.useEffect(() => {
       panelFixture.modifyMountCount += 1;
@@ -209,7 +208,6 @@ beforeEach(() => {
   panelFixture.modifyUnmountCount = 0;
   resetPendingOrderModificationsForTests();
   panelFixture.latestOnOrderModified = undefined;
-  panelFixture.latestOnTrackPending = undefined;
   panelFixture.latestOnOpenChange = undefined;
   panelFixture.waitForReceiptDeferred = undefined;
   panelFixture.toastSuccess.mockReset();

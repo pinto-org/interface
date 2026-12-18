@@ -84,10 +84,14 @@ vi.mock("viem/actions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("viem/actions")>();
   return {
     ...actual,
-    waitForTransactionReceipt: () =>
-      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; logs: Log[] }>(
+    getBlockNumber: async () => 100n,
+    getTransactionReceipt: () =>
+      new Promise<{ status: "success" | "reverted"; transactionHash: `0x${string}`; blockNumber: bigint; logs: Log[] }>(
         (resolve, reject) => {
-          fixture.waitForReceiptDeferred = { resolve, reject };
+          fixture.waitForReceiptDeferred = {
+            resolve: (receipt) => resolve({ blockNumber: 1n, ...receipt }),
+            reject,
+          };
         },
       ),
   };

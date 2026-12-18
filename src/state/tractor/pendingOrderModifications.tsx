@@ -8,8 +8,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Config } from "@wagmi/core";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import type { TransactionReceipt } from "viem";
-import { waitForTransactionReceipt as viemWaitForTransactionReceipt } from "viem/actions";
+import { type Client, TransactionNotFoundError, type TransactionReceipt, TransactionReceiptNotFoundError } from "viem";
+import { getBlock, getBlockNumber, getTransaction, getTransactionCount, getTransactionReceipt } from "viem/actions";
 import { base } from "viem/chains";
 
 export interface TrackedOrderModification extends PendingOrderModification {
@@ -23,9 +23,22 @@ interface TxResultListener {
   onFailed: (error: unknown) => void;
 }
 
+export interface ReceiptPollOptions {
+  maxRetries?: number;
+  baseDelayMs?: number;
+  pollingInterval?: number;
+  /** Per-attempt RPC timeout and overall deadline when waiting for receipt confirmation. */
+  timeout?: number;
+  /** Optional per-RPC-call timeout (defaults to `timeout`). */
+  rpcCallTimeoutMs?: number;
+}
+
 const RECEIPT_MAX_RETRIES = 3;
 const RECEIPT_BASE_RETRY_DELAY_MS = 1_000;
-const RECEIPT_ATTEMPT_TIMEOUT_MS = 120_000;
+const RECEIPT_POLLING_INTERVAL_MS = 1_000;
+const RECEIPT_OVERALL_TIMEOUT_MS = 180_000;
+const RECEIPT_RPC_CALL_TIMEOUT_MS = 30_000;
+const REPLACEMENT_SCAN_MAX_BLOCKS = 20n;
 
 export interface PendingOrderModificationsSnapshot {
   pending: TrackedOrderModification[];
@@ -122,7 +135,7 @@ export function subscribeOrderModificationConfirmed(listener: ConfirmedListener)
 
 /**
  * Subscribes the originating review dialog to the outcome of its single-owner
- * tracked transaction without creating a second Viem receipt observer.
+ * tracked transaction.
  */
 export function subscribeOrderModificationResult(txHash: `0x${string}`, listener: TxResultListener): () => void {
   const key = txHash.toLowerCase();
@@ -153,53 +166,230 @@ export function markOrderModificationBackground(txHash: `0x${string}`): void {
   emitStoreChange();
 }
 
-async function waitForReceiptWithRetry(
+function isNotFoundError(error: unknown): boolean {
+  if (error instanceof TransactionReceiptNotFoundError || error instanceof TransactionNotFoundError) {
+    return true;
+  }
+  if (!error || typeof error !== "object") return false;
+  const name = (error as { name?: string }).name;
+  return name === "TransactionReceiptNotFoundError" || name === "TransactionNotFoundError";
+}
+
+function withBoundedTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  // Prevent late rejections from becoming unhandled promise rejections after timeout wins.
+  promise.catch(() => undefined);
+  if (timeoutMs <= 0) {
+    return Promise.reject(new Error(`Timed out waiting for ${label}`));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Timed out waiting for ${label}`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+async function sleep(ms: number): Promise<void> {
+  if (ms <= 0) return;
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function findReplacementTxHash(
+  client: Client,
+  from: `0x${string}`,
+  nonce: number,
+  startBlock: bigint | undefined,
+  latestBlock: bigint,
+  callTimeoutMs: number,
+): Promise<`0x${string}` | undefined> {
+  const minBlock =
+    startBlock !== undefined
+      ? startBlock
+      : latestBlock > REPLACEMENT_SCAN_MAX_BLOCKS
+        ? latestBlock - REPLACEMENT_SCAN_MAX_BLOCKS
+        : 0n;
+  const scanFloor =
+    latestBlock - minBlock > REPLACEMENT_SCAN_MAX_BLOCKS ? latestBlock - REPLACEMENT_SCAN_MAX_BLOCKS : minBlock;
+
+  for (let bn = latestBlock; bn >= scanFloor; bn -= 1n) {
+    const block = await withBoundedTimeout(
+      getBlock(client, { blockNumber: bn, includeTransactions: true }),
+      callTimeoutMs,
+      "block lookup",
+    );
+    for (const tx of block.transactions) {
+      if (typeof tx === "string") continue;
+      if (tx.from.toLowerCase() === from.toLowerCase() && tx.nonce === nonce) {
+        return tx.hash;
+      }
+    }
+    if (bn === 0n) break;
+  }
+  return undefined;
+}
+
+/**
+ * Stateless, cancellable receipt poller using Viem's primitive RPC actions.
+ * Avoids Viem 2.33.x's shared `observe()` cache and `_unwatch` timeout race,
+ * supports wallet speed-up/cancel replacement detection via sender nonce,
+ * enforces per-call & overall timeouts cleanly, retries transient RPC errors
+ * with exponential backoff, and returns structured `receipt.status` directly.
+ */
+async function pollForReceipt(
   config: Config,
   pending: PendingOrderModification,
   generation: number,
-  options?: { maxRetries?: number; baseDelayMs?: number; pollingInterval?: number; timeout?: number },
+  options?: ReceiptPollOptions,
 ): Promise<TransactionReceipt> {
   const maxRetries = options?.maxRetries ?? RECEIPT_MAX_RETRIES;
   const baseDelayMs = options?.baseDelayMs ?? RECEIPT_BASE_RETRY_DELAY_MS;
-  const pollingInterval = options?.pollingInterval ?? 1_000;
-  const timeout = options?.timeout ?? RECEIPT_ATTEMPT_TIMEOUT_MS;
-  const confirmations = pending.chainId === base.id ? 2 : 1;
+  const pollingInterval = options?.pollingInterval ?? RECEIPT_POLLING_INTERVAL_MS;
+  const overallTimeoutMs = options?.timeout ?? RECEIPT_OVERALL_TIMEOUT_MS;
+  const rpcCallTimeoutMs = Math.min(options?.rpcCallTimeoutMs ?? RECEIPT_RPC_CALL_TIMEOUT_MS, overallTimeoutMs);
+  const confirmations = BigInt(pending.chainId === base.id ? 2 : 1);
 
-  // Use viem's waitForTransactionReceipt directly (as the sole observer for this
-  // txHash) so: (1) reverted transactions return structured receipt.status === "reverted"
-  // instead of Wagmi's ambiguous string errors, and (2) transient RPC errors cleanly
-  // release the single Viem observer so subsequent retries start a fresh poller.
   const client = config.getClient({ chainId: pending.chainId });
+  const deadline = Date.now() + overallTimeoutMs;
 
-  let attempt = 0;
+  let currentHash: `0x${string}` = pending.txHash;
+  let originalTx: { from: `0x${string}`; nonce: number } | undefined;
+  let startBlock: bigint | undefined;
+  let consecutiveErrors = 0;
+
   while (true) {
+    if (generation !== storeGeneration) {
+      throw new Error("Order modification tracking reset");
+    }
+
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error("Timed out waiting for transaction receipt");
+    }
+    const callTimeout = Math.min(rpcCallTimeoutMs, remainingMs);
+
     try {
-      return await viemWaitForTransactionReceipt(client, {
-        hash: pending.txHash,
-        confirmations,
-        pollingInterval,
-        timeout,
-      });
-    } catch (error) {
-      if (generation !== storeGeneration || attempt >= maxRetries) {
-        throw error;
+      let receipt: TransactionReceipt | undefined;
+      try {
+        receipt = await withBoundedTimeout(
+          getTransactionReceipt(client, { hash: currentHash }),
+          callTimeout,
+          "transaction receipt",
+        );
+      } catch (err) {
+        if (!isNotFoundError(err)) throw err;
       }
-      const delayMs = Math.min(baseDelayMs * 2 ** attempt, 10_000);
-      attempt += 1;
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+
+      if (receipt) {
+        if (confirmations <= 1n) {
+          return receipt;
+        }
+        const latestBlock = await withBoundedTimeout(getBlockNumber(client), callTimeout, "block number");
+        if (receipt.blockNumber !== undefined && latestBlock - receipt.blockNumber + 1n >= confirmations) {
+          return receipt;
+        }
+        // Receipt is mined; waiting for additional confirmations counts as healthy progress.
+        consecutiveErrors = 0;
+      } else {
+        // Not mined yet — capture sender/nonce once so wallet speed-up or cancel replacements are detected.
+        if (!originalTx) {
+          try {
+            const tx = await withBoundedTimeout(
+              getTransaction(client, { hash: currentHash }),
+              callTimeout,
+              "transaction lookup",
+            );
+            originalTx = { from: tx.from, nonce: tx.nonce };
+          } catch (err) {
+            if (!isNotFoundError(err)) throw err;
+          }
+        }
+
+        if (originalTx) {
+          const latestBlock = await withBoundedTimeout(getBlockNumber(client), callTimeout, "block number");
+          if (startBlock === undefined) {
+            startBlock = latestBlock;
+          }
+          const confirmedNonceCount = await withBoundedTimeout(
+            getTransactionCount(client, { address: originalTx.from, blockTag: "latest" }),
+            callTimeout,
+            "nonce lookup",
+          );
+          if (confirmedNonceCount > originalTx.nonce) {
+            // Re-check original hash first in case it was just mined; otherwise locate replacement.
+            let originalReceipt: TransactionReceipt | undefined;
+            try {
+              originalReceipt = await withBoundedTimeout(
+                getTransactionReceipt(client, { hash: currentHash }),
+                callTimeout,
+                "transaction receipt",
+              );
+            } catch (err) {
+              if (!isNotFoundError(err)) throw err;
+            }
+            if (originalReceipt) {
+              if (confirmations <= 1n || latestBlock - originalReceipt.blockNumber + 1n >= confirmations) {
+                return originalReceipt;
+              }
+            } else {
+              const replacementHash = await findReplacementTxHash(
+                client,
+                originalTx.from,
+                originalTx.nonce,
+                startBlock,
+                latestBlock,
+                callTimeout,
+              );
+              if (replacementHash) {
+                currentHash = replacementHash;
+                consecutiveErrors = 0;
+                continue;
+              }
+            }
+          }
+        }
+
+        consecutiveErrors = 0;
+      }
+
+      const waitMs = Math.min(pollingInterval, Math.max(0, deadline - Date.now()));
+      if (waitMs <= 0) {
+        throw new Error("Timed out waiting for transaction receipt");
+      }
+      await sleep(waitMs);
+    } catch (error) {
       if (generation !== storeGeneration) {
         throw error;
       }
+      consecutiveErrors += 1;
+      if (consecutiveErrors > maxRetries) {
+        throw error;
+      }
+      const backoffMs = Math.min(baseDelayMs * 2 ** (consecutiveErrors - 1), 10_000);
+      const waitMs = Math.min(backoffMs, Math.max(0, deadline - Date.now()));
+      if (waitMs <= 0) {
+        throw error;
+      }
+      await sleep(waitMs);
     }
   }
 }
 
 /**
  * Single receipt-tracking owner for order-modification transactions across both
- * foreground review dialogs and background tab switches. Retries transient RPC
- * errors without Viem observer collisions, classifies reverts structurally via
- * `receipt.status`, validates CancelBlueprint + PublishRequisition logs, dismisses
- * only the scoped loading toast, refreshes Tractor queries, and notifies listeners.
+ * foreground review dialogs and background tab switches. Uses a stateless
+ * cancellable poller (zero shared Viem observer leaks), classifies reverts
+ * structurally via `receipt.status`, validates CancelBlueprint + PublishRequisition
+ * logs, dismisses only the scoped loading toast, refreshes Tractor queries, and
+ * notifies listeners.
  */
 export function trackPendingOrderModification(
   pending: PendingOrderModification,
@@ -207,7 +397,7 @@ export function trackPendingOrderModification(
     config: Config;
     queryClient: QueryClient;
     inBackground?: boolean;
-    retryOptions?: { maxRetries?: number; baseDelayMs?: number; pollingInterval?: number; timeout?: number };
+    retryOptions?: ReceiptPollOptions;
   },
 ): void {
   const key = pending.txHash.toLowerCase();
@@ -224,7 +414,7 @@ export function trackPendingOrderModification(
   pendingMap.set(key, { ...pending, inBackground: Boolean(deps.inBackground) });
   emitStoreChange();
 
-  void waitForReceiptWithRetry(deps.config, pending, generation, deps.retryOptions)
+  void pollForReceipt(deps.config, pending, generation, deps.retryOptions)
     .then((receipt) => {
       if (generation !== storeGeneration) return;
       const settled = pendingMap.get(key);
@@ -290,7 +480,7 @@ export function trackPendingOrderModification(
         toast.dismiss(pending.loadingToastId);
       }
 
-      // Transient RPC failures after retries leave the onchain outcome uncertain;
+      // Transient RPC failures or timeout leave the onchain outcome uncertain;
       // refresh Tractor queries in both foreground and background so users never
       // retry against stale order data.
       void refreshTractorOrders(deps.queryClient);
