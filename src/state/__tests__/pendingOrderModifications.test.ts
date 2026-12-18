@@ -317,8 +317,266 @@ describe("pendingOrderModifications real-Viem receipt tracking (transport retryC
     expect(toastSpy.dismiss).toHaveBeenCalledWith("toast-hung-initial");
     expect(refreshSpy).toHaveBeenCalledOnce();
     expect(toastSpy.error).toHaveBeenCalledWith(
-      "Unable to confirm order modification due to an RPC error. Refresh your orders before retrying.",
+      "Order modification confirmation timed out. Refresh your orders to check its status.",
     );
+  });
+
+  test("enforces overall deadline across sequential RPC calls", async () => {
+    let blockLookups = 0;
+    const startedAt = Date.now();
+
+    const client = createPublicClient({
+      chain: foundry,
+      transport: custom(
+        {
+          async request({ method }) {
+            if (method === "eth_getTransactionReceipt") return null;
+            if (method === "eth_getTransactionByHash") return makeRawTx(TX_HASH, "0x1");
+            if (method === "eth_blockNumber") return "0x7d"; // block 125
+            if (method === "eth_getTransactionCount") return "0x2";
+            if (method === "eth_getBlockByNumber") {
+              blockLookups += 1;
+              await new Promise((r) => setTimeout(r, 35));
+              return {
+                number: "0x7d",
+                hash: `0x${"00".repeat(32)}`,
+                parentHash: `0x${"00".repeat(32)}`,
+                timestamp: "0x1",
+                transactions: [],
+              };
+            }
+            throw new Error(`Unexpected RPC method: ${method}`);
+          },
+        },
+        { retryCount: 0 },
+      ),
+    });
+
+    const failed = new Promise<void>((resolve) => {
+      subscribeOrderModificationResult(TX_HASH, {
+        onConfirmed: () => resolve(),
+        onFailed: () => resolve(),
+      });
+    });
+
+    trackPendingOrderModification(
+      {
+        txHash: TX_HASH,
+        chainId: foundry.id,
+        protocolAddress: PROTOCOL_ADDRESS,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+        loadingToastId: "toast-deadline",
+      },
+      {
+        config: { getClient: () => client } as never,
+        queryClient,
+        inBackground: true,
+        retryOptions: { maxRetries: 3, baseDelayMs: 10, pollingInterval: 10, rpcCallTimeoutMs: 80, timeout: 100 },
+      },
+    );
+
+    await failed;
+    const elapsedMs = Date.now() - startedAt;
+    // Must stop right around the 100ms overall deadline instead of running 20 * 35ms = 700ms
+    expect(elapsedMs).toBeLessThan(200);
+    expect(blockLookups).toBeLessThanOrEqual(4);
+    expect(toastSpy.error).toHaveBeenCalledWith(
+      "Order modification confirmation timed out. Refresh your orders to check its status.",
+    );
+  });
+
+  test("bypasses Viem dedupe cache so timed-out RPC calls issue fresh transport requests on retry", async () => {
+    let transportReceiptCalls = 0;
+
+    const client = createPublicClient({
+      chain: foundry,
+      transport: custom(
+        {
+          async request({ method }) {
+            if (method === "eth_getTransactionReceipt") {
+              transportReceiptCalls += 1;
+              if (transportReceiptCalls === 1) {
+                // First request hangs past rpcCallTimeoutMs (40ms) and stays in-flight
+                await new Promise((r) => setTimeout(r, 300));
+                return null;
+              }
+              return makeRawReceipt("0x1");
+            }
+            if (method === "eth_blockNumber") return "0x2";
+            throw new Error(`Unexpected RPC method: ${method}`);
+          },
+        },
+        { retryCount: 0 },
+      ),
+    });
+
+    const confirmed = new Promise<void>((resolve, reject) => {
+      subscribeOrderModificationResult(TX_HASH, {
+        onConfirmed: () => resolve(),
+        onFailed: (err) => reject(err),
+      });
+    });
+
+    trackPendingOrderModification(
+      {
+        txHash: TX_HASH,
+        chainId: foundry.id,
+        protocolAddress: PROTOCOL_ADDRESS,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+        loadingToastId: "toast-dedupe-bypass",
+      },
+      {
+        config: { getClient: () => client } as never,
+        queryClient,
+        inBackground: true,
+        retryOptions: { maxRetries: 1, baseDelayMs: 15, pollingInterval: 15, rpcCallTimeoutMs: 40, timeout: 1_000 },
+      },
+    );
+
+    await confirmed;
+    // Transport MUST have received a brand-new 2nd request (not reused hung request #1)
+    expect(transportReceiptCalls).toBe(2);
+    expect(toastSpy.success).toHaveBeenCalledOnce();
+  });
+
+  test("respects pollingInterval when scanned block contains the original hash whose receipt is not yet indexed", async () => {
+    let receiptCalls = 0;
+    let blockCalls = 0;
+
+    const client = createPublicClient({
+      chain: foundry,
+      transport: custom(
+        {
+          async request({ method }) {
+            if (method === "eth_getTransactionReceipt") {
+              receiptCalls += 1;
+              return null;
+            }
+            if (method === "eth_getTransactionByHash") return makeRawTx(TX_HASH, "0x1");
+            if (method === "eth_blockNumber") return "0x64"; // block 100
+            if (method === "eth_getTransactionCount") return "0x2";
+            if (method === "eth_getBlockByNumber") {
+              blockCalls += 1;
+              return {
+                number: "0x64",
+                hash: `0x${"00".repeat(32)}`,
+                parentHash: `0x${"00".repeat(32)}`,
+                timestamp: "0x1",
+                // Same original TX_HASH — must NOT tight-loop without sleeping pollingInterval
+                transactions: [makeRawTx(TX_HASH, "0x1")],
+              };
+            }
+            throw new Error(`Unexpected RPC method: ${method}`);
+          },
+        },
+        { retryCount: 0 },
+      ),
+    });
+
+    const failed = new Promise<void>((resolve) => {
+      subscribeOrderModificationResult(TX_HASH, {
+        onConfirmed: () => resolve(),
+        onFailed: () => resolve(),
+      });
+    });
+
+    trackPendingOrderModification(
+      {
+        txHash: TX_HASH,
+        chainId: foundry.id,
+        protocolAddress: PROTOCOL_ADDRESS,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+      },
+      {
+        config: { getClient: () => client } as never,
+        queryClient,
+        inBackground: true,
+        retryOptions: { maxRetries: 2, baseDelayMs: 10, pollingInterval: 80, rpcCallTimeoutMs: 50, timeout: 130 },
+      },
+    );
+
+    await failed;
+    // With 80ms pollingInterval over 130ms timeout, must NOT spin
+    expect(receiptCalls).toBeLessThanOrEqual(5);
+    expect(blockCalls).toBeLessThanOrEqual(2);
+  });
+
+  test("finds replacement mined at block 101 even when head jumps from 100 to 125", async () => {
+    let pollStep = 0;
+
+    const client = createPublicClient({
+      chain: foundry,
+      transport: custom(
+        {
+          async request({ method, params }) {
+            if (method === "eth_getTransactionReceipt") {
+              const hash = (params as [`0x${string}`])[0];
+              if (hash.toLowerCase() === REPLACEMENT_TX_HASH.toLowerCase()) {
+                return makeRawReceipt("0x1", REPLACEMENT_TX_HASH);
+              }
+              return null;
+            }
+            if (method === "eth_getTransactionByHash") return makeRawTx(TX_HASH, "0x1");
+            if (method === "eth_blockNumber") {
+              pollStep += 1;
+              // Poll 1: head is 100 (pending). Poll 2+: head jumps to 125 (25 blocks ahead!)
+              return pollStep === 1 ? "0x64" : "0x7d";
+            }
+            if (method === "eth_getTransactionCount") {
+              return pollStep === 1 ? "0x1" : "0x2";
+            }
+            if (method === "eth_getBlockByNumber") {
+              const bn = BigInt((params as [string])[0]);
+              return {
+                number: `0x${bn.toString(16)}`,
+                hash: `0x${"00".repeat(32)}`,
+                parentHash: `0x${"00".repeat(32)}`,
+                timestamp: "0x1",
+                transactions: bn === 101n ? [makeRawTx(REPLACEMENT_TX_HASH, "0x1")] : [],
+              };
+            }
+            throw new Error(`Unexpected RPC method: ${method}`);
+          },
+        },
+        { retryCount: 0 },
+      ),
+    });
+
+    const confirmed = new Promise<void>((resolve, reject) => {
+      subscribeOrderModificationResult(TX_HASH, {
+        onConfirmed: () => resolve(),
+        onFailed: (err) => reject(err),
+      });
+    });
+
+    trackPendingOrderModification(
+      {
+        txHash: TX_HASH,
+        chainId: foundry.id,
+        protocolAddress: PROTOCOL_ADDRESS,
+        oldBlueprintHash: OLD_HASH,
+        newBlueprintHash: NEW_HASH,
+        orderType: "sow",
+      },
+      {
+        config: { getClient: () => client } as never,
+        queryClient,
+        inBackground: true,
+        retryOptions: { maxRetries: 2, baseDelayMs: 10, pollingInterval: 15, rpcCallTimeoutMs: 500, timeout: 2_000 },
+      },
+    );
+
+    await confirmed;
+    expect(toastSpy.success).toHaveBeenCalledOnce();
+    const toastEl = toastSpy.success.mock.calls[0][0] as React.ReactElement;
+    const anchor = (toastEl.props.children as React.ReactElement[])[1];
+    expect(anchor.props.href).toContain(REPLACEMENT_TX_HASH);
   });
 
   test("classifies a reverted transaction structurally on the first attempt with zero retries", async () => {
