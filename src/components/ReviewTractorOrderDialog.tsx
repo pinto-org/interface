@@ -4,10 +4,10 @@ import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import useSignTractorBlueprint from "@/hooks/tractor/useSignTractorBlueprint";
 import useTransaction from "@/hooks/useTransaction";
 import { Blueprint, PublisherTractorExecution, Requisition, useGetBlueprintHash } from "@/lib/Tractor";
-import { cn } from "@/utils/utils";
 import { refreshAfterTractorExecution } from "@/utils/tractorQueryRefresh";
-import { useQueryClient } from "@tanstack/react-query";
+import { cn } from "@/utils/utils";
 import { CheckIcon } from "@radix-ui/react-icons";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -155,7 +155,6 @@ export default function ReviewTractorOrderDialog({
           args: [signedRequisition],
         });
       }
-
     } catch (error) {
       console.error("Error publishing requisition:", error);
     } finally {

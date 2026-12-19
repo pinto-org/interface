@@ -233,8 +233,9 @@ export function useAutoConvertQueueEta(token?: Token, enabledOverride = true) {
     ],
     enabled: shouldFetch,
     queryFn: async () => {
+      if (!token) throw new Error("Token is required");
       const client = config.getClient({ chainId });
-      return readOrderedQueueSnapshot(client, diamond, token!.address);
+      return readOrderedQueueSnapshot(client, diamond, token.address);
     },
     staleTime: 10_000,
     refetchInterval: 20_000,

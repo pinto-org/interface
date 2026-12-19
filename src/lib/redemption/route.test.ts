@@ -207,8 +207,8 @@ describe("atomic withdrawal encoding", () => {
     },
   );
   it("withdraws into internal balance and transfers precisely the returned amount to Pipeline", () => {
-    const route = routeFixture(),
-      calls = buildRoute(route);
+    const route = routeFixture();
+    const calls = buildRoute(route);
     const withdrawal = decodeFunctionData({ abi: autoConvertABI, data: calls[1].callData });
     expect(withdrawal.functionName).toBe("swapPintoDeposits");
     expect(withdrawal.args).toEqual([a(5), [-2n], [100n], 995n, 1000n, 1]);

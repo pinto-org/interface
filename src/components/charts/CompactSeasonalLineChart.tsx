@@ -48,9 +48,10 @@ const CompactSeasonalLineChart = ({
   const [hoverIndex, setHoverIndex] = useState<number>();
   const { isLoading, isError, data: allData } = useNormalizeMayMultipleSeasonalData(useSeasonalResult);
   // Derive from the current query, including same-length updates and range changes.
-  const displayData = !noData && !isError && !isLoading
-    ? allData?.map((data) => data[hoverIndex ?? data.length - 1] ?? data[data.length - 1])
-    : undefined;
+  const displayData =
+    !noData && !isError && !isLoading
+      ? allData?.map((data) => data[hoverIndex ?? data.length - 1] ?? data[data.length - 1])
+      : undefined;
   const handleMouseOver = useCallback((index: number | undefined) => setHoverIndex(index), []);
 
   const minmax = useMemo(() => {
@@ -129,10 +130,14 @@ const CompactSeasonalLineChart = ({
                 ) : isError ? (
                   <>
                     <CloseIconAlt color={"red"} />
-                    <div role="alert" className="pinto-body text-pinto-green-3">Historical data unavailable</div>
+                    <div role="alert" className="pinto-body text-pinto-green-3">
+                      Historical data unavailable
+                    </div>
                   </>
                 ) : isLoading ? (
-                  <div role="status" aria-label="Loading historical data"><FrameAnimator size={75} /></div>
+                  <div role="status" aria-label="Loading historical data">
+                    <FrameAnimator size={75} />
+                  </div>
                 ) : !isError && !isLoading && !allData ? (
                   <div className="pinto-body-light text-pinto-light">Insufficient data</div>
                 ) : null}

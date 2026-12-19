@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
 import useSowOrderCapacity from "@/hooks/tractor/useSowOrderCapacity";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   account: "0x0000000000000000000000000000000000000001",
@@ -26,12 +27,16 @@ vi.mock("@/lib/Tractor/sowOrder/sowCapacity", async (importOriginal) => ({
   quoteSowCapacity: (...args: unknown[]) => state.quote(...args),
 }));
 const strategy = { type: "SPECIFIC_TOKEN" as const, addresses: ["0x0000000000000000000000000000000000000003"] };
-let root: Root, container: HTMLDivElement, client: QueryClient;
+let root: Root;
+let container: HTMLDivElement;
+let client: QueryClient;
 function Harness({ total = "1", minimum = "1", tip = "0.2", enabled = true, selected = strategy }) {
   const capacity = useSowOrderCapacity(selected, total, minimum, tip, enabled);
   return (
     <>
-      <button disabled={!capacity.canProceed}>Next</button>
+      <button type="button" disabled={!capacity.canProceed}>
+        Next
+      </button>
       <output>{capacity.message}</output>
       <span>{capacity.maxAmount?.toHuman() ?? "unavailable"}</span>
     </>

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
 import { ExecuteOrdersTab } from "@/components/Tractor/ExecuteOrdersTab";
-import type { UseTransactionParams } from "@/hooks/useTransaction";
 import { diamondABI } from "@/constants/abi/diamondABI";
+import type { UseTransactionParams } from "@/hooks/useTransaction";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
 import { encodeAbiParameters, encodeEventTopics } from "viem";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
   simulate: vi.fn(),
@@ -53,7 +54,8 @@ const order = {
   },
 } as any;
 const orders = [order];
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   fixture.simulate.mockReset().mockResolvedValue({});

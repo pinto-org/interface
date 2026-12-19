@@ -1,14 +1,14 @@
-import { describe, expect, test, vi } from "vitest";
 import {
+  SOW_FORM_MAX_GROWN_STALK,
   checkSowFunding,
   defaultSowAmounts,
   maxSowFundedAmount,
   parseSowPinto,
   quoteSowCapacity,
-  SOW_FORM_MAX_GROWN_STALK,
   sowFundingRequired,
 } from "@/lib/Tractor/sowOrder/sowCapacity";
-import { maxUint256, type Address, type PublicClient } from "viem";
+import { type Address, type PublicClient, maxUint256 } from "viem";
+import { describe, expect, test, vi } from "vitest";
 
 const pinto = "0x0000000000000000000000000000000000000001" as Address;
 const lp = "0x0000000000000000000000000000000000000002" as Address;

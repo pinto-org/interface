@@ -1,5 +1,6 @@
-import RoutedRedemption from "@/pages/silo/actions/RoutedRedemption";
 // @vitest-environment jsdom
+
+import RoutedRedemption from "@/pages/silo/actions/RoutedRedemption";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -84,7 +85,8 @@ vi.mock("@/components/ui/Select", () => ({
   SelectTrigger: ({ children }: any) => <div>{children}</div>,
   SelectValue: () => null,
 }));
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 const onBusy = vi.fn();
 function render() {
   root.render(<RoutedRedemption siloToken={pinto as any} onBusyChange={onBusy} />);

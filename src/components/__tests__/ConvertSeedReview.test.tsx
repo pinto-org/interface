@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
+
+import { TokenValue as TV } from "@/classes/TokenValue";
+import ModifyReview from "@/components/Tractor/ConvertUp/ConvertUpModifyOrderReviewDialog";
+import { ConvertUpFormAdvancedParametersSummary } from "@/components/Tractor/ConvertUp/ConvertUpSharedComponents";
+import { defaultConvertOrderUpValues, useConvertUpV0State } from "@/components/Tractor/form/schema/convertUp.schema";
 import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { type Root, createRoot } from "react-dom/client";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { TokenValue as TV } from "@/classes/TokenValue";
-import { ConvertUpFormAdvancedParametersSummary } from "@/components/Tractor/ConvertUp/ConvertUpSharedComponents";
-import ModifyReview from "@/components/Tractor/ConvertUp/ConvertUpModifyOrderReviewDialog";
-import { defaultConvertOrderUpValues, useConvertUpV0State } from "@/components/Tractor/form/schema/convertUp.schema";
 
 vi.mock("@/components/TooltipSimple", () => ({ default: () => null }));
 vi.mock("@/hooks/pinto/useTokenMap", () => ({ useTokenMap: () => ({}) }));
@@ -104,7 +105,8 @@ vi.mock("@/components/ui/Accordion", () => {
   );
 });
 
-let container: HTMLDivElement, root: Root;
+let container: HTMLDivElement;
+let root: Root;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");

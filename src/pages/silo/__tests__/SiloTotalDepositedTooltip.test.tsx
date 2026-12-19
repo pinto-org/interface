@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { TokenValue } from "@/classes/TokenValue";
 import { PINTO, PINTOCBBTC } from "@/constants/tokens";
 import { TotalDepositedValue } from "@/pages/silo/SiloTable";

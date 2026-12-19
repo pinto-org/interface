@@ -1,5 +1,5 @@
+import { type Address, type Hex, keccak256, zeroAddress } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keccak256, zeroAddress, type Address, type Hex } from "viem";
 import { assertStable2Runtime, configuredStable2Deployment } from "../stable2Deployment";
 
 const address: Address = "0x0000000000000000000000000000000000000011";

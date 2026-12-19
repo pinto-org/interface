@@ -13,15 +13,23 @@ const ADD_DEPOSIT_EVENT = parseAbiItem(
   "event AddDeposit(address indexed account, address indexed token, int96 stem, uint256 amount, uint256 bdv)",
 );
 
-const AUTO_CONVERT_POSITION_EVENT = autoConvertABI.find(
-  (entry): entry is Extract<(typeof autoConvertABI)[number], { type: "event"; name: "AutoConvertPosition" }> =>
-    entry.type === "event" && entry.name === "AutoConvertPosition",
-)!;
+const AUTO_CONVERT_POSITION_EVENT = (() => {
+  const event = autoConvertABI.find(
+    (entry): entry is Extract<(typeof autoConvertABI)[number], { type: "event"; name: "AutoConvertPosition" }> =>
+      entry.type === "event" && entry.name === "AutoConvertPosition",
+  );
+  if (!event) throw new Error("Missing AutoConvertPosition event in autoConvertABI");
+  return event;
+})();
 
-const AUTO_CONVERT_WELL_EVENT = autoConvertABI.find(
-  (entry): entry is Extract<(typeof autoConvertABI)[number], { type: "event"; name: "AutoConvertWell" }> =>
-    entry.type === "event" && entry.name === "AutoConvertWell",
-)!;
+const AUTO_CONVERT_WELL_EVENT = (() => {
+  const event = autoConvertABI.find(
+    (entry): entry is Extract<(typeof autoConvertABI)[number], { type: "event"; name: "AutoConvertWell" }> =>
+      entry.type === "event" && entry.name === "AutoConvertWell",
+  );
+  if (!event) throw new Error("Missing AutoConvertWell event in autoConvertABI");
+  return event;
+})();
 
 export interface RawPositionLog {
   blockNumber: bigint;
@@ -290,48 +298,63 @@ async function readAutoConvertedPintoDeposits(
     ),
   ]);
 
-  const positionLogs: RawPositionLog[] = rawPositions
-    .filter((l) => Boolean(l.transactionHash && l.args.account && l.args.well))
-    .map((l) => ({
-      blockNumber: l.blockNumber ?? 0n,
-      logIndex: l.logIndex ?? 0,
-      transactionHash: l.transactionHash!,
-      autoConvertCycleId: Number(l.args.autoConvertCycleId ?? 0),
-      account: l.args.account!,
-      well: l.args.well!,
-      sourceStem: BigInt(l.args.stem ?? 0n),
-      lpAmount: BigInt(l.args.lpAmount ?? 0n),
-      beanAmount: BigInt(l.args.beanAmount ?? 0n),
-      bdv: BigInt(l.args.bdv ?? 0n),
-    }));
+  const positionLogs: RawPositionLog[] = rawPositions.flatMap((l) => {
+    const { transactionHash } = l;
+    const { account, well } = l.args;
+    if (!transactionHash || !account || !well) return [];
+    return [
+      {
+        blockNumber: l.blockNumber ?? 0n,
+        logIndex: l.logIndex ?? 0,
+        transactionHash,
+        autoConvertCycleId: Number(l.args.autoConvertCycleId ?? 0),
+        account,
+        well,
+        sourceStem: BigInt(l.args.stem ?? 0n),
+        lpAmount: BigInt(l.args.lpAmount ?? 0n),
+        beanAmount: BigInt(l.args.beanAmount ?? 0n),
+        bdv: BigInt(l.args.bdv ?? 0n),
+      },
+    ];
+  });
 
-  const addDepositLogs: RawAddDepositLog[] = rawAdds
-    .filter((l) => Boolean(l.transactionHash && l.args.account && l.args.token))
-    .map((l) => ({
-      blockNumber: l.blockNumber ?? 0n,
-      logIndex: l.logIndex ?? 0,
-      transactionHash: l.transactionHash!,
-      account: l.args.account!,
-      token: l.args.token!,
-      stem: BigInt(l.args.stem ?? 0n),
-      amount: BigInt(l.args.amount ?? 0n),
-      bdv: BigInt(l.args.bdv ?? 0n),
-    }));
+  const addDepositLogs: RawAddDepositLog[] = rawAdds.flatMap((l) => {
+    const { transactionHash } = l;
+    const { account, token } = l.args;
+    if (!transactionHash || !account || !token) return [];
+    return [
+      {
+        blockNumber: l.blockNumber ?? 0n,
+        logIndex: l.logIndex ?? 0,
+        transactionHash,
+        account,
+        token,
+        stem: BigInt(l.args.stem ?? 0n),
+        amount: BigInt(l.args.amount ?? 0n),
+        bdv: BigInt(l.args.bdv ?? 0n),
+      },
+    ];
+  });
 
-  const wellLogs: RawWellConversionLog[] = rawWells
-    .filter((l) => Boolean(l.transactionHash && l.args.well && l.args.plan))
-    .map((l) => ({
-      blockNumber: l.blockNumber ?? 0n,
-      logIndex: l.logIndex ?? 0,
-      transactionHash: l.transactionHash!,
-      autoConvertCycleId: Number(l.args.autoConvertCycleId ?? 0),
-      observationSeason: Number(l.args.observationSeason ?? 0),
-      well: l.args.well!,
-      beanAmount: BigInt(l.args.beanAmount ?? 0n),
-      currentPriceWad: BigInt(l.args.plan!.currentPriceWad ?? 0n),
-      postPriceWad: BigInt(l.args.plan!.postPriceWad ?? 0n),
-      valueUsd: BigInt(l.args.plan!.valueUsd ?? 0n),
-    }));
+  const wellLogs: RawWellConversionLog[] = rawWells.flatMap((l) => {
+    const { transactionHash } = l;
+    const { well, plan } = l.args;
+    if (!transactionHash || !well || !plan) return [];
+    return [
+      {
+        blockNumber: l.blockNumber ?? 0n,
+        logIndex: l.logIndex ?? 0,
+        transactionHash,
+        autoConvertCycleId: Number(l.args.autoConvertCycleId ?? 0),
+        observationSeason: Number(l.args.observationSeason ?? 0),
+        well,
+        beanAmount: BigInt(l.args.beanAmount ?? 0n),
+        currentPriceWad: BigInt(plan.currentPriceWad ?? 0n),
+        postPriceWad: BigInt(plan.postPriceWad ?? 0n),
+        valueUsd: BigInt(plan.valueUsd ?? 0n),
+      },
+    ];
+  });
 
   return correlateAutoConvertedPintoDeposits({ positionLogs, addDepositLogs, wellLogs });
 }
@@ -357,8 +380,9 @@ export function useAutoConvertedPintoDeposits(token: Token, enabled = true) {
     queryKey: ["autoConvertedPintoDeposits", chainId, diamond, address?.toLowerCase(), token.address, season],
     enabled: shouldFetch,
     queryFn: async () => {
+      if (!address) throw new Error("Account address is required");
       const client = config.getClient({ chainId });
-      return readAutoConvertedPintoDeposits(client, diamond, chainId, address!, token.address);
+      return readAutoConvertedPintoDeposits(client, diamond, chainId, address, token.address);
     },
     staleTime: 15_000,
     refetchOnWindowFocus: false,

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Address, type Hex, keccak256 } from "viem";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Config } from "wagmi";
 import type { Stable2Deployment } from "../stable2Deployment";
 
