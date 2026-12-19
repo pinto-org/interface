@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { ScrollHideComponent } from "@/components/ScrollHideComponent";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";

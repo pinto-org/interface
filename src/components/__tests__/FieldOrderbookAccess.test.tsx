@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import React, { act, useEffect } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
 import { TV } from "@/classes/TokenValue";
 import FieldActivity from "@/pages/field/FieldActivity";
+import React, { act, useEffect } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({
   orders: { data: undefined as any[] | undefined, isLoading: true, isError: false },
@@ -24,7 +25,8 @@ vi.mock("@/components/Tractor/SoilOrderbook", () => ({
   },
 }));
 
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   fixture.orders = { data: undefined, isLoading: true, isError: false };

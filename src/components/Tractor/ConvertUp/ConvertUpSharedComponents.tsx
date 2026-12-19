@@ -15,9 +15,9 @@ import {
 import { TractorTokenStrategy } from "@/lib/Tractor/types";
 import { formatter } from "@/utils/format";
 import { postSanitizedSanitizedValue } from "@/utils/string";
-import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
 import { TimeScale, timeScaleToDisplay } from "@/utils/time";
 import { getTokenIndex } from "@/utils/token";
+import { formatConvertSeedDifference } from "@/utils/tractorDisplay";
 import { MayPromise } from "@/utils/types.generic";
 import React from "react";
 import { useFormContext, useFormState, useWatch } from "react-hook-form";

@@ -1,5 +1,5 @@
+import { type ReferralRewards, estimateReferralBonus, readReferralRewards } from "@/utils/referralPreview";
 import { expect, test, vi } from "vitest";
-import { estimateReferralBonus, readReferralRewards, type ReferralRewards } from "@/utils/referralPreview";
 
 const rewards: ReferralRewards = {
   eligible: true,

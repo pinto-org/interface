@@ -1,5 +1,6 @@
-import { TokenValue as TV } from "@/classes/TokenValue";
 // @vitest-environment jsdom
+
+import { TokenValue as TV } from "@/classes/TokenValue";
 import React, { act, useState } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { Simulate } from "react-dom/test-utils";

@@ -72,8 +72,7 @@ function mockChain(
               output = [
                 options.legacy ||
                 (options.missingEligibleGrownSelector &&
-                  decoded.args?.[0] ===
-                    toFunctionSelector("eligibleGrownStalkForDeposit(address,address,int96)")) ||
+                  decoded.args?.[0] === toFunctionSelector("eligibleGrownStalkForDeposit(address,address,int96)")) ||
                 (options.missingPairedSelector &&
                   decoded.args?.[0] ===
                     toFunctionSelector(

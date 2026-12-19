@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
 import CompactSeasonalLineChart from "@/components/charts/CompactSeasonalLineChart";
 import type { UseSeasonalResult } from "@/utils/types";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@/constants/subgraph", () => ({ SG_FETCH_DISABLED: false }));
 vi.mock("@/components/LoadingSpinner.tsx", () => ({ default: () => <span>spinner</span> }));
 vi.mock("@/components/charts/MultiAxisLineChart", () => ({
-  default: ({ datasets }: any) => <div data-testid="chart">{JSON.stringify(datasets.map((row: any) => row.values))}</div>,
+  default: ({ datasets }: any) => (
+    <div data-testid="chart">{JSON.stringify(datasets.map((row: any) => row.values))}</div>
+  ),
 }));
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
@@ -18,10 +22,20 @@ beforeEach(() => {
 });
 afterEach(() => act(() => root.unmount()));
 const point = (season: number, value: number) => ({ season, value, timestamp: new Date(season * 3600_000) });
-const render = (results: UseSeasonalResult[], noData = false) => act(() => root.render(
-  <CompactSeasonalLineChart titles={["Bonus"]} size="small" activeTab={0} onChangeTab={() => {}}
-    useSeasonalResult={results} valueFormatter={[(v) => `Value ${v}`]} noData={noData} />,
-));
+const render = (results: UseSeasonalResult[], noData = false) =>
+  act(() =>
+    root.render(
+      <CompactSeasonalLineChart
+        titles={["Bonus"]}
+        size="small"
+        activeTab={0}
+        onChangeTab={() => {}}
+        useSeasonalResult={results}
+        valueFormatter={[(v) => `Value ${v}`]}
+        noData={noData}
+      />,
+    ),
+  );
 const result = (data: UseSeasonalResult["data"], isLoading = false, isError = false) => ({ data, isLoading, isError });
 
 test("initial loading transitions to an error, never an infinite spinner", () => {

@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
-import { maxUint256 } from "viem";
 import { TokenValue } from "@/classes/TokenValue";
+import { maxUint256 } from "viem";
+import { expect, it } from "vitest";
 import {
   convertUpOrderProgress,
   formatConvertSeedDifference,

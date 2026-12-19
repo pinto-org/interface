@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { TokenValue } from "@/classes/TokenValue";
 import SwapFeesBurnedPanel from "@/components/AutoConvert/SwapFeesBurnedPanel";
 import type { SwapFeesBurnedData } from "@/state/useSwapFeesBurned";

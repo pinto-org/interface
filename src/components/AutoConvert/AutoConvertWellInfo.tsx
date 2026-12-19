@@ -21,10 +21,12 @@ interface AutoConvertWellInfoProps {
 export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps) {
   const { snapshot, well } = useAutoConvertWellData(token.address);
   const { address } = useAccount();
-  const { etaByStem, earliestEligible, lpPerSeason, isActive: isQueueActive } = useAutoConvertQueueEta(
-    token,
-    Boolean(token.isLP),
-  );
+  const {
+    etaByStem,
+    earliestEligible,
+    lpPerSeason,
+    isActive: isQueueActive,
+  } = useAutoConvertQueueEta(token, Boolean(token.isLP));
 
   if (!snapshot || !snapshot.supported || !token.isLP || !well) {
     return null;
@@ -41,9 +43,7 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
       well.nextCandidate.account !== zeroAddress &&
       well.nextCandidate.account.toLowerCase() === address.toLowerCase(),
   );
-  const nextEta = isUserNext
-    ? etaByStem.get(well.nextCandidate.stem.toString()) ?? earliestEligible
-    : undefined;
+  const nextEta = isUserNext ? etaByStem.get(well.nextCandidate.stem.toString()) ?? earliestEligible : undefined;
   const userQueueEntries = isQueueActive ? Array.from(etaByStem.values()) : [];
   const hasOnlyGerminating =
     isQueueActive &&
@@ -107,9 +107,7 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
             <>
               {" "}
               — estimated to convert in{" "}
-              <span className="font-semibold">
-                {formatSeasonsEta(nextEta.estSeasonsStart, nextEta.estSeasonsEnd)}
-              </span>{" "}
+              <span className="font-semibold">{formatSeasonsEta(nextEta.estSeasonsStart, nextEta.estSeasonsEnd)}</span>{" "}
               at the current pace (~{formatLp(lpPerSeason)} LP/Season, assuming no other buying or selling).
             </>
           ) : !isQueueActive ? (

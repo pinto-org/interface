@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
+
 import { TokenValue } from "@/classes/TokenValue";
 import UnifiedWithdrawal from "@/pages/silo/actions/UnifiedWithdrawal";
-// @vitest-environment jsdom
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -37,7 +38,9 @@ vi.mock("@/pages/silo/actions/Withdraw", () => ({
     <>
       <input value={unified.amount} onChange={(e) => unified.setAmount(e.target.value)} />
       {unified.output}
-      <button onClick={() => onBusyChange(true)}>Submit same token</button>
+      <button type="button" onClick={() => onBusyChange(true)}>
+        Submit same token
+      </button>
     </>
   ),
 }));
@@ -47,11 +50,14 @@ vi.mock("@/pages/silo/actions/RoutedRedemption", () => ({
       <span>
         Routed {unified.amount} to {unified.outputToken.symbol}
       </span>
-      <button onClick={() => unified.onOutputChange(pinto)}>Back to PINTO</button>
+      <button type="button" onClick={() => unified.onOutputChange(pinto)}>
+        Back to PINTO
+      </button>
     </>
   ),
 }));
-let container: HTMLDivElement, root: Root;
+let container: HTMLDivElement;
+let root: Root;
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");

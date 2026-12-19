@@ -1,5 +1,6 @@
-import { useNFTImage } from "@/hooks/useNFTImage";
 // @vitest-environment jsdom
+
+import { useNFTImage } from "@/hooks/useNFTImage";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

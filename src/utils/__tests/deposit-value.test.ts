@@ -1,9 +1,9 @@
-import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { test } from "vitest";
 import { TokenValue as TV } from "../../classes/TokenValue";
-import { depositTransferPreview, proportionalDepositValue } from "../../utils/depositTransferPreview";
 import { sortAndPickCrates } from "../../utils/convert";
+import { depositTransferPreview, proportionalDepositValue } from "../../utils/depositTransferPreview";
 
 // Source guards supplement the real fork/browser check with unequal amount and
 // historical BDV. They are not a substitute for rendered-component tests.

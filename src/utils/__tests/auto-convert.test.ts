@@ -1,18 +1,18 @@
-import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
+  type Hex,
   createClient,
   custom,
   decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   parseAbi,
-  type Hex,
 } from "viem";
+import { test } from "vitest";
 import { Clipboard } from "../../classes/Clipboard";
 import { TokenValue as TV } from "../../classes/TokenValue";
-import { pickCrates, pickCratesMultiple, pickCratesAsCrates, depositWithdrawalPreview } from "../../utils/convert";
 import { autoConvertABI } from "../../constants/abi/autoConvertABI";
+import { depositWithdrawalPreview, pickCrates, pickCratesAsCrates, pickCratesMultiple } from "../../utils/convert";
 import { depositAvailability, readDepositsWithLocks } from "../../utils/depositLocks";
 import { depositFingerprint, reconcileDepositSelection } from "../../utils/depositSelection";
 const account = "0x0000000000000000000000000000000000000040";

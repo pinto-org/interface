@@ -27,13 +27,14 @@ if [ -n "$GRAPHQL_FILES" ] || [ -n "$SCHEMA_RELATED_FILES" ]; then
   fi
 fi
 
-# Run format and lint
-yarn format-and-lint
+# Run format and lint only on staged src files (matching biome.json include/ignore)
+LINT_FILES=$(echo "$STAGED_FILES" | grep -E '^src/.*\.(ts|tsx|js|jsx|json)$' | grep -Ev '^src/(generated|queries)/' || true)
 
-# Re-stage only the files that were originally staged and were modified
-if [ -n "$STAGED_FILES" ]; then
-  for file in $STAGED_FILES; do
-    # Check if the file still exists and was modified
+if [ -n "$LINT_FILES" ]; then
+  echo "$LINT_FILES" | xargs yarn biome check --write --diagnostic-level=error
+
+  # Re-stage only the files that were originally staged and were modified
+  for file in $LINT_FILES; do
     if [ -f "$file" ] && git diff --name-only | grep -q "^$file$"; then
       git add "$file"
     fi

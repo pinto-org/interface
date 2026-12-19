@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import useReferralRewardPreview from "@/hooks/tractor/useReferralRewardPreview";
+
 import ReferralCodeStatus from "@/components/referral/ReferralCodeStatus";
+import useReferralRewardPreview from "@/hooks/tractor/useReferralRewardPreview";
 import { encodeReferralAddress } from "@/utils/referral";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   account: "0x0000000000000000000000000000000000000001",
@@ -25,7 +26,9 @@ vi.mock("@/utils/referralPreview", async (original) => ({
 const reward = { eligible: true, refereePercentage: 50_000n, remainingPods: 100_000_000n, blockNumber: 1n };
 const first = encodeReferralAddress("0x0000000000000000000000000000000000000002");
 const second = encodeReferralAddress("0x0000000000000000000000000000000000000003");
-let root: Root, container: HTMLDivElement, client: QueryClient;
+let root: Root;
+let container: HTMLDivElement;
+let client: QueryClient;
 function Harness({ code = first }) {
   const preview = useReferralRewardPreview(code, 1_000_000n, 48_370_000n);
   return (

@@ -4,11 +4,11 @@ import { MAIN_TOKEN } from "@/constants/tokens";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import type { TractorTokenStrategyUnion } from "@/lib/Tractor/core/token-strategy";
 import {
+  SOW_FORM_MINIMUM_CAP,
   checkSowFunding,
   maxSowFundedAmount,
   parseSowPinto,
   quoteSowCapacity,
-  SOW_FORM_MINIMUM_CAP,
 } from "@/lib/Tractor/sowOrder/sowCapacity";
 import { useChainConstant } from "@/utils/chain";
 import { useQuery } from "@tanstack/react-query";

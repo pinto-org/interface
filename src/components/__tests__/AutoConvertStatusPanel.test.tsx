@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import AutoConvertStatusPanel from "@/components/AutoConvert/AutoConvertStatusPanel";
 import { type AutoConvertSnapshot, deriveAutoConvertStatus } from "@/utils/autoConvertStatus";
 import React, { act } from "react";

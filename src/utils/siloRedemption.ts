@@ -124,8 +124,7 @@ export async function readRedemptionSnapshot(
       args: [toFunctionSelector("eligibleGrownStalkForDeposit(address,address,int96)")],
     }),
   ]);
-  const grownStalkFn =
-    eligibleGrownFacet !== zeroAddress ? "eligibleGrownStalkForDeposit" : "grownStalkForDeposit";
+  const grownStalkFn = eligibleGrownFacet !== zeroAddress ? "eligibleGrownStalkForDeposit" : "grownStalkForDeposit";
   if (tokens.length !== 2 || tokens[0].toLowerCase() !== request.pinto.toLowerCase())
     throw new Error("Unsupported fee-exempt Well");
   if (crates.token.toLowerCase() !== token.toLowerCase() || crates.depositIds.length !== crates.tokenDeposits.length)
@@ -221,7 +220,11 @@ export function selectMixedWithdrawalDeposits(
     if (remaining > 0n) throw new Error("Amount exceeds your unlocked deposits");
     if (selected.length > 32) throw new Error("Choose a smaller amount: this exit would need more than 32 deposits");
     selected.reverse();
-    feeBearing = { stems: selected.map((d) => d.stem), amounts: selected.map((d) => d.amount), amount: feeBearingAmount };
+    feeBearing = {
+      stems: selected.map((d) => d.stem),
+      amounts: selected.map((d) => d.amount),
+      amount: feeBearingAmount,
+    };
   }
 
   const combinedEntries: { stem: bigint; amount: bigint }[] = [];

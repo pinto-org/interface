@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
 import { TokenValue as TV } from "@/classes/TokenValue";
-import useSowOrderV0Calculations from "@/hooks/tractor/useSowOrderV0Calculations";
 import TractorTokenStrategyDialog from "@/components/Tractor/TractorTokenStrategyDialog";
+import useSowOrderV0Calculations from "@/hooks/tractor/useSowOrderV0Calculations";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   tokens: [] as any[],
@@ -52,7 +53,8 @@ const lp = {
   decimals: 18,
   isLP: true,
 };
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 function Harness({ mode = "amount" }: { mode?: "amount" | "bdv" }) {
   const calculations = useSowOrderV0Calculations();
   return (

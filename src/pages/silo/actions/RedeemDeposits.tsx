@@ -108,16 +108,21 @@ function DirectRedemption({ siloToken, onBusyChange }: { siloToken: Token; onBus
   const client = config.getClient({ chainId });
   const isPinto = siloToken.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
   const kind = isPinto ? "pinto" : lpOutput === "paired" ? "lp-paired" : "lp";
-  const request = {
-    account: account.address!,
-    diamond,
-    well: wellAddress,
-    pinto: tokens.mainToken.address,
-    kind,
-  } as const;
+  const request = account.address
+    ? ({
+        account: account.address,
+        diamond,
+        well: wellAddress,
+        pinto: tokens.mainToken.address,
+        kind,
+      } as const)
+    : undefined;
   const snapshot = useQuery({
     queryKey: ["siloRedemption", chainId, diamond, account.address, siloToken.address, wellAddress, kind],
-    queryFn: () => readRedemptionSnapshot(client, request),
+    queryFn: () => {
+      if (!request) throw new Error("Account address is required");
+      return readRedemptionSnapshot(client, request);
+    },
     enabled: Boolean(account.address && diamond && wellAddress && (isPinto || siloToken.isLP)),
     staleTime: 5_000,
     refetchInterval: 15_000,
@@ -143,7 +148,10 @@ function DirectRedemption({ siloToken, onBusyChange }: { siloToken: Token; onBus
       snapshot.data?.blockNumber.toString(),
       selection.value && redemptionSelectionKey(selection.value),
     ],
-    queryFn: () => quoteRedemption(client, snapshot.data!, selection.value!),
+    queryFn: () => {
+      if (!snapshot.data || !selection.value) throw new Error("Redemption snapshot and selection are required");
+      return quoteRedemption(client, snapshot.data, selection.value);
+    },
     enabled: Boolean(snapshot.data?.enabled && selection.value && !snapshot.isError),
     staleTime: 5_000,
     retry: false,
@@ -189,7 +197,7 @@ function DirectRedemption({ siloToken, onBusyChange }: { siloToken: Token; onBus
     quote.isFetching;
 
   async function submit() {
-    if (disabled || preparing.current || !selection.value || !snapshot.data || !minOutput) return;
+    if (disabled || preparing.current || !request || !selection.value || !snapshot.data || !minOutput) return;
     preparing.current = true;
     setRefreshing(true);
     onBusyChange(true);
