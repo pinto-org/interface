@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/Label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import { Switch } from "@/components/ui/Switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
+import { estimateBaseBlockTimestampMs, reconstructBaseBlockTimestampMs } from "@/constants/blocks";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 import { PINTO } from "@/constants/tokens";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
 import { OrderbookEntry, SowBlueprintData, decodeSowTractorData, unwrapSowBlueprintData } from "@/lib/Tractor";
@@ -40,7 +42,7 @@ const selectLatestBlockInfo = (data: GetBlockReturnType | undefined): MinimumVia
   if (!data) return undefined;
   return {
     number: Number(data.number),
-    timestamp: Number(data.timestamp) * 1000,
+    timestamp: reconstructBaseBlockTimestampMs(Number(data.number), Number(data.timestamp)),
   };
 };
 
@@ -74,8 +76,10 @@ export function SoilOrderbookContent({
       if (!latestBlockInfo || events.length === 0) return events;
 
       return events.map((event) => {
-        const blockDiff = latestBlockInfo.number - event.blockNumber;
-        const timestamp = latestBlockInfo.timestamp - blockDiff * 2000;
+        const timestamp =
+          typeof event.timestamp === "number" && Number.isFinite(event.timestamp) && event.timestamp > 0
+            ? event.timestamp
+            : estimateBaseBlockTimestampMs(event.blockNumber, latestBlockInfo.number, latestBlockInfo.timestamp);
         return {
           ...event,
           timestamp,
@@ -140,6 +144,7 @@ export function SoilOrderbookContent({
       podLineLength: d.maxPodlineLengthAsString,
       minSoil: d.sowAmounts.minAmountToSowPerSeasonAsString,
       operatorTip: TokenValue.fromBlockchain(d.operatorParams.operatorTipAmount, 6).toHuman(),
+      morningAuction: d.runBlocksAfterSunrise < BigInt(MORNING_AUCTION_BLOCKS),
       tokenStrategy: getTokenStrategy(d),
     });
   }, [selectedOrder]);
@@ -354,7 +359,7 @@ export function SoilOrderbookContent({
         </TableCell>
         <TableCell className="py-2 text-right">
           {decodedData && decodedData.runBlocksAfterSunrise !== undefined ? (
-            Number(decodedData.runBlocksAfterSunrise) < 300 ? (
+            Number(decodedData.runBlocksAfterSunrise) < MORNING_AUCTION_BLOCKS ? (
               <span className="text-pinto-green-4 font-medium">Yes</span>
             ) : (
               <span className="text-pinto-gray-4">No</span>

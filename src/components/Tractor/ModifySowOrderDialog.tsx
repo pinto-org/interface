@@ -1,4 +1,5 @@
 import { diamondABI } from "@/constants/abi/diamondABI";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 
 import { TV } from "@/classes/TokenValue";
 import { TokenValue } from "@/classes/TokenValue";
@@ -244,7 +245,7 @@ export default function ModifyTractorOrderDialog({
       podLineLength: formatter.noDecTrunc(data.maxPodlineLengthAsString),
       operatorTip: existingTip,
       customOperatorTip: existingTip,
-      morningAuction: data.runBlocksAfterSunrise === 0n,
+      morningAuction: data.runBlocksAfterSunrise < BigInt(MORNING_AUCTION_BLOCKS),
       selectedTokenStrategy: tokenStrategy ?? { type: "LOWEST_SEEDS" as const },
       referralCode: referralCodeToUse,
     });
@@ -377,7 +378,15 @@ export default function ModifyTractorOrderDialog({
 
     if (formStep === 2) {
       // REVIEW -> Create blueprint and show review dialog
+      const existingRunBlocks = existingOrder.decodedData?.runBlocksAfterSunrise;
+      const runBlocksAfterSunriseOverride =
+        existingRunBlocks !== undefined &&
+        form.getValues().morningAuction === existingRunBlocks < BigInt(MORNING_AUCTION_BLOCKS)
+          ? existingRunBlocks.toString()
+          : undefined;
+
       await handleCreateBlueprint(form, undefined, {
+        runBlocksAfterSunriseOverride,
         onSuccess: () => {
           setShowReview(true);
         },
@@ -1241,7 +1250,7 @@ const getMapping = (
     },
     morningAuction: {
       label: "Morning Auction",
-      prev: existing.runBlocksAfterSunrise === 0n,
+      prev: existing.runBlocksAfterSunrise < BigInt(MORNING_AUCTION_BLOCKS),
       curr: orderData.morningAuction,
     },
     strategy: {

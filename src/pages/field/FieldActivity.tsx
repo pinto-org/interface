@@ -6,6 +6,8 @@ import { SoilOrderbookDialog } from "@/components/Tractor/SoilOrderbook";
 import { Button } from "@/components/ui/Button";
 import IconImage from "@/components/ui/IconImage";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { BASE_BLOCK_TIME_MS } from "@/constants/blocks";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 import { OrderbookEntry, SowBlueprintData, decodeSowTractorData, unwrapSowBlueprintData } from "@/lib/Tractor";
 import useFieldSowEvents from "@/state/events/useFieldSowEvents";
 import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
@@ -25,33 +27,6 @@ interface FieldActivityItem {
   address: string;
   txHash: string;
 }
-
-/**
- * Estimates the season number for a transaction based on its block number
- * Using the knowledge that a new season starts each hour and blocks are ~2 seconds each
- */
-const estimateSeasonFromBlock = (
-  eventBlockNumber: number,
-  latestBlockNumber: number,
-  currentSeason: number | undefined,
-): number | null => {
-  // Return null if we don't have valid inputs yet
-  if (!latestBlockNumber || !currentSeason) return null;
-
-  // On Base, blocks are approximately 2 seconds each
-  // 1 hour = 3600 seconds = ~1800 blocks per season
-  const BLOCKS_PER_SEASON = 1800;
-
-  // Calculate block difference from the latest block
-  const blockDifference = latestBlockNumber - eventBlockNumber;
-
-  // Calculate how many seasons ago this was
-  const seasonsAgo = Math.floor(blockDifference / BLOCKS_PER_SEASON);
-
-  // Calculate the estimated season (ensure it's at least 1)
-  const estimatedSeason = currentSeason - seasonsAgo;
-  return estimatedSeason > 0 ? estimatedSeason : null;
-};
 
 const FieldActivity = () => {
   const currentSeason = useSeason();
@@ -236,7 +211,7 @@ const TractorOrderRow = React.memo(
               ? parseInt(decodedData.runBlocksAfterSunriseAsString)
               : 0;
 
-            if (runBlocks < 300) {
+            if (runBlocks < MORNING_AUCTION_BLOCKS) {
               // Morning auction orders - show min temp
               return `≥ ${minTemp.toFixed(2)}%`;
             } else {
@@ -465,7 +440,7 @@ const estimateExecutionTime = (order: OrderbookEntry): string => {
   if (decodedData && decodedData.runBlocksAfterSunriseAsString) {
     const runBlocks = parseInt(decodedData.runBlocksAfterSunriseAsString);
 
-    // Estimate execution time as next hour + 2 seconds × runBlocksAfterSunrise
+    // Estimate execution time as next hour + 200ms × runBlocksAfterSunrise
     const now = new Date();
     const nextHour = new Date(now);
     nextHour.setHours(nextHour.getHours() + 1);
@@ -473,8 +448,8 @@ const estimateExecutionTime = (order: OrderbookEntry): string => {
     nextHour.setSeconds(0);
     nextHour.setMilliseconds(0);
 
-    // Add delay based on runBlocksAfterSunrise (2 seconds per block)
-    const estimatedTime = new Date(nextHour.getTime() + runBlocks * 2 * 1000);
+    // Add delay based on runBlocksAfterSunrise (200ms per block on Base post-Denim)
+    const estimatedTime = new Date(nextHour.getTime() + runBlocks * BASE_BLOCK_TIME_MS);
 
     return estimatedTime.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
@@ -490,7 +465,7 @@ const getPredictedSowTemperature = (order: OrderbookEntry, currentTemperature: {
   const decodedData = getDecodedTractorData(order);
   if (decodedData && decodedData.runBlocksAfterSunriseAsString) {
     const runBlocks = parseInt(decodedData.runBlocksAfterSunriseAsString);
-    if (runBlocks >= 300 && currentTemperature.max) {
+    if (runBlocks >= MORNING_AUCTION_BLOCKS && currentTemperature.max) {
       // After morning auction - use max of current temperature and minimum temperature
       const currentTemp = currentTemperature.max.toNumber();
       return Math.max(currentTemp, minTemp);

@@ -1,12 +1,13 @@
 import { TV, TokenValue } from "@/classes/TokenValue";
 import { sowBlueprintReferralV0ABI } from "@/constants/abi/SowBlueprintReferralV0ABI";
-import { sowCompatibleABI } from "@/utils/tractorSowABI";
 import { convertUpBlueprintV0ABI } from "@/constants/abi/convertUpBlueprintV0ABI";
 import { diamondABI } from "@/constants/abi/diamondABI";
+import { estimateBaseBlockTimestampMs, reconstructBaseBlockTimestampMs } from "@/constants/blocks";
 import { SEEDS, STALK } from "@/constants/internalTokens";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import { getChainConstant } from "@/utils/chain";
 import { stringEq } from "@/utils/string";
+import { sowCompatibleABI } from "@/utils/tractorSowABI";
 import { AdvancedFarmCall, AdvancedPipeCall, MinimumViableBlock } from "@/utils/types";
 import { MayArray } from "@/utils/types.generic";
 import { arrayify } from "@/utils/utils";
@@ -310,9 +311,8 @@ export const getSelectRequisitionType = (requisitionsType: MayArray<RequisitionT
       if (latestBlock) {
         // Convert all BigInt values to Number before arithmetic operations
         const eventBlockNumber = Number(event.blockNumber);
-
-        // Calculate timestamp (approximately 2 seconds per block)
-        timestamp = latestTimestamp * 1000 - (latestBlockNumber - eventBlockNumber) * 2000;
+        const latestTimestampMs = reconstructBaseBlockTimestampMs(latestBlockNumber, latestTimestamp);
+        timestamp = estimateBaseBlockTimestampMs(eventBlockNumber, latestBlockNumber, latestTimestampMs);
       }
 
       // separate the convert up and sow blueprints for now to keep types simple

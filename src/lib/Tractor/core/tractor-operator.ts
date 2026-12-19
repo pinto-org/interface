@@ -1,6 +1,6 @@
 import { tractorHelpersABI } from "@/constants/abi/TractorHelpersABI";
 import { TRACTOR_HELPERS_ADDRESS } from "@/constants/address";
-import { TIME_TO_BLOCKS } from "@/constants/blocks";
+import { getBaseLookbackFromBlock } from "@/constants/blocks";
 import { beanstalkAbi } from "@/generated/contractHooks";
 import { MinimumViableBlock } from "@/utils/types";
 import { PublicClient, decodeEventLog, decodeFunctionData } from "viem";
@@ -129,20 +129,27 @@ export function parsePasteInstructions(requisition: TractorRequisitionEvent): Pa
   }
 }
 
+const DEFAULT_AVERAGE_TIP_LOOKBACK_SECONDS = 60n * 86_400n;
+
 /**
- * Calculates the average tip paid from OperatorReward events in the last 14 days.
- * Returns 1 if no events are found.
+ * Calculates the average tip paid from OperatorReward events in the last 60 days.
+ * Returns 0.2 if no events are found.
  */
 export async function getAverageTipPaid(
   publicClient: PublicClient,
   currentBlock: MinimumViableBlock<bigint>,
-  lookbackBlocks: bigint = TIME_TO_BLOCKS.month * 2n,
+  lookbackBlocks?: bigint,
 ): Promise<number> {
   console.debug("[Tractor/getAverageTipPaid] FETCHING", { currentBlock, lookbackBlocks });
 
   try {
-    // Calculate starting block (use max of deployment block or lookback. Default is 14 days)
-    const lookback = currentBlock.number > lookbackBlocks ? currentBlock.number - lookbackBlocks : 0n;
+    // Calculate starting block (use max of deployment block or lookback; default is 60 days Denim-aware)
+    const lookback =
+      lookbackBlocks !== undefined
+        ? currentBlock.number > lookbackBlocks
+          ? currentBlock.number - lookbackBlocks
+          : 0n
+        : getBaseLookbackFromBlock(currentBlock.number, DEFAULT_AVERAGE_TIP_LOOKBACK_SECONDS);
     const fromBlock = lookback > TRACTOR_DEPLOYMENT_BLOCK ? lookback : TRACTOR_DEPLOYMENT_BLOCK;
 
     // Query for OperatorReward events
