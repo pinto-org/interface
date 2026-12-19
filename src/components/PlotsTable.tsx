@@ -5,15 +5,16 @@ import { TokenValue } from "@/classes/TokenValue";
 import { PODS } from "@/constants/internalTokens";
 import useIsMobile from "@/hooks/display/useIsMobile";
 import { useFarmerField } from "@/state/useFarmerField";
-import { useHarvestableIndex } from "@/state/useFieldData";
+import { useHarvestableIndex, usePodLine, usePodLoading } from "@/state/useFieldData";
 import { formatter, truncateHex } from "@/utils/format";
 import { Plot } from "@/utils/types";
 import { CornerBottomLeftIcon } from "@radix-ui/react-icons";
 import { HTMLMotionProps } from "framer-motion";
-import React, { forwardRef, HTMLAttributes, useMemo } from "react";
+import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CheckmarkCircle from "./CheckmarkCircle";
 import { RightArrowIcon } from "./Icons";
+import MyPodsLineChart from "./MyPodsLineChart";
 import IconImage from "./ui/IconImage";
 import { Table, TableBody, TableCell, TableRow } from "./ui/Table";
 import { ToggleGroupItem } from "./ui/ToggleGroup";
@@ -27,6 +28,8 @@ type PlotRowProps = HTMLMotionProps<"tr"> &
     isSelected?: boolean;
     showClaimable?: boolean;
     disableHover?: boolean;
+    isChartHighlighted?: boolean;
+    isFlashHighlighted?: boolean;
     isMobile: boolean;
   };
 
@@ -40,6 +43,8 @@ const PlotRow = forwardRef<HTMLTableRowElement, PlotRowProps>(
       isSelected,
       showClaimable,
       disableHover,
+      isChartHighlighted,
+      isFlashHighlighted,
       isMobile,
       className,
       ...props
@@ -85,7 +90,10 @@ const PlotRow = forwardRef<HTMLTableRowElement, PlotRowProps>(
         onClick={() => {
           !useToggle && navigate("/field");
         }}
-        className={`h-[4.5rem] bg-transparent items-center ${!disableHover ? "hover:bg-pinto-green-1/50 hover:cursor-pointer" : ""}`}
+        className={`h-[4.5rem] items-center transition-colors ${
+          isFlashHighlighted ? "bg-pinto-green-1/80" : isChartHighlighted ? "bg-pinto-orange-1/70" : "bg-transparent"
+        } ${!disableHover ? "hover:bg-pinto-green-1/50 hover:cursor-pointer" : ""} ${className ?? ""}`}
+        style={isFlashHighlighted ? { transitionDuration: "1200ms" } : undefined}
         ref={ref}
         {...props}
       >
@@ -248,16 +256,58 @@ export default function PlotsTable({
   selected,
   useToggle,
   showClaimable,
+  showPodLineChart,
   disableHover,
 }: {
   selected?: string[];
   useToggle?: boolean;
   showClaimable?: boolean;
+  showPodLineChart?: boolean;
   disableHover?: boolean;
 }) {
   const farmerField = useFarmerField();
   const harvestableIndex = useHarvestableIndex();
+  const podLine = usePodLine();
+  const podLineLoading = usePodLoading();
   const isMobile = useIsMobile();
+  const navigate = useNavigate();
+
+  const [hoveredRowKey, setHoveredRowKey] = useState<string | null>(null);
+  const [hoveredChartKeys, setHoveredChartKeys] = useState<Set<string> | null>(null);
+  const [flashRowKey, setFlashRowKey] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const flashTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSegmentHover = useCallback((plotKeys: string[] | null) => {
+    setHoveredChartKeys(plotKeys ? new Set(plotKeys) : null);
+  }, []);
+
+  const handleSegmentSelect = useCallback((plotKey: string) => {
+    const rowEl = rowRefs.current.get(plotKey);
+    if (rowEl) {
+      rowEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setFlashRowKey(plotKey);
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashRowKey(null);
+      flashTimerRef.current = null;
+    }, 1800);
+  }, []);
+
+  const handleHarvestableClick = useCallback(() => {
+    navigate("/field?action=harvest");
+  }, [navigate]);
 
   const hasHarvestablePods = farmerField.plots.some((plot) => plot.harvestablePods.gt(0));
   // Show only plots that have non-harvestable pods
@@ -290,6 +340,18 @@ export default function PlotsTable({
 
   return (
     <>
+      {showPodLineChart && (
+        <MyPodsLineChart
+          plots={farmerField.plots}
+          harvestableIndex={harvestableIndex}
+          podLine={podLine}
+          isLoading={podLineLoading || farmerField.isLoading}
+          hoveredPlotKey={hoveredRowKey}
+          onSegmentHover={handleSegmentHover}
+          onSegmentSelect={handleSegmentSelect}
+          onHarvestableClick={handleHarvestableClick}
+        />
+      )}
       <Table>
         <TableBody className="[&_tr:first-child]:border-t [&_tr:last-child]:border-b">
           {hasHarvestablePods &&
@@ -322,19 +384,34 @@ export default function PlotsTable({
               />
             ))}
           {plotsToShow.map((plot) => {
+            const plotKey = plot.index.toHuman();
+            const isChartHighlighted = Boolean(hoveredChartKeys?.has(plotKey));
+            const isFlashHighlighted = flashRowKey === plotKey;
+            const bindRowRef = (el: HTMLTableRowElement | null) => {
+              if (el) {
+                rowRefs.current.set(plotKey, el);
+              } else {
+                rowRefs.current.delete(plotKey);
+              }
+            };
             if (useToggle) {
               return (
                 <ToggleGroupItem
-                  value={plot.index.toHuman()}
-                  aria-label={`Select Plot ${plot.index.toHuman()}`}
-                  key={`toggle_${plot.index.toHuman()}`}
+                  value={plotKey}
+                  aria-label={`Select Plot ${plotKey}`}
+                  key={`toggle_${plotKey}`}
                   asChild
                 >
                   <PlotRow
+                    ref={bindRowRef}
                     plot={plot}
                     harvestableIndex={harvestableIndex}
                     useToggle
-                    isSelected={selected?.includes(plot.index.toHuman())}
+                    isSelected={selected?.includes(plotKey)}
+                    isChartHighlighted={isChartHighlighted}
+                    isFlashHighlighted={isFlashHighlighted}
+                    onMouseEnter={showPodLineChart ? () => setHoveredRowKey(plotKey) : undefined}
+                    onMouseLeave={showPodLineChart ? () => setHoveredRowKey(null) : undefined}
                     isMobile={isMobile}
                   />
                 </ToggleGroupItem>
@@ -342,10 +419,15 @@ export default function PlotsTable({
             }
             return (
               <PlotRow
+                ref={bindRowRef}
                 plot={plot}
                 harvestableIndex={harvestableIndex}
-                key={`plot_${plot.index.toHuman()}`}
+                key={`plot_${plotKey}`}
                 disableHover={disableHover}
+                isChartHighlighted={isChartHighlighted}
+                isFlashHighlighted={isFlashHighlighted}
+                onMouseEnter={showPodLineChart ? () => setHoveredRowKey(plotKey) : undefined}
+                onMouseLeave={showPodLineChart ? () => setHoveredRowKey(null) : undefined}
                 isMobile={isMobile}
               />
             );
