@@ -47,9 +47,17 @@ test.each([["Modify without optimization", undefined], ["New with optimization",
     expect(fixture.quote).toHaveBeenCalledOnce();
     expect(fixture.encode.mock.calls[0][0].protocolAddress).toBe(fixture.diamond);
     expect(fixture.encode.mock.calls[0][0].farmerDeposits).toBe(deposits);
+    expect(fixture.encode.mock.calls[0][0].runBlocksAfterSunrise).toBe("3000");
     expect(success).toHaveBeenCalledOnce();
   },
 );
+test("Sets runBlocksAfterSunrise to 0 when morningAuction is enabled", async () => {
+  const success = vi.fn();
+  const morningForm = { getValues: () => ({ ...form.getValues(), morningAuction: true }) };
+  await act(async () => { await state.handleCreateBlueprint(morningForm as any, undefined, { onSuccess: success }); });
+  expect(fixture.encode.mock.calls[0][0].runBlocksAfterSunrise).toBe("0");
+  expect(success).toHaveBeenCalledOnce();
+});
 test("Modify still requires a fresh sufficient funding quote", async () => {
   fixture.quote.mockResolvedValue({ pintos: 0n });
   const failure = vi.fn();

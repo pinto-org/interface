@@ -1,5 +1,6 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { SILO_HELPERS_ADDRESS, TRACTOR_HELPERS_ADDRESS } from "@/constants/address";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import { useTokenMap } from "@/hooks/pinto/useTokenMap";
@@ -310,7 +311,7 @@ export const useSowOrderV0State = () => {
           maxAmountToSowPerSeason: formData.maxPerSeason,
           maxPodlineLength: formData.podLineLength,
           maxGrownStalkPerBdv: TokenValue.fromBigInt(SOW_FORM_MAX_GROWN_STALK, 6).toHuman(),
-          runBlocksAfterSunrise: formData.morningAuction ? "0" : "300",
+          runBlocksAfterSunrise: formData.morningAuction ? "0" : String(MORNING_AUCTION_BLOCKS),
           operatorTip: formData.operatorTip,
           whitelistedOperators: [],
           tokenStrategy: formData.selectedTokenStrategy as TractorTokenStrategy,

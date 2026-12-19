@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/Label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import { Switch } from "@/components/ui/Switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 import { PINTO } from "@/constants/tokens";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
 import { OrderbookEntry, SowBlueprintData, decodeSowTractorData, unwrapSowBlueprintData } from "@/lib/Tractor";
@@ -354,7 +355,7 @@ export function SoilOrderbookContent({
         </TableCell>
         <TableCell className="py-2 text-right">
           {decodedData && decodedData.runBlocksAfterSunrise !== undefined ? (
-            Number(decodedData.runBlocksAfterSunrise) < 300 ? (
+            Number(decodedData.runBlocksAfterSunrise) < MORNING_AUCTION_BLOCKS ? (
               <span className="text-pinto-green-4 font-medium">Yes</span>
             ) : (
               <span className="text-pinto-gray-4">No</span>
