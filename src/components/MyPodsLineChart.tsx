@@ -34,6 +34,39 @@ interface MyPodsLineChartProps {
 
 const MIN_SEGMENT_WIDTH_PX = 3;
 
+function getSegmentBoxStyle(seg: PodLineSegment): React.CSSProperties {
+  return {
+    left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${MIN_SEGMENT_WIDTH_PX}px)))`,
+    width: `${seg.widthPercent}%`,
+    minWidth: `${MIN_SEGMENT_WIDTH_PX}px`,
+  };
+}
+
+function IndicatorPin({ isActive }: { isActive: boolean }) {
+  const color = isActive ? "#ED7A00" : "#246645";
+  return (
+    <svg
+      width="8"
+      height="16"
+      viewBox="0 0 8 16"
+      fill="none"
+      className="block shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      <line
+        x1="4"
+        y1={isActive ? "3.5" : "5.5"}
+        x2="4"
+        y2="16"
+        stroke={color}
+        strokeWidth={isActive ? "2" : "1.5"}
+        strokeLinecap="butt"
+      />
+      <circle cx="4" cy={isActive ? "3" : "5"} r={isActive ? "2.75" : "2"} fill={color} />
+    </svg>
+  );
+}
+
 export default function MyPodsLineChart({
   plots,
   harvestableIndex,
@@ -198,7 +231,7 @@ export default function MyPodsLineChart({
 
         <div className="flex items-center gap-4 text-xs text-pinto-gray-6">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[#E8E4DA] border border-pinto-gray-2" />
+            <span className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[#ECE8DF]" />
             <span>Pod Line ({formatAxisPods(podLineNum)})</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -265,25 +298,13 @@ export default function MyPodsLineChart({
             return (
               <div
                 key={`tick-${seg.id}`}
-                className="absolute bottom-0 flex flex-col items-center transition-all duration-100"
+                className="absolute inset-y-0 flex items-end justify-center"
                 style={{
-                  left: `${seg.centerPercent}%`,
-                  transform: "translateX(-50%)",
+                  ...getSegmentBoxStyle(seg),
                   zIndex: isActive ? 20 : 10,
                 }}
               >
-                <span
-                  className={cn(
-                    "rounded-full transition-all duration-100",
-                    isActive ? "h-1.5 w-1.5 bg-pinto-warning-orange" : "h-1 w-1 bg-pinto-green-3",
-                  )}
-                />
-                <span
-                  className={cn(
-                    "w-[1.5px] transition-all duration-100",
-                    isActive ? "h-3.5 bg-pinto-warning-orange w-[2px]" : "h-2.5 bg-pinto-green-3/85",
-                  )}
-                />
+                <IndicatorPin isActive={isActive} />
               </div>
             );
           })}
@@ -291,21 +312,17 @@ export default function MyPodsLineChart({
           {/* Always show an indicator line for the active segment even if deduped from static ticks */}
           {activeSegment && !activeIndicatorAlreadyInStatic && (
             <div
-              className="absolute bottom-0 flex flex-col items-center z-20"
-              style={{
-                left: `${activeSegment.centerPercent}%`,
-                transform: "translateX(-50%)",
-              }}
+              className="absolute inset-y-0 flex items-end justify-center z-20"
+              style={getSegmentBoxStyle(activeSegment)}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-pinto-warning-orange" />
-              <span className="h-3.5 w-[2px] bg-pinto-warning-orange" />
+              <IndicatorPin isActive={true} />
             </div>
           )}
         </div>
 
-        {/* Full Pod Line Bar */}
+        {/* Full Pod Line Bar (borderless so owned slices sit completely flush top-to-bottom) */}
         <div
-          className="relative h-9 sm:h-10 w-full rounded-lg border border-pinto-gray-2 bg-[#ECE8DF] overflow-hidden"
+          className="relative h-9 sm:h-10 w-full rounded-lg bg-[#ECE8DF] overflow-hidden"
           role="img"
           aria-label={`Pod Line ownership chart showing ${formatCompactPods(totalUnharvestablePods)} Pods (${lineShareLabel} of the ${formatAxisPods(podLineNum)} Pod Line)`}
         >
@@ -335,15 +352,9 @@ export default function MyPodsLineChart({
                 data-podline-segment={seg.id}
                 className={cn(
                   "absolute inset-y-0 transition-colors duration-100",
-                  isActive
-                    ? "bg-pinto-warning-orange z-20 shadow-[0_0_0_1px_rgba(237,122,0,0.45)]"
-                    : "bg-pinto-green-4 hover:bg-pinto-green-3 z-10",
+                  isActive ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-4 hover:bg-pinto-green-3 z-10",
                 )}
-                style={{
-                  left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${MIN_SEGMENT_WIDTH_PX}px)))`,
-                  width: `${seg.widthPercent}%`,
-                  minWidth: `${MIN_SEGMENT_WIDTH_PX}px`,
-                }}
+                style={getSegmentBoxStyle(seg)}
               />
             );
           })}
