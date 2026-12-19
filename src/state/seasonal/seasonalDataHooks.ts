@@ -555,36 +555,63 @@ export function useSeasonalSiloActiveFarmersCache(fromSeason: number, toSeason: 
 
 /** ==================== Beanstalk FieldHourlySnapshot ==================== **/
 
-export function useSeasonalPodRate(fromSeason: number, toSeason: number): UseSeasonalResult {
-  return useSeasonalBeanstalkFieldSG(fromSeason, toSeason, (fieldHourly, timestamp) => ({
-    season: Number(fieldHourly.season),
-    value: Number(fieldHourly.podRate),
-    timestamp,
-  }));
+export function computeSeasonalPodRate(
+  podLineData: SeasonalChartData[] | undefined,
+  supplyData: SeasonalChartData[] | undefined,
+): SeasonalChartData[] {
+  if (!podLineData?.length || !supplyData?.length) {
+    return [];
+  }
+
+  const supplyBySeason = new Map<number, number>();
+  for (const entry of supplyData) {
+    supplyBySeason.set(entry.season, entry.value);
+  }
+
+  const podRateBySeason = new Map<number, SeasonalChartData>();
+  for (const entry of podLineData) {
+    const supply = supplyBySeason.get(entry.season);
+    if (supply === undefined) continue;
+    podRateBySeason.set(entry.season, {
+      season: entry.season,
+      value: supply > 0 ? entry.value / supply : 0,
+      timestamp: entry.timestamp,
+    });
+  }
+
+  return Array.from(podRateBySeason.values()).sort((a, b) => a.season - b.season);
 }
 
-function useSeasonalPodRateCacheInternal(fromSeason: number, toSeason: number): UseSeasonalResult {
-  return useSeasonalBeanstalkFieldCache(fromSeason, toSeason, (fieldHourly, timestamp) => ({
-    season: Number(fieldHourly.season),
-    value: Number(fieldHourly.podRate),
-    timestamp,
-  }));
+export function useSeasonalPodRate(fromSeason: number, toSeason: number): UseSeasonalResult {
+  const podLine = useSeasonalPodLine(fromSeason, toSeason);
+  const supply = useSeasonalSupply(fromSeason, toSeason);
+  const isLoading = podLine.isLoading || supply.isLoading;
+  const isError = podLine.isError || supply.isError;
+
+  const data = useMemo(() => {
+    if (isLoading || isError) {
+      return undefined;
+    }
+    return computeSeasonalPodRate(podLine.data, supply.data);
+  }, [podLine.data, supply.data, isLoading, isError]);
+
+  return { data, isLoading, isError };
 }
 
 export function useSeasonalPodRateCache(fromSeason: number, toSeason: number): UseSeasonalResult {
-  const cacheResult = useSeasonalPodRateCacheInternal(fromSeason, toSeason);
-  const shouldUseSG = useShouldUseSGFallback(cacheResult);
-  const sgResult = useSeasonalBeanstalkFieldSG(
-    fromSeason,
-    toSeason,
-    (fieldHourly, timestamp) => ({
-      season: Number(fieldHourly.season),
-      value: Number(fieldHourly.podRate),
-      timestamp,
-    }),
-    shouldUseSG,
-  );
-  return useCacheWithSGFallback(cacheResult, sgResult);
+  const podLine = useSeasonalPodLineCache(fromSeason, toSeason);
+  const supply = useSeasonalSupply(fromSeason, toSeason);
+  const isLoading = podLine.isLoading || supply.isLoading;
+  const isError = podLine.isError || supply.isError;
+
+  const data = useMemo(() => {
+    if (isLoading || isError) {
+      return undefined;
+    }
+    return computeSeasonalPodRate(podLine.data, supply.data);
+  }, [podLine.data, supply.data, isLoading, isError]);
+
+  return { data, isLoading, isError };
 }
 
 export function useSeasonalTemperature(fromSeason: number, toSeason: number): UseSeasonalResult {

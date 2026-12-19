@@ -511,6 +511,10 @@ export default function useSeasonsData(
         allData.crosses = beanHourly.crosses;
         allData.supply = TokenValue.fromBlockchain(beanHourly.supply, tokenData.mainToken.decimals);
         allData.supplyInPegLP = TokenValue.fromBlockchain(beanHourly.supply, tokenData.mainToken.decimals);
+        // Derive Pod Rate from unharvestablePods / bean subgraph supply since pintostalk season.beans drifted.
+        if (allData.unharvestablePods && allData.supply.gt(0)) {
+          allData.podRate = allData.unharvestablePods.div(allData.supply, 18).mul(100);
+        }
 
         // No sync offset needed for some of these
         const beanHourlyNoSync = beanResults[idx].beanHourlySnapshot;
