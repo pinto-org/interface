@@ -107,20 +107,27 @@ function computeRestingCardLayouts(zones: LoupeZone[], containerWidth: number): 
   if (n === 0 || containerWidth <= 0) return map;
 
   const maxCardW = n === 1 ? Math.min(340, containerWidth) : Math.min(260, (containerWidth - (n - 1) * CARD_GAP) / n);
-  const cardW = Math.max(120, maxCardW);
+  const cardW = Math.max(120, Math.min(maxCardW, (containerWidth - (n - 1) * CARD_GAP) / n));
+  const maxX = Math.max(0, containerWidth - cardW);
+
+  const brackets = zones.map((zone) => getSourceBracket(zone, containerWidth));
+
+  // Center each card directly over its source zone, then relax collisions left-to-right and right-to-left
+  // so 1- and 2-plot wallets stay centered right above their plots while 3-zone wallets never overlap.
+  const xs = brackets.map(({ x0, x1 }) => clamp((x0 + x1) / 2 - cardW / 2, 0, maxX));
+  for (let i = 1; i < n; i += 1) {
+    xs[i] = Math.max(xs[i], xs[i - 1] + cardW + CARD_GAP);
+  }
+  if (xs[n - 1] > maxX) {
+    xs[n - 1] = maxX;
+    for (let i = n - 2; i >= 0; i -= 1) {
+      xs[i] = Math.min(xs[i], xs[i + 1] - cardW - CARD_GAP);
+    }
+  }
 
   zones.forEach((zone, idx) => {
-    const { x0, x1 } = getSourceBracket(zone, containerWidth);
-    const sourceCenter = (x0 + x1) / 2;
-    let x: number;
-    if (n === 1) {
-      x = clamp(sourceCenter - cardW / 2, 0, Math.max(0, containerWidth - cardW));
-    } else {
-      // Evenly distributed slots prevent any horizontal overlap and guarantee trapezoids never cross
-      const slotSpan = (containerWidth - cardW) / (n - 1);
-      x = idx * slotSpan;
-    }
-    map.set(zone.id, { x, width: cardW, sourceX0: x0, sourceX1: x1 });
+    const { x0, x1 } = brackets[idx];
+    map.set(zone.id, { x: clamp(xs[idx], 0, maxX), width: cardW, sourceX0: x0, sourceX1: x1 });
   });
 
   return map;
