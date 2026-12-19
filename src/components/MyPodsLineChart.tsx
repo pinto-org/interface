@@ -1,19 +1,26 @@
 import { TokenValue } from "@/classes/TokenValue";
 import TextSkeleton from "@/components/TextSkeleton";
+import useIsMobile from "@/hooks/display/useIsMobile";
 import { formatter } from "@/utils/format";
 import { Plot } from "@/utils/types";
 import { cn } from "@/utils/utils";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type PodLineSegment,
+  type LoupeMiniSlice,
+  type LoupeZone,
+  buildLiveLoupeZone,
   buildPodLineAxisTicks,
   buildPodLineSegments,
+  buildRestingLoupeZones,
+  extractPodEntries,
+  findNearestMiniSlice,
   findNearestSegment,
   formatAxisPods,
   formatCompactPods,
   formatLineShare,
   formatPositionPercent,
-  selectIndicatorLineSegments,
+  formatRangeLabel,
+  getPlotEffectiveTemp,
 } from "./MyPodsLineChart.utils";
 
 interface MyPodsLineChartProps {
@@ -23,47 +30,229 @@ interface MyPodsLineChartProps {
   isLoading?: boolean;
   /** Plot index key (`plot.index.toHuman()`) currently hovered in PlotsTable */
   hoveredPlotKey?: string | null;
-  /** Called when a user hovers/leaves a segment in the chart */
+  /** Called when a user hovers/leaves a segment or loupe in the chart */
   onSegmentHover?: (plotKeys: string[] | null) => void;
-  /** Called when a user clicks a segment in the chart (passes first plot key to scroll/highlight) */
+  /** Called when a user clicks a segment or loupe slice (passes plot key to scroll/highlight) */
   onSegmentSelect?: (plotKey: string) => void;
   /** Called when the harvestable pill is clicked */
   onHarvestableClick?: () => void;
   className?: string;
 }
 
-const MIN_SEGMENT_WIDTH_PX = 3;
+type InspectState =
+  | { mode: "idle" }
+  | { mode: "rest"; zoneId: string; sliceId: string | null }
+  | { mode: "live"; centerPlace: number; sliceId: string | null };
 
-function getSegmentBoxStyle(seg: PodLineSegment): React.CSSProperties {
-  return {
-    left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${MIN_SEGMENT_WIDTH_PX}px)))`,
-    width: `${seg.widthPercent}%`,
-    minWidth: `${MIN_SEGMENT_WIDTH_PX}px`,
-  };
+const DESKTOP_CARD_HEIGHT = 86;
+const MOBILE_CARD_HEIGHT = 88;
+const BRIDGE_HEIGHT = 38;
+const BAR_HEIGHT = 32;
+const CARD_GAP = 14;
+const MIN_OVERVIEW_SLICE_PX = 2;
+const MIN_MINI_SLICE_PX = 4;
+const MIN_BRACKET_PX = 8;
+
+interface CardLayout {
+  x: number;
+  width: number;
+  sourceX0: number;
+  sourceX1: number;
 }
 
-function IndicatorPin({ isActive }: { isActive: boolean }) {
-  const color = isActive ? "#ED7A00" : "#246645";
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function getSourceBracket(zone: LoupeZone, containerWidth: number): { x0: number; x1: number } {
+  const rawX0 = zone.startFrac * containerWidth;
+  const rawX1 = zone.endFrac * containerWidth;
+  if (rawX1 - rawX0 >= MIN_BRACKET_PX) {
+    return { x0: rawX0, x1: rawX1 };
+  }
+  const center = (rawX0 + rawX1) / 2;
+  const half = MIN_BRACKET_PX / 2;
+  const x0 = clamp(center - half, 0, Math.max(0, containerWidth - MIN_BRACKET_PX));
+  return { x0, x1: Math.min(containerWidth, x0 + MIN_BRACKET_PX) };
+}
+
+function computeRestingCardLayouts(zones: LoupeZone[], containerWidth: number): Map<string, CardLayout> {
+  const map = new Map<string, CardLayout>();
+  const n = zones.length;
+  if (n === 0 || containerWidth <= 0) return map;
+
+  const maxCardW = n === 1 ? Math.min(340, containerWidth) : Math.min(260, (containerWidth - (n - 1) * CARD_GAP) / n);
+  const cardW = Math.max(120, maxCardW);
+
+  zones.forEach((zone, idx) => {
+    const { x0, x1 } = getSourceBracket(zone, containerWidth);
+    const sourceCenter = (x0 + x1) / 2;
+    let x: number;
+    if (n === 1) {
+      x = clamp(sourceCenter - cardW / 2, 0, Math.max(0, containerWidth - cardW));
+    } else {
+      // Evenly distributed slots prevent any horizontal overlap and guarantee trapezoids never cross
+      const slotSpan = (containerWidth - cardW) / (n - 1);
+      x = idx * slotSpan;
+    }
+    map.set(zone.id, { x, width: cardW, sourceX0: x0, sourceX1: x1 });
+  });
+
+  return map;
+}
+
+interface LoupeCardProps {
+  zone: LoupeZone;
+  podLineNum: number;
+  isActive: boolean;
+  isDimmed: boolean;
+  activeSlice: LoupeMiniSlice | null;
+  highlightedPlotKey: string | null;
+  style: React.CSSProperties;
+  onCardEnter: () => void;
+  onCardLeave: () => void;
+  onMiniBarMove: (slice: LoupeMiniSlice | null) => void;
+  onMiniBarClick: (slice: LoupeMiniSlice | null) => void;
+}
+
+function LoupeCard({
+  zone,
+  podLineNum,
+  isActive,
+  isDimmed,
+  activeSlice,
+  highlightedPlotKey,
+  style,
+  onCardEnter,
+  onCardLeave,
+  onMiniBarMove,
+  onMiniBarClick,
+}: LoupeCardProps) {
+  const miniBarRef = useRef<HTMLDivElement>(null);
+
+  const handleMiniPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = miniBarRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const pct = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
+    onMiniBarMove(findNearestMiniSlice(zone.miniSlices, pct, 8));
+  };
+
+  const handleMiniClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    const rect = miniBarRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) {
+      onMiniBarClick(activeSlice ?? zone.miniSlices[0] ?? null);
+      return;
+    }
+    const pct = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
+    const nearest = findNearestMiniSlice(zone.miniSlices, pct, 12);
+    onMiniBarClick(nearest ?? activeSlice ?? zone.miniSlices[0] ?? null);
+  };
+
+  // Resolve header & detail line (either inspected sub-slice or whole zone)
+  const inspectedSlice =
+    activeSlice ??
+    (highlightedPlotKey ? zone.miniSlices.find((s) => s.plotKeys.includes(highlightedPlotKey)) ?? null : null);
+
+  const hasPlots = zone.plots.length > 0;
+  const rangeText = hasPlots
+    ? formatRangeLabel(
+        inspectedSlice ? inspectedSlice.startPlace : zone.dataStart,
+        inspectedSlice ? inspectedSlice.endPlace : zone.dataEnd,
+      )
+    : formatRangeLabel(zone.windowStart, zone.windowEnd);
+
+  const podsValue = inspectedSlice ? inspectedSlice.ownedPods : zone.ownedPods;
+  const plotCount = inspectedSlice ? inspectedSlice.plots.length : zone.plots.length;
+
+  const singlePlotTemp = useMemo(() => {
+    if (inspectedSlice && inspectedSlice.plots.length === 1) {
+      return getPlotEffectiveTemp(inspectedSlice.plots[0]);
+    }
+    if (!inspectedSlice && zone.plots.length === 1) {
+      return getPlotEffectiveTemp(zone.plots[0]);
+    }
+    return null;
+  }, [inspectedSlice, zone.plots]);
+
+  const detailLine = useMemo(() => {
+    if (!hasPlots) return "No owned plots in this window";
+    const parts: string[] = [];
+    parts.push(`${plotCount} ${plotCount === 1 ? "plot" : "plots"}`);
+    parts.push(`${formatLineShare(podsValue, podLineNum)} of line`);
+    if (singlePlotTemp !== null) {
+      parts.push(`${formatter.number(singlePlotTemp, { minValue: 0.01 })}% Temp`);
+    } else {
+      parts.push(
+        `${formatPositionPercent(inspectedSlice ? inspectedSlice.startPlace : zone.dataStart, podLineNum)} in line`,
+      );
+    }
+    return parts.join(" · ");
+  }, [hasPlots, plotCount, podsValue, podLineNum, singlePlotTemp, inspectedSlice, zone.dataStart]);
+
   return (
-    <svg
-      width="8"
-      height="16"
-      viewBox="0 0 8 16"
-      fill="none"
-      className="block shrink-0 overflow-visible"
-      aria-hidden="true"
+    <div
+      className={cn(
+        "absolute top-0 box-border rounded-xl bg-white px-3 py-2.5 transition-all duration-150 select-none cursor-pointer",
+        isActive
+          ? "border-[1.5px] border-pinto-warning-orange shadow-[0_6px_20px_-6px_rgba(237,122,0,0.28)] z-30"
+          : "border border-pinto-gray-2/90 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.08)] hover:border-pinto-green-4/70 z-20",
+        isDimmed && "opacity-30",
+      )}
+      style={style}
+      onMouseEnter={onCardEnter}
+      onMouseLeave={onCardLeave}
+      onClick={() => onMiniBarClick(inspectedSlice ?? zone.miniSlices[0] ?? null)}
     >
-      <line
-        x1="4"
-        y1={isActive ? "3.5" : "5.5"}
-        x2="4"
-        y2="16"
-        stroke={color}
-        strokeWidth={isActive ? "2" : "1.5"}
-        strokeLinecap="butt"
-      />
-      <circle cx="4" cy={isActive ? "3" : "5"} r={isActive ? "2.75" : "2"} fill={color} />
-    </svg>
+      {/* Primary header line */}
+      <div className="flex items-baseline justify-between gap-2 text-xs leading-tight truncate">
+        <span className="font-semibold text-pinto-primary truncate">{rangeText}</span>
+        <span className={cn("shrink-0 font-medium", isActive ? "text-pinto-warning-orange" : "text-pinto-gray-6")}>
+          {hasPlots ? `${formatCompactPods(podsValue)} Pods` : "Empty"}
+        </span>
+      </div>
+
+      {/* Magnified mini-bar */}
+      <div
+        ref={miniBarRef}
+        className="relative mt-2 h-6 w-full rounded-[6px] bg-[#ECE8DF] overflow-hidden cursor-pointer"
+        onPointerMove={handleMiniPointerMove}
+        onPointerLeave={() => onMiniBarMove(null)}
+        onClick={handleMiniClick}
+      >
+        {zone.miniSlices.map((slice) => {
+          const sliceActive =
+            isActive &&
+            (inspectedSlice?.id === slice.id ||
+              (highlightedPlotKey !== null && slice.plotKeys.includes(highlightedPlotKey)));
+          return (
+            <div
+              key={`mini-${slice.id}`}
+              data-loupe-mini-slice={slice.id}
+              className={cn(
+                "absolute inset-y-0 transition-colors duration-100",
+                sliceActive ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-3 hover:bg-pinto-green-4 z-10",
+              )}
+              style={{
+                left: `clamp(0px, ${slice.leftPercent}%, calc(100% - max(${slice.widthPercent}%, ${MIN_MINI_SLICE_PX}px)))`,
+                width: `${slice.widthPercent}%`,
+                minWidth: `${MIN_MINI_SLICE_PX}px`,
+              }}
+            />
+          );
+        })}
+      </div>
+
+      {/* Extra details line (reserved height so card never shifts) */}
+      <div
+        className={cn(
+          "mt-1.5 text-[11px] leading-tight truncate transition-colors duration-150",
+          isActive ? "text-pinto-primary/85 font-medium" : "text-pinto-gray-4",
+        )}
+      >
+        {detailLine}
+      </div>
+    </div>
   );
 }
 
@@ -78,17 +267,50 @@ export default function MyPodsLineChart({
   onHarvestableClick,
   className,
 }: MyPodsLineChartProps) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [hoveredSegmentId, setHoveredSegmentId] = useState<string | null>(null);
+  const isMobile = useIsMobile();
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [stageWidth, setStageWidth] = useState(0);
+  const [inspect, setInspect] = useState<InspectState>({ mode: "idle" });
+  const [mobileSelectedZoneId, setMobileSelectedZoneId] = useState<string | null>(null);
+  const lastHoveredKeysRef = useRef<string>("");
 
   const podLineNum = podLine.toNumber();
 
-  const segments = useMemo(
+  // Measure shared responsive stage width whenever the stage node mounts (including after loading finishes)
+  useEffect(() => {
+    if (!stageEl) return;
+
+    const update = () => {
+      const next = stageEl.getBoundingClientRect().width;
+      if (next > 0) setStageWidth(next);
+    };
+    update();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(update);
+      ro.observe(stageEl);
+      return () => ro.disconnect();
+    }
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [stageEl]);
+
+  const entries = useMemo(
+    () => extractPodEntries(plots, harvestableIndex, podLineNum),
+    [plots, harvestableIndex, podLineNum],
+  );
+
+  const overviewSegments = useMemo(
     () => buildPodLineSegments(plots, harvestableIndex, podLine),
     [plots, harvestableIndex, podLine],
   );
 
-  const indicatorSegments = useMemo(() => selectIndicatorLineSegments(segments), [segments]);
+  const restingZones = useMemo(
+    () => buildRestingLoupeZones(plots, harvestableIndex, podLine, 3),
+    [plots, harvestableIndex, podLine],
+  );
+
   const axisTicks = useMemo(() => buildPodLineAxisTicks(podLineNum), [podLineNum]);
 
   const { totalUnharvestablePods, totalHarvestablePods, unharvestablePlotCount } = useMemo(() => {
@@ -111,98 +333,192 @@ export default function MyPodsLineChart({
     };
   }, [plots]);
 
-  // Resolve active segment from either direct chart hover or table-row hover
-  const activeSegment: PodLineSegment | null = useMemo(() => {
-    if (hoveredSegmentId) {
-      return segments.find((s) => s.id === hoveredSegmentId) ?? null;
-    }
+  const emitHoverKeys = useCallback(
+    (keys: string[] | null) => {
+      const sig = keys ? keys.join(",") : "";
+      if (sig === lastHoveredKeysRef.current) return;
+      lastHoveredKeysRef.current = sig;
+      onSegmentHover?.(keys);
+    },
+    [onSegmentHover],
+  );
+
+  // Resolve reverse highlighting from PlotsTable row hover when chart itself is idle
+  const effectiveInspect = useMemo<InspectState>(() => {
+    if (inspect.mode !== "idle") return inspect;
     if (hoveredPlotKey) {
-      return segments.find((s) => s.plotKeys.includes(hoveredPlotKey)) ?? null;
+      const matchingZone = restingZones.find((z) => z.plotKeys.includes(hoveredPlotKey));
+      if (matchingZone) {
+        const matchingSlice = matchingZone.miniSlices.find((s) => s.plotKeys.includes(hoveredPlotKey));
+        return { mode: "rest", zoneId: matchingZone.id, sliceId: matchingSlice?.id ?? null };
+      }
+      const entry = entries.find((e) => e.key === hoveredPlotKey);
+      if (entry) {
+        return { mode: "live", centerPlace: (entry.startPlace + entry.endPlace) / 2, sliceId: entry.key };
+      }
     }
-    return null;
-  }, [hoveredSegmentId, hoveredPlotKey, segments]);
+    return { mode: "idle" };
+  }, [inspect, hoveredPlotKey, restingZones, entries]);
 
-  const earliestSegment = segments[0] ?? null;
-  const furthestSegment = segments[segments.length - 1] ?? null;
+  // Build live loupe zone when scrubbing outside resting zones (or hovering an un-louped table row)
+  const liveZone = useMemo<LoupeZone | null>(() => {
+    if (effectiveInspect.mode !== "live" || podLineNum <= 0) return null;
+    return buildLiveLoupeZone(entries, effectiveInspect.centerPlace, podLineNum);
+  }, [effectiveInspect, entries, podLineNum]);
 
-  const updateHoverFromClientX = useCallback(
+  const cardH = isMobile ? MOBILE_CARD_HEIGHT : DESKTOP_CARD_HEIGHT;
+  const barY = cardH + BRIDGE_HEIGHT;
+  const svgHeight = barY + BAR_HEIGHT;
+
+  // Desktop resting card layouts
+  const restingLayouts = useMemo(
+    () => (isMobile ? new Map<string, CardLayout>() : computeRestingCardLayouts(restingZones, stageWidth)),
+    [isMobile, restingZones, stageWidth],
+  );
+
+  // Live card layout on desktop (clamped within stageWidth)
+  const liveLayout = useMemo<CardLayout | null>(() => {
+    if (!liveZone || stageWidth <= 0) return null;
+    const { x0, x1 } = getSourceBracket(liveZone, stageWidth);
+    if (isMobile) {
+      return { x: 0, width: stageWidth, sourceX0: x0, sourceX1: x1 };
+    }
+    const cardW = Math.min(280, Math.max(200, stageWidth * 0.34));
+    const center = (x0 + x1) / 2;
+    const x = clamp(center - cardW / 2, 0, Math.max(0, stageWidth - cardW));
+    return { x, width: cardW, sourceX0: x0, sourceX1: x1 };
+  }, [liveZone, stageWidth, isMobile]);
+
+  // Determine which resting zones overlap the active live loupe so we cleanly hide colliding ones
+  const hiddenRestingIds = useMemo(() => {
+    const hidden = new Set<string>();
+    if (!liveLayout || isMobile) return hidden;
+    const liveLeft = liveLayout.x - 8;
+    const liveRight = liveLayout.x + liveLayout.width + 8;
+    const liveCenter = (liveLayout.sourceX0 + liveLayout.sourceX1) / 2;
+
+    for (const zone of restingZones) {
+      const layout = restingLayouts.get(zone.id);
+      if (!layout) continue;
+      const cardOverlaps = layout.x < liveRight && layout.x + layout.width > liveLeft;
+      const restCenter = (layout.sourceX0 + layout.sourceX1) / 2;
+      const restCardCenter = layout.x + layout.width / 2;
+      const liveCardCenter = liveLayout.x + liveLayout.width / 2;
+      const connectorsCross =
+        (restCenter < liveCenter && restCardCenter > liveCardCenter) ||
+        (restCenter > liveCenter && restCardCenter < liveCardCenter);
+      if (cardOverlaps || connectorsCross) {
+        hidden.add(zone.id);
+      }
+    }
+    return hidden;
+  }, [liveLayout, isMobile, restingZones, restingLayouts]);
+
+  // Mobile active zone (defaults to earliest resting zone, or scrubbed live zone)
+  const mobileActiveZone = useMemo<LoupeZone | null>(() => {
+    if (!isMobile) return null;
+    if (liveZone) return liveZone;
+    if (effectiveInspect.mode === "rest") {
+      return restingZones.find((z) => z.id === effectiveInspect.zoneId) ?? restingZones[0] ?? null;
+    }
+    if (mobileSelectedZoneId) {
+      return restingZones.find((z) => z.id === mobileSelectedZoneId) ?? restingZones[0] ?? null;
+    }
+    return restingZones[0] ?? null;
+  }, [isMobile, liveZone, effectiveInspect, restingZones, mobileSelectedZoneId]);
+
+  // Resolve pointer position on the overview bar into either a matching resting zone or a live loupe
+  const inspectOverviewAtClientX = useCallback(
     (clientX: number) => {
-      const rect = trackRef.current?.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return;
-      const pct = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
-      const nearest = findNearestSegment(segments, pct, 2.5);
-      const nextId = nearest?.id ?? null;
-      setHoveredSegmentId((prev) => {
-        if (prev !== nextId) {
-          onSegmentHover?.(nearest ? nearest.plotKeys : null);
+      const rect = barRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || podLineNum <= 0) return;
+      const frac = clamp((clientX - rect.left) / rect.width, 0, 1);
+      const pct = frac * 100;
+      const place = frac * podLineNum;
+
+      // Check if pointer is inside (or close to) a resting zone's source bracket
+      let matchedZone: LoupeZone | null = null;
+      let bestDist = Number.POSITIVE_INFINITY;
+      for (const zone of restingZones) {
+        const hitPad = 0.008; // ~0.8% generous bracket hit tolerance
+        if (frac >= zone.startFrac - hitPad && frac <= zone.endFrac + hitPad) {
+          const dist = Math.abs(frac - (zone.startFrac + zone.endFrac) / 2);
+          if (dist < bestDist) {
+            bestDist = dist;
+            matchedZone = zone;
+          }
         }
-        return nextId;
-      });
+      }
+
+      if (matchedZone) {
+        const relPct = clamp(
+          ((place - matchedZone.windowStart) / Math.max(1, matchedZone.windowEnd - matchedZone.windowStart)) * 100,
+          0,
+          100,
+        );
+        const nearestSlice = findNearestMiniSlice(matchedZone.miniSlices, relPct, 10);
+        setInspect({ mode: "rest", zoneId: matchedZone.id, sliceId: nearestSlice?.id ?? null });
+        if (isMobile) setMobileSelectedZoneId(matchedZone.id);
+        emitHoverKeys(nearestSlice ? nearestSlice.plotKeys : matchedZone.plotKeys);
+        return;
+      }
+
+      // Snap to nearest owned segment if close so tiny isolated plots (e.g. 99.2%) center neatly in the live loupe
+      const nearestSeg = findNearestSegment(overviewSegments, pct, 2.5);
+      const targetPlace = nearestSeg ? (nearestSeg.startPlace + nearestSeg.endPlace) / 2 : place;
+      setInspect({ mode: "live", centerPlace: targetPlace, sliceId: nearestSeg?.id ?? null });
+      emitHoverKeys(nearestSeg ? nearestSeg.plotKeys : null);
     },
-    [segments, onSegmentHover],
+    [podLineNum, restingZones, overviewSegments, isMobile, emitHoverKeys],
   );
 
-  const handlePointerMove = useCallback(
+  const handleBarPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      updateHoverFromClientX(e.clientX);
+      if (isMobile && e.buttons === 0) return;
+      inspectOverviewAtClientX(e.clientX);
     },
-    [updateHoverFromClientX],
+    [isMobile, inspectOverviewAtClientX],
   );
 
-  const handlePointerLeave = useCallback(() => {
-    setHoveredSegmentId(null);
-    onSegmentHover?.(null);
-  }, [onSegmentHover]);
-
-  const handleTrackClick = useCallback(
+  const handleBarClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      const rect = trackRef.current?.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return;
-      const pct = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
-      const nearest = findNearestSegment(segments, pct, 2.5);
-      if (nearest) {
-        setHoveredSegmentId(nearest.id);
-        onSegmentHover?.(nearest.plotKeys);
-        onSegmentSelect?.(nearest.plotKeys[0]);
+      const rect = barRef.current?.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || podLineNum <= 0) return;
+      const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      const pct = frac * 100;
+
+      if (isMobile) {
+        inspectOverviewAtClientX(e.clientX);
+        return;
+      }
+
+      const nearestSeg = findNearestSegment(overviewSegments, pct, 2.5);
+      if (nearestSeg) {
+        onSegmentSelect?.(nearestSeg.plotKeys[0]);
       }
     },
-    [segments, onSegmentHover, onSegmentSelect],
+    [podLineNum, isMobile, inspectOverviewAtClientX, overviewSegments, onSegmentSelect],
   );
 
-  // Compute tooltip alignment so it stays comfortably inside the card on both left and right edges
-  const tooltipStyle = useMemo<React.CSSProperties | undefined>(() => {
-    if (!activeSegment) return undefined;
-    const x = activeSegment.centerPercent;
-    if (x < 22) {
-      return { left: `${Math.max(0, x)}%`, transform: "translateX(0%)" };
-    }
-    if (x > 78) {
-      return { left: `${Math.min(100, x)}%`, transform: "translateX(-100%)" };
-    }
-    return { left: `${x}%`, transform: "translateX(-50%)" };
-  }, [activeSegment]);
+  const handleStageLeave = useCallback(() => {
+    if (isMobile) return;
+    setInspect({ mode: "idle" });
+    emitHoverKeys(null);
+  }, [isMobile, emitHoverKeys]);
 
-  // Effective temp when hovering a single plot that has beansPerPod
-  const activeSinglePlotTemp = useMemo(() => {
-    if (!activeSegment || activeSegment.plots.length !== 1) return null;
-    const bpp = activeSegment.plots[0].beansPerPod?.toNumber();
-    if (!bpp || bpp <= 0) return null;
-    return (1 / bpp) * 100 - 100;
-  }, [activeSegment]);
+  const earliestEntry = entries[0] ?? null;
+  const furthestEntry = entries[entries.length - 1] ?? null;
 
   if (isLoading || podLineNum <= 0) {
     return (
       <div className={cn("rounded-[1rem] border border-pinto-gray-2 bg-pinto-off-white p-4 sm:p-5 mb-4", className)}>
         <TextSkeleton loading height="body" className="w-48 mb-3" />
-        <TextSkeleton loading height="h3" className="w-full h-10" />
+        <TextSkeleton loading height="h3" className="w-full h-36" />
       </div>
     );
   }
 
   const lineShareLabel = formatLineShare(totalUnharvestablePods, podLineNum);
-  const activeIndicatorAlreadyInStatic = activeSegment
-    ? indicatorSegments.some((seg) => seg.id === activeSegment.id)
-    : false;
 
   return (
     <div
@@ -212,7 +528,7 @@ export default function MyPodsLineChart({
       )}
     >
       {/* Top header + legend */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <div className="pinto-sm-bold sm:pinto-body text-pinto-primary">My Position in the Pod Line</div>
           <span className="inline-flex items-center rounded-full bg-pinto-green-1 px-2.5 py-0.5 text-xs font-medium text-pinto-green-3">
@@ -235,102 +551,321 @@ export default function MyPodsLineChart({
             <span>Pod Line ({formatAxisPods(podLineNum)})</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="relative inline-flex items-center justify-center h-3 w-3.5">
-              <span className="absolute -top-1 w-[2px] h-1.5 bg-pinto-green-3 rounded-full" />
-              <span className="inline-block h-2.5 w-3.5 rounded-[3px] bg-pinto-green-4" />
-            </span>
+            <span className="inline-block h-2.5 w-3.5 rounded-[3px] bg-pinto-green-3" />
             <span>Your Pods</span>
           </span>
         </div>
       </div>
 
-      {/* Interactive Chart Area */}
+      {/* Mobile quick zone selector pills when multiple resting zones exist */}
+      {isMobile && restingZones.length > 1 && (
+        <div className="flex items-center gap-1.5 mb-2.5 overflow-x-auto scrollbar-none">
+          {restingZones.map((zone) => {
+            const selected = mobileActiveZone?.id === zone.id && !liveZone;
+            return (
+              <button
+                key={`mob-pill-${zone.id}`}
+                type="button"
+                onClick={() => {
+                  setMobileSelectedZoneId(zone.id);
+                  setInspect({ mode: "rest", zoneId: zone.id, sliceId: null });
+                  emitHoverKeys(zone.plotKeys);
+                }}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors border",
+                  selected
+                    ? "bg-pinto-orange-1 border-pinto-warning-orange text-pinto-warning-orange"
+                    : "bg-white border-pinto-gray-2 text-pinto-gray-6",
+                )}
+              >
+                {formatRangeLabel(zone.dataStart, zone.dataEnd)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Shared responsive coordinate stage (cards + SVG trapezoids + overview bar) */}
       <div
-        ref={trackRef}
-        className="relative pt-5 pb-1 cursor-crosshair touch-pan-y"
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-        onClick={handleTrackClick}
+        ref={setStageEl}
+        className="relative w-full"
+        style={{ height: `${svgHeight}px` }}
+        onMouseLeave={handleStageLeave}
       >
-        {/* Floating hover tooltip */}
-        {activeSegment && tooltipStyle && (
-          <div
-            className="absolute bottom-[calc(100%-0.35rem)] z-30 pointer-events-none transition-[left] duration-75"
-            style={tooltipStyle}
+        {/* SVG Trapezoids & Source Brackets */}
+        {stageWidth > 0 && (
+          <svg
+            className="absolute inset-0 pointer-events-none z-10"
+            width={stageWidth}
+            height={svgHeight}
+            viewBox={`0 0 ${stageWidth} ${svgHeight}`}
+            aria-hidden="true"
           >
-            <div className="rounded-lg border border-pinto-gray-2 bg-white px-3 py-2 shadow-md whitespace-nowrap text-xs">
-              <div className="flex items-center gap-1.5 font-medium text-pinto-primary">
-                <span className="inline-block h-2 w-2 rounded-full bg-pinto-warning-orange" />
-                <span>{formatter.number(activeSegment.ownedPods, { minValue: 0.01 })} Pods</span>
-                {activeSegment.plots.length > 1 && (
-                  <span className="text-pinto-gray-4 font-normal">({activeSegment.plots.length} plots)</span>
-                )}
-              </div>
-              <div className="mt-0.5 text-pinto-gray-6">
-                Place:{" "}
-                <span className="text-pinto-primary font-medium">
-                  {formatCompactPods(activeSegment.startPlace)}
-                  {activeSegment.endPlace - activeSegment.startPlace >= 1_000
-                    ? ` – ${formatCompactPods(activeSegment.endPlace)}`
-                    : ""}
-                </span>{" "}
-                <span className="text-pinto-gray-4">
-                  ({formatPositionPercent(activeSegment.startPlace, podLineNum)} in line)
-                </span>
-              </div>
-              <div className="mt-0.5 flex items-center gap-2 text-pinto-gray-4">
-                <span>{formatLineShare(activeSegment.ownedPods, podLineNum)} of Pod Line</span>
-                {activeSinglePlotTemp !== null && (
-                  <>
-                    <span>·</span>
-                    <span>{formatter.number(activeSinglePlotTemp, { minValue: 0.01 })}% Temp</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+            <defs>
+              <linearGradient id="loupeMintGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#387F5C" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#387F5C" stopOpacity="0.06" />
+              </linearGradient>
+              <linearGradient id="loupeAmberGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#ED7A00" stopOpacity="0.20" />
+                <stop offset="100%" stopColor="#ED7A00" stopOpacity="0.08" />
+              </linearGradient>
+            </defs>
+
+            {/* Desktop resting trapezoids */}
+            {!isMobile &&
+              restingZones.map((zone) => {
+                if (hiddenRestingIds.has(zone.id)) return null;
+                const layout = restingLayouts.get(zone.id);
+                if (!layout) return null;
+
+                const isActive = effectiveInspect.mode === "rest" && effectiveInspect.zoneId === zone.id;
+                const isDimmed = effectiveInspect.mode !== "idle" && !isActive;
+                const topLeft = layout.x + 6;
+                const topRight = layout.x + layout.width - 6;
+                const strokeColor = isActive ? "#ED7A00" : "#387F5C";
+
+                return (
+                  <g key={`trap-${zone.id}`} opacity={isDimmed ? 0.28 : 1}>
+                    <polygon
+                      points={`${topLeft},${cardH} ${topRight},${cardH} ${layout.sourceX1},${barY} ${layout.sourceX0},${barY}`}
+                      fill={isActive ? "url(#loupeAmberGrad)" : "url(#loupeMintGrad)"}
+                    />
+                    <line
+                      x1={topLeft}
+                      y1={cardH}
+                      x2={layout.sourceX0}
+                      y2={barY}
+                      stroke={strokeColor}
+                      strokeOpacity={isActive ? 0.45 : 0.2}
+                      strokeWidth="1"
+                    />
+                    <line
+                      x1={topRight}
+                      y1={cardH}
+                      x2={layout.sourceX1}
+                      y2={barY}
+                      stroke={strokeColor}
+                      strokeOpacity={isActive ? 0.45 : 0.2}
+                      strokeWidth="1"
+                    />
+                    {isActive && (
+                      <rect
+                        x={layout.sourceX0}
+                        y={barY - 1}
+                        width={Math.max(2, layout.sourceX1 - layout.sourceX0)}
+                        height={BAR_HEIGHT + 2}
+                        rx="3"
+                        fill="none"
+                        stroke="#ED7A00"
+                        strokeWidth="1.75"
+                      />
+                    )}
+                  </g>
+                );
+              })}
+
+            {/* Desktop live scrub trapezoid */}
+            {!isMobile && liveZone && liveLayout && (
+              <g>
+                <polygon
+                  points={`${liveLayout.x + 6},${cardH} ${liveLayout.x + liveLayout.width - 6},${cardH} ${liveLayout.sourceX1},${barY} ${liveLayout.sourceX0},${barY}`}
+                  fill="url(#loupeAmberGrad)"
+                />
+                <line
+                  x1={liveLayout.x + 6}
+                  y1={cardH}
+                  x2={liveLayout.sourceX0}
+                  y2={barY}
+                  stroke="#ED7A00"
+                  strokeOpacity={0.45}
+                  strokeWidth="1"
+                />
+                <line
+                  x1={liveLayout.x + liveLayout.width - 6}
+                  y1={cardH}
+                  x2={liveLayout.sourceX1}
+                  y2={barY}
+                  stroke="#ED7A00"
+                  strokeOpacity={0.45}
+                  strokeWidth="1"
+                />
+                <rect
+                  x={liveLayout.sourceX0}
+                  y={barY - 1}
+                  width={Math.max(2, liveLayout.sourceX1 - liveLayout.sourceX0)}
+                  height={BAR_HEIGHT + 2}
+                  rx="3"
+                  fill="none"
+                  stroke="#ED7A00"
+                  strokeWidth="1.75"
+                />
+              </g>
+            )}
+
+            {/* Mobile single active trapezoid */}
+            {isMobile &&
+              mobileActiveZone &&
+              (() => {
+                const { x0, x1 } = getSourceBracket(mobileActiveZone, stageWidth);
+                return (
+                  <g>
+                    <polygon
+                      points={`6,${cardH} ${stageWidth - 6},${cardH} ${x1},${barY} ${x0},${barY}`}
+                      fill="url(#loupeAmberGrad)"
+                    />
+                    <line x1={6} y1={cardH} x2={x0} y2={barY} stroke="#ED7A00" strokeOpacity={0.4} strokeWidth="1" />
+                    <line
+                      x1={stageWidth - 6}
+                      y1={cardH}
+                      x2={x1}
+                      y2={barY}
+                      stroke="#ED7A00"
+                      strokeOpacity={0.4}
+                      strokeWidth="1"
+                    />
+                    <rect
+                      x={x0}
+                      y={barY - 1}
+                      width={Math.max(2, x1 - x0)}
+                      height={BAR_HEIGHT + 2}
+                      rx="3"
+                      fill="none"
+                      stroke="#ED7A00"
+                      strokeWidth="1.75"
+                    />
+                  </g>
+                );
+              })()}
+          </svg>
         )}
 
-        {/* Little vertical indicator lines above the Pod Line bar */}
-        <div className="relative h-4 w-full pointer-events-none" aria-hidden="true">
-          {indicatorSegments.map((seg) => {
-            const isActive = activeSegment?.id === seg.id;
+        {/* Desktop resting Loupe cards */}
+        {!isMobile &&
+          stageWidth > 0 &&
+          restingZones.map((zone) => {
+            if (hiddenRestingIds.has(zone.id)) return null;
+            const layout = restingLayouts.get(zone.id);
+            if (!layout) return null;
+
+            const isActive = effectiveInspect.mode === "rest" && effectiveInspect.zoneId === zone.id;
+            const isDimmed = effectiveInspect.mode !== "idle" && !isActive;
+            const activeSlice =
+              isActive && effectiveInspect.mode === "rest" && effectiveInspect.sliceId
+                ? zone.miniSlices.find((s) => s.id === effectiveInspect.sliceId) ?? null
+                : null;
+
             return (
-              <div
-                key={`tick-${seg.id}`}
-                className="absolute inset-y-0 flex items-end justify-center"
-                style={{
-                  ...getSegmentBoxStyle(seg),
-                  zIndex: isActive ? 20 : 10,
+              <LoupeCard
+                key={`card-${zone.id}`}
+                zone={zone}
+                podLineNum={podLineNum}
+                isActive={isActive}
+                isDimmed={isDimmed}
+                activeSlice={activeSlice}
+                highlightedPlotKey={hoveredPlotKey}
+                style={{ left: `${layout.x}px`, width: `${layout.width}px`, height: `${cardH}px` }}
+                onCardEnter={() => {
+                  setInspect({ mode: "rest", zoneId: zone.id, sliceId: null });
+                  emitHoverKeys(zone.plotKeys);
                 }}
-              >
-                <IndicatorPin isActive={isActive} />
-              </div>
+                onCardLeave={() => {
+                  // Keep hover state managed by stage leave; clearing slice only when leaving mini-bar
+                }}
+                onMiniBarMove={(slice) => {
+                  setInspect({ mode: "rest", zoneId: zone.id, sliceId: slice?.id ?? null });
+                  emitHoverKeys(slice ? slice.plotKeys : zone.plotKeys);
+                }}
+                onMiniBarClick={(slice) => {
+                  const key = slice?.plotKeys[0] ?? zone.plotKeys[0];
+                  if (key) onSegmentSelect?.(key);
+                }}
+              />
             );
           })}
 
-          {/* Always show an indicator line for the active segment even if deduped from static ticks */}
-          {activeSegment && !activeIndicatorAlreadyInStatic && (
-            <div
-              className="absolute inset-y-0 flex items-end justify-center z-20"
-              style={getSegmentBoxStyle(activeSegment)}
-            >
-              <IndicatorPin isActive={true} />
-            </div>
-          )}
-        </div>
+        {/* Desktop live interactive Amber Loupe when scrubbing uncovered regions */}
+        {!isMobile && stageWidth > 0 && liveZone && liveLayout && (
+          <LoupeCard
+            zone={liveZone}
+            podLineNum={podLineNum}
+            isActive={true}
+            isDimmed={false}
+            activeSlice={
+              effectiveInspect.mode === "live" && effectiveInspect.sliceId
+                ? liveZone.miniSlices.find((s) => s.id === effectiveInspect.sliceId) ?? null
+                : null
+            }
+            highlightedPlotKey={hoveredPlotKey}
+            style={{ left: `${liveLayout.x}px`, width: `${liveLayout.width}px`, height: `${cardH}px` }}
+            onCardEnter={() => {
+              // Keep live loupe open while moving pointer into it
+            }}
+            onCardLeave={() => {
+              // Stage leave restores resting cards
+            }}
+            onMiniBarMove={(slice) => {
+              if (effectiveInspect.mode === "live") {
+                setInspect({ ...effectiveInspect, sliceId: slice?.id ?? null });
+                emitHoverKeys(slice ? slice.plotKeys : liveZone.plotKeys);
+              }
+            }}
+            onMiniBarClick={(slice) => {
+              const key = slice?.plotKeys[0] ?? liveZone.plotKeys[0];
+              if (key) onSegmentSelect?.(key);
+            }}
+          />
+        )}
 
-        {/* Full Pod Line Bar (borderless so owned slices sit completely flush top-to-bottom) */}
+        {/* Mobile single full-width Loupe card */}
+        {isMobile && stageWidth > 0 && mobileActiveZone && (
+          <LoupeCard
+            zone={mobileActiveZone}
+            podLineNum={podLineNum}
+            isActive={true}
+            isDimmed={false}
+            activeSlice={
+              effectiveInspect.mode !== "idle" && effectiveInspect.sliceId
+                ? mobileActiveZone.miniSlices.find((s) => s.id === effectiveInspect.sliceId) ?? null
+                : null
+            }
+            highlightedPlotKey={hoveredPlotKey}
+            style={{ left: "0px", width: `${stageWidth}px`, height: `${cardH}px` }}
+            onCardEnter={() => {}}
+            onCardLeave={() => {}}
+            onMiniBarMove={(slice) => {
+              if (liveZone && effectiveInspect.mode === "live") {
+                setInspect({ ...effectiveInspect, sliceId: slice?.id ?? null });
+              } else {
+                setInspect({ mode: "rest", zoneId: mobileActiveZone.id, sliceId: slice?.id ?? null });
+              }
+              emitHoverKeys(slice ? slice.plotKeys : mobileActiveZone.plotKeys);
+            }}
+            onMiniBarClick={(slice) => {
+              const key = slice?.plotKeys[0] ?? mobileActiveZone.plotKeys[0];
+              if (key) onSegmentSelect?.(key);
+            }}
+          />
+        )}
+
+        {/* Full Pod Line Overview Bar (borderless warm-stone pill capsule) */}
         <div
-          className="relative h-9 sm:h-10 w-full rounded-lg bg-[#ECE8DF] overflow-hidden"
+          ref={barRef}
+          className="absolute left-0 right-0 rounded-full bg-[#ECE8DF] overflow-hidden cursor-crosshair touch-pan-y"
+          style={{ top: `${barY}px`, height: `${BAR_HEIGHT}px` }}
           role="img"
           aria-label={`Pod Line ownership chart showing ${formatCompactPods(totalUnharvestablePods)} Pods (${lineShareLabel} of the ${formatAxisPods(podLineNum)} Pod Line)`}
+          onPointerDown={(e) => {
+            if (isMobile) inspectOverviewAtClientX(e.clientX);
+          }}
+          onPointerMove={handleBarPointerMove}
+          onClick={handleBarClick}
         >
           {/* Subtle interior axis gridlines */}
           {axisTicks.map((tick) => (
             <div
               key={`grid-${tick.value}`}
-              className="absolute inset-y-0 w-px bg-pinto-gray-3/55 pointer-events-none"
+              className="absolute inset-y-0 w-px bg-pinto-gray-3/45 pointer-events-none"
               style={{ left: `${tick.percent}%` }}
             />
           ))}
@@ -343,63 +878,68 @@ export default function MyPodsLineChart({
             />
           )}
 
-          {/* Owned Pod segments */}
-          {segments.map((seg) => {
-            const isActive = activeSegment?.id === seg.id;
+          {/* True-scale owned Pod segments */}
+          {overviewSegments.map((seg) => {
+            const isHighlighted =
+              (effectiveInspect.mode === "rest" &&
+                restingZones
+                  .find((z) => z.id === effectiveInspect.zoneId)
+                  ?.plotKeys.some((k) => seg.plotKeys.includes(k))) ||
+              (effectiveInspect.mode === "live" && liveZone?.plotKeys.some((k) => seg.plotKeys.includes(k))) ||
+              (hoveredPlotKey !== null && seg.plotKeys.includes(hoveredPlotKey));
+
             return (
               <div
                 key={`seg-${seg.id}`}
                 data-podline-segment={seg.id}
                 className={cn(
-                  "absolute inset-y-0 transition-colors duration-100",
-                  isActive ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-4 hover:bg-pinto-green-3 z-10",
+                  "absolute inset-y-0 transition-colors duration-100 pointer-events-none",
+                  isHighlighted ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-3 z-10",
                 )}
-                style={getSegmentBoxStyle(seg)}
+                style={{
+                  left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${MIN_OVERVIEW_SLICE_PX}px)))`,
+                  width: `${seg.widthPercent}%`,
+                  minWidth: `${MIN_OVERVIEW_SLICE_PX}px`,
+                }}
               />
             );
           })}
         </div>
+      </div>
 
-        {/* Axis labels */}
-        <div className="relative mt-1.5 h-4 text-[0.75rem] text-pinto-gray-4">
-          <span className="absolute left-0">0 (Front)</span>
-          {axisTicks.map((tick) => (
-            <span
-              key={`label-${tick.value}`}
-              className="absolute -translate-x-1/2"
-              style={{ left: `${tick.percent}%` }}
-            >
-              {tick.label}
-            </span>
-          ))}
-          <span className="absolute right-0">{formatAxisPods(podLineNum)}</span>
-        </div>
+      {/* Axis labels */}
+      <div className="relative mt-2 h-4 text-[0.75rem] text-pinto-gray-4">
+        <span className="absolute left-0">0 (Front)</span>
+        {axisTicks.map((tick) => (
+          <span key={`label-${tick.value}`} className="absolute -translate-x-1/2" style={{ left: `${tick.percent}%` }}>
+            {tick.label}
+          </span>
+        ))}
+        <span className="absolute right-0">{formatAxisPods(podLineNum)}</span>
       </div>
 
       {/* Footer summary */}
-      {earliestSegment && furthestSegment && (
-        <div className="mt-2.5 pt-2.5 border-t border-pinto-gray-2/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-pinto-gray-6">
+      {earliestEntry && furthestEntry && (
+        <div className="mt-3 pt-2.5 border-t border-pinto-gray-2/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-pinto-gray-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>
               Earliest plot:{" "}
-              <span className="font-medium text-pinto-primary">{formatCompactPods(earliestSegment.startPlace)}</span>{" "}
-              <span className="text-pinto-gray-4">
-                ({formatPositionPercent(earliestSegment.startPlace, podLineNum)})
-              </span>
+              <span className="font-medium text-pinto-primary">{formatCompactPods(earliestEntry.startPlace)}</span>{" "}
+              <span className="text-pinto-gray-4">({formatPositionPercent(earliestEntry.startPlace, podLineNum)})</span>
             </span>
-            {segments.length > 1 && (
+            {entries.length > 1 && (
               <span>
                 Furthest plot:{" "}
-                <span className="font-medium text-pinto-primary">{formatCompactPods(furthestSegment.startPlace)}</span>{" "}
+                <span className="font-medium text-pinto-primary">{formatCompactPods(furthestEntry.startPlace)}</span>{" "}
                 <span className="text-pinto-gray-4">
-                  ({formatPositionPercent(furthestSegment.startPlace, podLineNum)})
+                  ({formatPositionPercent(furthestEntry.startPlace, podLineNum)})
                 </span>
               </span>
             )}
           </div>
           {onSegmentSelect && (
             <span className="text-pinto-gray-4 hidden sm:inline">
-              Hover to inspect · Click a segment to jump to plot
+              Scrub bar to magnify any zone · Click to jump to plot
             </span>
           )}
         </div>
