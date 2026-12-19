@@ -125,14 +125,16 @@ export default function RoutedRedemption({
       wells.join(","),
       kind,
     ],
-    queryFn: () =>
-      readRoutePoolState(client, {
-        account: account.address!,
+    queryFn: () => {
+      if (!account.address) throw new Error("Account address is required");
+      return readRoutePoolState(client, {
+        account: account.address,
         diamond,
         pinto: tokens.mainToken.address,
         wells,
         kind,
-      }),
+      });
+    },
     enabled: Boolean(account.address && wells.length && [8453, 1337, 41337].includes(chainId)),
     retry: false,
     staleTime: 5_000,
@@ -217,7 +219,7 @@ export default function RoutedRedemption({
           (pools.data?.pools ?? []).reduce((sum, p) => sum + BigInt(p.swapFeeBps ?? 0) * (p.weight ?? 0n), 0n) /
             totalPoolWeight,
         )
-      : (pools.data?.pools[0]?.swapFeeBps ?? 0);
+      : pools.data?.pools[0]?.swapFeeBps ?? 0;
   const estimatedInputFee =
     route && !expired && route.totalWellFeeInInput !== undefined
       ? route.totalWellFeeInInput
@@ -264,8 +266,8 @@ export default function RoutedRedemption({
     lock.current = true;
     setPreparing(true);
     onBusyChange(true);
-    const expected = getAccount(config),
-      expectedKey = key;
+    const expected = getAccount(config);
+    const expectedKey = key;
     let invalidated = false;
     const sameWallet = () => {
       const next = getAccount(config);
@@ -371,9 +373,9 @@ export default function RoutedRedemption({
                   Fee-free exit is applied automatically to eligible deposits. Other swap fees, price impact and gas
                   still apply. Swapped tokens arrive in your External Wallet.
                 </p>
-                {!pools.isPending && !pools.isError && Boolean(pools.data?.pools.length) && (
+                {!pools.isPending && !pools.isError && pools.data && pools.data.pools.length > 0 && (
                   <p>
-                    {pools.data!.pools.length} enabled pool(s).{" "}
+                    {pools.data.pools.length} enabled pool(s).{" "}
                     {isPinto && "This reserve-weighted split is not a guarantee of the best overall execution price."}
                   </p>
                 )}
@@ -440,7 +442,13 @@ export default function RoutedRedemption({
               <span className="text-pinto-gray-5">
                 Well fee taken out{weightedFeeBps > 0 ? ` (${(weightedFeeBps / 100).toFixed(2)}%)` : ""}
               </span>
-              <span className={feeBearingPortion > 0n ? "font-medium text-pinto-primary text-right" : "text-pinto-green-4 font-medium"}>
+              <span
+                className={
+                  feeBearingPortion > 0n
+                    ? "font-medium text-pinto-primary text-right"
+                    : "text-pinto-green-4 font-medium"
+                }
+              >
                 {feeBearingPortion === 0n ? (
                   `0 ${outputToken.symbol} (fee-free)`
                 ) : route && !expired && route.totalWellFeeInBuyToken !== undefined ? (

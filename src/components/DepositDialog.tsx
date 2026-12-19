@@ -56,8 +56,7 @@ export default function DepositDialog({
       ? redemptionEligibility.threshold
       : autoConvert?.redemption.minGrownStalkPerBdv ?? 0n;
   const feeFreeEligible =
-    redemptionEligibility.enabled &&
-    redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
+    redemptionEligibility.enabled && redemptionEligibility.eligibleStems.has(deposit.stem.toBigInt().toString());
   const isAutoConvertActive = Boolean(
     (queueActive ?? autoConvert?.status.isActive) && autoConvertWell && !autoConvertWell.flowInvalidated,
   );
@@ -282,35 +281,35 @@ export default function DepositDialog({
                   <div className="flex justify-between min-h-6 items-center">
                     <span className="text-pinto-gray-4">Fee-Free Exit</span>
                     <span className={feeFreeEligible ? "text-pinto-green-4 font-medium" : "text-pinto-gray-5"}>
-                      {deposit.isGerminating
-                        ? "Germinating"
-                        : redemptionEligibility.isLoading
-                          ? "Checking on-chain…"
-                          : redemptionEligibility.isError
-                            ? "Unable to verify"
-                            : feeFreeEligible
-                              ? "Eligible"
-                              : redemptionEligibility.warmingUp
-                                ? "Warming up"
-                                : redemptionEligibility.supported && !redemptionEligibility.enabled
-                                  ? "Disabled for this Well"
-                                  : redemptionThreshold > 0n
-                                    ? (
-                                      <span className="inline-flex items-center gap-1">
-                                        <span>
-                                          Requires{" "}
-                                          {autoConvert?.redemption
-                                            ? formatFeeFreeExitThreshold(autoConvert.redemption)
-                                            : `≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`}
-                                        </span>
-                                        <TooltipSimple
-                                          variant="outlined"
-                                          showOnMobile
-                                          content={`Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} eligible Grown Stalk per PDV.`}
-                                        />
-                                      </span>
-                                    )
-                                    : "Unavailable"}
+                      {deposit.isGerminating ? (
+                        "Germinating"
+                      ) : redemptionEligibility.isLoading ? (
+                        "Checking on-chain…"
+                      ) : redemptionEligibility.isError ? (
+                        "Unable to verify"
+                      ) : feeFreeEligible ? (
+                        "Eligible"
+                      ) : redemptionEligibility.warmingUp ? (
+                        "Warming up"
+                      ) : redemptionEligibility.supported && !redemptionEligibility.enabled ? (
+                        "Disabled for this Well"
+                      ) : redemptionThreshold > 0n ? (
+                        <span className="inline-flex items-center gap-1">
+                          <span>
+                            Requires{" "}
+                            {autoConvert?.redemption
+                              ? formatFeeFreeExitThreshold(autoConvert.redemption)
+                              : `≥ ${formatGrownStalkPerBdv(redemptionThreshold)} Stalk/PDV`}
+                          </span>
+                          <TooltipSimple
+                            variant="outlined"
+                            showOnMobile
+                            content={`Requires ≥ ${formatGrownStalkPerBdv(redemptionThreshold)} eligible Grown Stalk per PDV.`}
+                          />
+                        </span>
+                      ) : (
+                        "Unavailable"
+                      )}
                     </span>
                   </div>
                 )}

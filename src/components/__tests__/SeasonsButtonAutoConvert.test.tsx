@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { TokenValue } from "@/classes/TokenValue";
 import SeasonsButton, {
   buildAutoConvertBySeason,

@@ -12,7 +12,14 @@ export function depositTransferPreview(amount: TokenValue, deposits: DepositData
   if (!deposits.length || amount.lt(0) || amount.gt(available)) return undefined;
   const picked = sortAndPickCrates("transfer", amount, deposits);
   const ids = new Map(deposits.map((deposit) => [deposit.stem.toBlockchain(), deposit.idHex]));
-  return { ...picked, depositIds: picked.crates.map((crate) => ids.get(crate.stem.toBlockchain())!) };
+  return {
+    ...picked,
+    depositIds: picked.crates.map((crate) => {
+      const id = ids.get(crate.stem.toBlockchain());
+      if (!id) throw new Error(`Missing deposit id for stem ${crate.stem.toBlockchain()}`);
+      return id;
+    }),
+  };
 }
 
 /** mulDiv keeps the full product; matching raw token precision makes the ratio exact. */

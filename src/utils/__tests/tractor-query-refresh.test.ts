@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { queryKeys } from "@/state/queryKeys";
 import { QueryClient } from "@tanstack/react-query";
 import { hashFn, readContractQueryKey } from "@wagmi/core/query";
-import { queryKeys } from "@/state/queryKeys";
+import { test } from "vitest";
 import { refreshAfterTractorExecution, refreshTractorOrders } from "../tractorQueryRefresh";
 
 test("execution refreshes separate Tractor progress/execution caches and live protocol reads", async () => {

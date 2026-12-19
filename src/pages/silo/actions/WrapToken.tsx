@@ -136,7 +136,9 @@ export default function WrapToken({ siloToken }: { siloToken: Token }) {
       const minimum = TV.fromBigInt(minimumSize.data, mainToken.decimals);
       const belowMinimum = directPinto
         ? amountInTV.lt(minimum)
-        : amountOut!.lt(TV.fromBigInt(minimumShares.data!, siloToken.decimals));
+        : amountOut !== undefined &&
+          minimumShares.data !== undefined &&
+          amountOut.lt(TV.fromBigInt(minimumShares.data, siloToken.decimals));
       if (belowMinimum)
         minimumWrapError = `Wrapping requires at least ${formatter.token(minimum, mainToken)} ${mainToken.symbol} of underlying value.`;
     }

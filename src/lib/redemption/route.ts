@@ -122,8 +122,8 @@ export function partitionSelection(selection: RedemptionSelection, amounts: read
   let used = 0n;
   return amounts.map((amount) => {
     let left = amount;
-    const stems: bigint[] = [],
-      values: bigint[] = [];
+    const stems: bigint[] = [];
+    const values: bigint[] = [];
     while (left > 0n) {
       if (index >= selection.stems.length) throw new Error("Invalid deposit selection");
       const remaining = selection.amounts[index] - used;
@@ -669,9 +669,10 @@ export async function revalidateRoute(client: Client, route: RedemptionRoute) {
     );
   }
   const feeBearingTotals = new Map<bigint, bigint>();
-  if (route.feeBearingSelection) {
-    route.feeBearingSelection.stems.forEach((stem, i) =>
-      feeBearingTotals.set(stem, (feeBearingTotals.get(stem) ?? 0n) + route.feeBearingSelection!.amounts[i]),
+  const { feeBearingSelection } = route;
+  if (feeBearingSelection) {
+    feeBearingSelection.stems.forEach((stem, i) =>
+      feeBearingTotals.set(stem, (feeBearingTotals.get(stem) ?? 0n) + feeBearingSelection.amounts[i]),
     );
   }
   for (let i = 0; i < pools.length; i++) {
@@ -686,11 +687,9 @@ export async function revalidateRoute(client: Client, route: RedemptionRoute) {
     }
     for (const [stem, amount] of feeBearingTotals) {
       const deposit = snapshot.deposits.find((d) => d.stem === stem);
-      if (!deposit || deposit.available < amount)
-        throw new Error("Selected deposits changed. Refresh the route.");
+      if (!deposit || deposit.available < amount) throw new Error("Selected deposits changed. Refresh the route.");
     }
-    const freshFeeFreeOut =
-      leg.selection.amount > 0n ? await quoteRedemption(client, snapshot, leg.selection) : 0n;
+    const freshFeeFreeOut = leg.selection.amount > 0n ? await quoteRedemption(client, snapshot, leg.selection) : 0n;
     if (leg.selection.amount > 0n && freshFeeFreeOut < leg.minimum)
       throw new Error("Pool price moved beyond your minimum. Refresh the route.");
     if (leg.feeBearingAmount && leg.feeBearingAmount > 0n) {

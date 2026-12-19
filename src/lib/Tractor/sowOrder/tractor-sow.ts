@@ -20,10 +20,10 @@ import { TractorTokenStrategy } from "@/lib/Tractor/types";
 import { TEMPERATURE_DECIMALS } from "@/state/protocol/field";
 import { sanitizeNumericInputValue } from "@/utils/string";
 import { assertTractorDeploymentReady } from "@/utils/tractorDeployment";
-import { sowCompatibleABI, sowEntryPoint, SOW_RELEASE_SELECTOR } from "@/utils/tractorSowABI";
+import { sowOrderProgress } from "@/utils/tractorDisplay";
+import { SOW_RELEASE_SELECTOR, sowCompatibleABI, sowEntryPoint } from "@/utils/tractorSowABI";
 import { AdvancedPipeCall, FarmFromMode, Token, TokenDepositData } from "@/utils/types";
 import { PublicClient, decodeFunctionData, encodeFunctionData } from "viem";
-import { sowOrderProgress } from "@/utils/tractorDisplay";
 import { base } from "viem/chains";
 import { generateBatchSortDepositsCallData } from "../../claim/depositUtils";
 import {

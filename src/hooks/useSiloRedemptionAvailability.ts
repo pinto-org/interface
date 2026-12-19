@@ -17,7 +17,9 @@ export default function useSiloRedemptionAvailability(token: Token, hasDeposits:
   const isPinto = token.address.toLowerCase() === tokens.mainToken.address.toLowerCase();
   const wells = isPinto
     ? tokens.lpTokens.filter((well) => well.isWhitelisted).map((well) => well.address)
-    : token.isLP ? [token.address] : [];
+    : token.isLP
+      ? [token.address]
+      : [];
   const enabled = Boolean(
     redemptionSupported &&
       account.address &&
@@ -35,13 +37,17 @@ export default function useSiloRedemptionAvailability(token: Token, hasDeposits:
       const block = await getBlock(client, { blockTag: "latest" });
       // Any enabled Well with qualified, unlocked deposits makes an exit available.
       for (const well of wells) {
-        const snapshot = await readRedemptionSnapshot(client, {
-          account: account.address,
-          diamond,
-          pinto: tokens.mainToken.address,
-          well,
-          kind: isPinto ? "pinto" : "lp",
-        }, block.number);
+        const snapshot = await readRedemptionSnapshot(
+          client,
+          {
+            account: account.address,
+            diamond,
+            pinto: tokens.mainToken.address,
+            well,
+            kind: isPinto ? "pinto" : "lp",
+          },
+          block.number,
+        );
         if (snapshot.enabled && snapshot.deposits.some((deposit) => deposit.eligible && deposit.available > 0n))
           return true;
       }

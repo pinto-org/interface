@@ -7,10 +7,10 @@ import {
   useReadFarmer_GetMowStatus,
 } from "@/generated/contractHooks";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import { depositAvailability, readDepositsWithLocks } from "@/utils/depositLocks";
 import { stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
 import { DepositData, Token, TokenDepositData } from "@/utils/types";
-import { depositAvailability, readDepositsWithLocks } from "@/utils/depositLocks";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { Address, decodeAbiParameters, encodeFunctionData, toHex } from "viem";
@@ -217,8 +217,10 @@ const useFarmerSiloDepositsQuery = (farmerAddress?: Address) => {
   );
   const query = useQuery({
     queryKey,
-    queryFn: () =>
-      readDepositsWithLocks(config.getClient({ chainId }), diamond, farmerAddress!, mainToken.address, tokens),
+    queryFn: () => {
+      if (!farmerAddress) throw new Error("Farmer address is required");
+      return readDepositsWithLocks(config.getClient({ chainId }), diamond, farmerAddress, mainToken.address, tokens);
+    },
     enabled: !!farmerAddress,
     ...QUERY_SETTINGS,
     refetchOnWindowFocus: true,

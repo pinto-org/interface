@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
+
 import SiloActions from "@/pages/silo/SiloActions";
 import type { Token } from "@/utils/types";
-// @vitest-environment jsdom
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -24,7 +25,9 @@ vi.mock("@/components/TooltipSimple", () => ({ default: ({ children }: React.Pro
 vi.mock("@/pages/silo/actions/Deposit", () => ({ default: () => <div>Deposit form</div> }));
 vi.mock("@/pages/silo/actions/UnifiedWithdrawal", () => ({
   default: ({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) => (
-    <button onClick={() => onBusyChange(true)}>Unified withdrawal form</button>
+    <button type="button" onClick={() => onBusyChange(true)}>
+      Unified withdrawal form
+    </button>
   ),
 }));
 vi.mock("@/pages/silo/actions/Convert", () => ({ default: () => null }));
@@ -40,7 +43,8 @@ const token: Token = {
   isMain: true,
   isWhitelisted: true,
 };
-let container: HTMLDivElement, root: Root;
+let container: HTMLDivElement;
+let root: Root;
 beforeEach(() => {
   Object.assign(f, { tab: "deposit", hasDeposits: false, loading: false, belowTarget: false });
   f.changeTab.mockClear();

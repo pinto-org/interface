@@ -355,7 +355,6 @@ const getSecondsBetweenConverts = (minTimeBetweenConverts: TV, timeScale: TimeSc
   }
 };
 
-
 export const transformConvertUpFormValues = (values: FormSchema, chainId: number): FormSchema<SanitizedTV> => {
   const dc = getTractorConvertUpParamsDecimalConfig(chainId);
 

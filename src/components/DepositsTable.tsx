@@ -14,10 +14,7 @@ import {
   formatSeasonsEtaCompact,
   useAutoConvertQueueEta,
 } from "@/hooks/useAutoConvertQueueEta";
-import {
-  type AutoConvertedDepositOrigin,
-  useAutoConvertedPintoDeposits,
-} from "@/hooks/useAutoConvertedPintoDeposits";
+import { type AutoConvertedDepositOrigin, useAutoConvertedPintoDeposits } from "@/hooks/useAutoConvertedPintoDeposits";
 import { useTokenRedemptionEligibility } from "@/hooks/useTokenRedemptionEligibility";
 import { useAutoConvertWellData } from "@/state/useAutoConvertData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
@@ -242,9 +239,7 @@ const DepositRow = React.forwardRef<HTMLTableRowElement, DepositRowProps & Table
                     showOnMobile
                     content={
                       <div className="flex flex-col gap-1 text-xs max-w-[260px]">
-                        <div className="font-medium text-pinto-primary">
-                          AutoConvert Queue #{queueEta.queueRank}
-                        </div>
+                        <div className="font-medium text-pinto-primary">AutoConvert Queue #{queueEta.queueRank}</div>
                         {fullEta ? (
                           <div>
                             Estimated conversion: <span className="font-medium">{fullEta}</span>

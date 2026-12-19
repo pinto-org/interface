@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { hashFn } from "@wagmi/core/query";
+
 import { TV } from "@/classes/TokenValue";
 import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
+import { hashFn } from "@wagmi/core/query";
+import React, { act } from "react";
+import { type Root, createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const fixture = vi.hoisted(() => ({ queries: [] as any[], load: vi.fn(), block: vi.fn() }));
 vi.mock("wagmi", () => ({
@@ -24,7 +25,8 @@ vi.mock("@/state/useFieldData", () => ({ useTemperature: () => ({ max: TV.ONE })
 vi.mock("@/state/useSunData", () => ({ useSeason: () => 100 }));
 vi.mock("@/lib/Tractor", () => ({ loadOrderbookData: (...args: unknown[]) => fixture.load(...args) }));
 
-let root: Root, container: HTMLDivElement;
+let root: Root;
+let container: HTMLDivElement;
 function Harness({ forecast }: { forecast: boolean }) {
   useTractorSowOrderbook({ chainOnly: true, includeSoilForecast: forecast });
   return null;

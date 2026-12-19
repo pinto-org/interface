@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import LazyRouteErrorBoundary from "@/components/LazyRouteErrorBoundary";
 import {
   activateDiscordLogging,

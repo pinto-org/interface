@@ -1,6 +1,6 @@
-import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readContractQueryKey, readContractsQueryKey } from "@wagmi/core/query";
+import { test } from "vitest";
 import { hasProtocolSeasonChanged, isProtocolSeasonQuery } from "../../utils/protocolSeasonRefresh";
 
 const diamond = "0xd1a0d188e861ed9d15773a2f3574a2e94134ba8f" as const;

@@ -4,8 +4,8 @@ import { TokenValue } from "@/classes/TokenValue";
 import { Label } from "@/components/ui/Label";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { usePriceData } from "@/state/usePriceData";
-import { formatter } from "@/utils/format";
 import { depositTransferPreview, proportionalDepositValue } from "@/utils/depositTransferPreview";
+import { formatter } from "@/utils/format";
 import { useMemo } from "react";
 import { DepositTransferData } from "./actions/TransferDeposits";
 
