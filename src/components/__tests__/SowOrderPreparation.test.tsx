@@ -88,6 +88,18 @@ test("Sets runBlocksAfterSunrise to 0 when morningAuction is enabled", async () 
   expect(fixture.encode.mock.calls[0][0].runBlocksAfterSunrise).toBe("0");
   expect(success).toHaveBeenCalledOnce();
 });
+test("Preserves runBlocksAfterSunrise override when modifying an existing order without changing morningAuction", async () => {
+  const success = vi.fn();
+  const morningForm = { getValues: () => ({ ...form.getValues(), morningAuction: true }) };
+  await act(async () => {
+    await state.handleCreateBlueprint(morningForm as any, undefined, {
+      runBlocksAfterSunriseOverride: "300",
+      onSuccess: success,
+    });
+  });
+  expect(fixture.encode.mock.calls[0][0].runBlocksAfterSunrise).toBe("300");
+  expect(success).toHaveBeenCalledOnce();
+});
 test("Modify still requires a fresh sufficient funding quote", async () => {
   fixture.quote.mockResolvedValue({ pintos: 0n });
   const failure = vi.fn();

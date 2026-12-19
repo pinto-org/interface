@@ -1,4 +1,7 @@
-import { TIME_TO_BLOCKS } from "@/constants/blocks";
+import { getBaseLookbackFromBlock } from "@/constants/blocks";
+
+const ONE_DAY_SECONDS = 86_400n;
+const THIRTY_DAYS_SECONDS = 30n * ONE_DAY_SECONDS;
 
 export interface SoilEventQueryOptions {
   fromBlock: bigint;
@@ -13,9 +16,9 @@ export function getSoilEventQueryOptions(
   currentSeason?: number,
 ): SoilEventQueryOptions {
   const hasCurrentSeason = typeof currentSeason === "number" && currentSeason > 0;
-  const lookbackBlocks = hasCurrentSeason ? TIME_TO_BLOCKS.day : TIME_TO_BLOCKS.month;
+  const lookbackSeconds = hasCurrentSeason ? ONE_DAY_SECONDS : THIRTY_DAYS_SECONDS;
   const safeLatestBlock = latestBlockNumber ?? 0n;
-  const fromBlock = safeLatestBlock > lookbackBlocks ? safeLatestBlock - lookbackBlocks : 0n;
+  const fromBlock = getBaseLookbackFromBlock(safeLatestBlock, lookbackSeconds);
 
   if (hasCurrentSeason) {
     return {

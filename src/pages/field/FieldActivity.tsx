@@ -6,7 +6,8 @@ import { SoilOrderbookDialog } from "@/components/Tractor/SoilOrderbook";
 import { Button } from "@/components/ui/Button";
 import IconImage from "@/components/ui/IconImage";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { BASE_BLOCK_TIME_MS, MORNING_AUCTION_BLOCKS } from "@/constants/morning";
+import { BASE_BLOCK_TIME_MS } from "@/constants/blocks";
+import { MORNING_AUCTION_BLOCKS } from "@/constants/morning";
 import { OrderbookEntry, SowBlueprintData, decodeSowTractorData, unwrapSowBlueprintData } from "@/lib/Tractor";
 import useFieldSowEvents from "@/state/events/useFieldSowEvents";
 import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
@@ -26,33 +27,6 @@ interface FieldActivityItem {
   address: string;
   txHash: string;
 }
-
-/**
- * Estimates the season number for a transaction based on its block number
- * Using the knowledge that a new season starts each hour and blocks are ~2 seconds each
- */
-const estimateSeasonFromBlock = (
-  eventBlockNumber: number,
-  latestBlockNumber: number,
-  currentSeason: number | undefined,
-): number | null => {
-  // Return null if we don't have valid inputs yet
-  if (!latestBlockNumber || !currentSeason) return null;
-
-  // On Base, blocks are approximately 2 seconds each
-  // 1 hour = 3600 seconds = ~1800 blocks per season
-  const BLOCKS_PER_SEASON = 1800;
-
-  // Calculate block difference from the latest block
-  const blockDifference = latestBlockNumber - eventBlockNumber;
-
-  // Calculate how many seasons ago this was
-  const seasonsAgo = Math.floor(blockDifference / BLOCKS_PER_SEASON);
-
-  // Calculate the estimated season (ensure it's at least 1)
-  const estimatedSeason = currentSeason - seasonsAgo;
-  return estimatedSeason > 0 ? estimatedSeason : null;
-};
 
 const FieldActivity = () => {
   const currentSeason = useSeason();

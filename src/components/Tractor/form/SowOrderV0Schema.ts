@@ -272,6 +272,7 @@ export const useSowOrderV0State = () => {
       options?: {
         onFailure?: () => void;
         onSuccess?: () => void;
+        runBlocksAfterSunriseOverride?: string;
       },
     ) => {
       if (!client) {
@@ -311,7 +312,8 @@ export const useSowOrderV0State = () => {
           maxAmountToSowPerSeason: formData.maxPerSeason,
           maxPodlineLength: formData.podLineLength,
           maxGrownStalkPerBdv: TokenValue.fromBigInt(SOW_FORM_MAX_GROWN_STALK, 6).toHuman(),
-          runBlocksAfterSunrise: formData.morningAuction ? "0" : String(MORNING_AUCTION_BLOCKS),
+          runBlocksAfterSunrise:
+            options?.runBlocksAfterSunriseOverride ?? (formData.morningAuction ? "0" : String(MORNING_AUCTION_BLOCKS)),
           operatorTip: formData.operatorTip,
           whitelistedOperators: [],
           tokenStrategy: formData.selectedTokenStrategy as TractorTokenStrategy,
