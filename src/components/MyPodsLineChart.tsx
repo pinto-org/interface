@@ -4,7 +4,7 @@ import useIsMobile from "@/hooks/display/useIsMobile";
 import { formatter } from "@/utils/format";
 import { Plot } from "@/utils/types";
 import { cn } from "@/utils/utils";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LoupeMiniSlice,
   type LoupeZone,
@@ -62,6 +62,31 @@ interface CardLayout {
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
+}
+
+function getTrapezoidPoints(layout: CardLayout, cardH: number, barY: number, stageWidth: number) {
+  // Align top corners with the exact flat bottom tangent of the `rounded-xl` (12px) card,
+  // tucked 2px behind the solid white card so there is never a subpixel seam.
+  const cornerInset = Math.min(12, Math.max(4, layout.width / 4));
+  const topLeft = layout.x + cornerInset;
+  const topRight = layout.x + layout.width - cornerInset;
+  const topY = cardH - 2;
+
+  // Tuck bottom corners 5px behind the `rounded-lg` (8px) overview bar (which sits at z-20 above
+  // this z-10 connector SVG), keeping diagonal lines aligned with the amber bracket corners.
+  const botLeft = clamp(layout.sourceX0, 2, Math.max(2, stageWidth - 4));
+  const botRight = clamp(Math.max(layout.sourceX1, botLeft + 2), botLeft + 2, Math.max(4, stageWidth - 2));
+  const botY = barY + 5;
+
+  return {
+    topLeft,
+    topRight,
+    topY,
+    botLeft,
+    botRight,
+    botY,
+    points: `${topLeft},${topY} ${topRight},${topY} ${botRight},${botY} ${botLeft},${botY}`,
+  };
 }
 
 function getSourceBracket(zone: LoupeZone, containerWidth: number): { x0: number; x1: number } {
@@ -193,7 +218,7 @@ function LoupeCard({
   return (
     <div
       className={cn(
-        "absolute top-0 box-border rounded-xl bg-white px-3 py-2.5 transition-all duration-150 select-none cursor-pointer",
+        "absolute top-0 box-border rounded-xl bg-white px-3 py-2.5 transition-[border-color,box-shadow,opacity] duration-75 select-none cursor-pointer",
         isActive
           ? "border-[1.5px] border-pinto-warning-orange shadow-[0_6px_20px_-6px_rgba(237,122,0,0.28)] z-30"
           : "border border-pinto-gray-2/90 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.08)] hover:border-pinto-green-4/70 z-20",
@@ -338,7 +363,9 @@ export default function MyPodsLineChart({
       const sig = keys ? keys.join(",") : "";
       if (sig === lastHoveredKeysRef.current) return;
       lastHoveredKeysRef.current = sig;
-      onSegmentHover?.(keys);
+      startTransition(() => {
+        onSegmentHover?.(keys);
+      });
     },
     [onSegmentHover],
   );
@@ -621,118 +648,96 @@ export default function MyPodsLineChart({
 
                 const isActive = effectiveInspect.mode === "rest" && effectiveInspect.zoneId === zone.id;
                 const isDimmed = effectiveInspect.mode !== "idle" && !isActive;
-                const topLeft = layout.x + 6;
-                const topRight = layout.x + layout.width - 6;
+                const trap = getTrapezoidPoints(layout, cardH, barY, stageWidth);
                 const strokeColor = isActive ? "#ED7A00" : "#387F5C";
 
                 return (
                   <g key={`trap-${zone.id}`} opacity={isDimmed ? 0.28 : 1}>
-                    <polygon
-                      points={`${topLeft},${cardH} ${topRight},${cardH} ${layout.sourceX1},${barY} ${layout.sourceX0},${barY}`}
-                      fill={isActive ? "url(#loupeAmberGrad)" : "url(#loupeMintGrad)"}
-                    />
+                    <polygon points={trap.points} fill={isActive ? "url(#loupeAmberGrad)" : "url(#loupeMintGrad)"} />
                     <line
-                      x1={topLeft}
-                      y1={cardH}
-                      x2={layout.sourceX0}
-                      y2={barY}
+                      x1={trap.topLeft}
+                      y1={trap.topY}
+                      x2={trap.botLeft}
+                      y2={trap.botY}
                       stroke={strokeColor}
-                      strokeOpacity={isActive ? 0.45 : 0.2}
+                      strokeOpacity={isActive ? 0.45 : 0.22}
                       strokeWidth="1"
                     />
                     <line
-                      x1={topRight}
-                      y1={cardH}
-                      x2={layout.sourceX1}
-                      y2={barY}
+                      x1={trap.topRight}
+                      y1={trap.topY}
+                      x2={trap.botRight}
+                      y2={trap.botY}
                       stroke={strokeColor}
-                      strokeOpacity={isActive ? 0.45 : 0.2}
+                      strokeOpacity={isActive ? 0.45 : 0.22}
                       strokeWidth="1"
                     />
-                    {isActive && (
-                      <rect
-                        x={layout.sourceX0}
-                        y={barY - 1}
-                        width={Math.max(2, layout.sourceX1 - layout.sourceX0)}
-                        height={BAR_HEIGHT + 2}
-                        rx="3"
-                        fill="none"
-                        stroke="#ED7A00"
-                        strokeWidth="1.75"
-                      />
-                    )}
                   </g>
                 );
               })}
 
             {/* Desktop live scrub trapezoid */}
-            {!isMobile && liveZone && liveLayout && (
-              <g>
-                <polygon
-                  points={`${liveLayout.x + 6},${cardH} ${liveLayout.x + liveLayout.width - 6},${cardH} ${liveLayout.sourceX1},${barY} ${liveLayout.sourceX0},${barY}`}
-                  fill="url(#loupeAmberGrad)"
-                />
-                <line
-                  x1={liveLayout.x + 6}
-                  y1={cardH}
-                  x2={liveLayout.sourceX0}
-                  y2={barY}
-                  stroke="#ED7A00"
-                  strokeOpacity={0.45}
-                  strokeWidth="1"
-                />
-                <line
-                  x1={liveLayout.x + liveLayout.width - 6}
-                  y1={cardH}
-                  x2={liveLayout.sourceX1}
-                  y2={barY}
-                  stroke="#ED7A00"
-                  strokeOpacity={0.45}
-                  strokeWidth="1"
-                />
-                <rect
-                  x={liveLayout.sourceX0}
-                  y={barY - 1}
-                  width={Math.max(2, liveLayout.sourceX1 - liveLayout.sourceX0)}
-                  height={BAR_HEIGHT + 2}
-                  rx="3"
-                  fill="none"
-                  stroke="#ED7A00"
-                  strokeWidth="1.75"
-                />
-              </g>
-            )}
+            {!isMobile &&
+              liveZone &&
+              liveLayout &&
+              (() => {
+                const trap = getTrapezoidPoints(liveLayout, cardH, barY, stageWidth);
+                return (
+                  <g>
+                    <polygon points={trap.points} fill="url(#loupeAmberGrad)" />
+                    <line
+                      x1={trap.topLeft}
+                      y1={trap.topY}
+                      x2={trap.botLeft}
+                      y2={trap.botY}
+                      stroke="#ED7A00"
+                      strokeOpacity={0.45}
+                      strokeWidth="1"
+                    />
+                    <line
+                      x1={trap.topRight}
+                      y1={trap.topY}
+                      x2={trap.botRight}
+                      y2={trap.botY}
+                      stroke="#ED7A00"
+                      strokeOpacity={0.45}
+                      strokeWidth="1"
+                    />
+                  </g>
+                );
+              })()}
 
             {/* Mobile single active trapezoid */}
             {isMobile &&
               mobileActiveZone &&
               (() => {
                 const { x0, x1 } = getSourceBracket(mobileActiveZone, stageWidth);
+                const trap = getTrapezoidPoints(
+                  { x: 0, width: stageWidth, sourceX0: x0, sourceX1: x1 },
+                  cardH,
+                  barY,
+                  stageWidth,
+                );
                 return (
                   <g>
-                    <polygon
-                      points={`6,${cardH} ${stageWidth - 6},${cardH} ${x1},${barY} ${x0},${barY}`}
-                      fill="url(#loupeAmberGrad)"
-                    />
-                    <line x1={6} y1={cardH} x2={x0} y2={barY} stroke="#ED7A00" strokeOpacity={0.4} strokeWidth="1" />
+                    <polygon points={trap.points} fill="url(#loupeAmberGrad)" />
                     <line
-                      x1={stageWidth - 6}
-                      y1={cardH}
-                      x2={x1}
-                      y2={barY}
+                      x1={trap.topLeft}
+                      y1={trap.topY}
+                      x2={trap.botLeft}
+                      y2={trap.botY}
                       stroke="#ED7A00"
                       strokeOpacity={0.4}
                       strokeWidth="1"
                     />
-                    <rect
-                      x={x0}
-                      y={barY - 1}
-                      width={Math.max(2, x1 - x0)}
-                      height={BAR_HEIGHT + 2}
-                      rx="3"
-                      fill="none"
+                    <line
+                      x1={trap.topRight}
+                      y1={trap.topY}
+                      x2={trap.botRight}
+                      y2={trap.botY}
                       stroke="#ED7A00"
-                      strokeWidth="1.75"
+                      strokeOpacity={0.4}
+                      strokeWidth="1"
                     />
                   </g>
                 );
@@ -848,10 +853,10 @@ export default function MyPodsLineChart({
           />
         )}
 
-        {/* Full Pod Line Overview Bar (borderless warm-stone pill capsule) */}
+        {/* Full Pod Line Overview Bar (borderless warm-stone capsule sitting above z-10 trapezoids) */}
         <div
           ref={barRef}
-          className="absolute left-0 right-0 rounded-full bg-[#ECE8DF] overflow-hidden cursor-crosshair touch-pan-y"
+          className="absolute left-0 right-0 rounded-lg bg-[#ECE8DF] overflow-hidden cursor-crosshair touch-pan-y z-20"
           style={{ top: `${barY}px`, height: `${BAR_HEIGHT}px` }}
           role="img"
           aria-label={`Pod Line ownership chart showing ${formatCompactPods(totalUnharvestablePods)} Pods (${lineShareLabel} of the ${formatAxisPods(podLineNum)} Pod Line)`}
@@ -905,6 +910,33 @@ export default function MyPodsLineChart({
             );
           })}
         </div>
+
+        {/* Crisp amber source bracket overlay rendered above the z-20 overview bar */}
+        {stageWidth > 0 &&
+          (() => {
+            let bracket: { x0: number; x1: number } | null = null;
+            if (!isMobile && effectiveInspect.mode === "rest") {
+              const layout = restingLayouts.get(effectiveInspect.zoneId);
+              if (layout) bracket = { x0: layout.sourceX0, x1: layout.sourceX1 };
+            } else if (!isMobile && liveLayout) {
+              bracket = { x0: liveLayout.sourceX0, x1: liveLayout.sourceX1 };
+            } else if (isMobile && mobileActiveZone) {
+              bracket = getSourceBracket(mobileActiveZone, stageWidth);
+            }
+            if (!bracket) return null;
+            return (
+              <div
+                className="absolute pointer-events-none z-30 rounded-[4px] border-[1.75px] border-pinto-warning-orange"
+                style={{
+                  left: `${bracket.x0}px`,
+                  top: `${barY - 1}px`,
+                  width: `${Math.max(4, bracket.x1 - bracket.x0)}px`,
+                  height: `${BAR_HEIGHT + 2}px`,
+                }}
+                aria-hidden="true"
+              />
+            );
+          })()}
       </div>
 
       {/* Axis labels */}
