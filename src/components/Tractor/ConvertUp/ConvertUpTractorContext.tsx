@@ -1,6 +1,11 @@
 import { Form } from "@/components/Form";
+import {
+  getConvertUpRemainingBdv,
+  isConvertUpOrderBlockedFromModify,
+} from "@/components/Tractor/farmer-orders/TractorFarmerMixedOrders.utils";
 import { ConvertUpV0FormSchema, useConvertUpV0Form } from "@/components/Tractor/form/schema/convertUp.schema";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
+import type { PublisherTractorExecution } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
@@ -37,6 +42,10 @@ export interface IConvertUpOrderFormContext extends ReturnType<typeof useConvert
   // Optional fields for modify mode
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
+  executions?: PublisherTractorExecution[];
+  isReconciling?: boolean;
+  isModifyBlocked?: boolean;
+  onOrderConfirmed?: () => void;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   getStrategyProps?: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
 }
@@ -60,6 +69,9 @@ interface Props {
   // Optional props for modify mode
   mode?: "create" | "modify";
   existingOrder?: ConvertUpOrderbookEntry;
+  executions?: PublisherTractorExecution[];
+  isReconciling?: boolean;
+  onOrderConfirmed?: () => void;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
 }
 
@@ -69,6 +81,9 @@ export default function ConvertUpOrderProvider({
   disallowCloseForm = false,
   mode = "create",
   existingOrder,
+  executions,
+  isReconciling = false,
+  onOrderConfirmed,
   onOrderModified,
 }: Props) {
   const [formStep, setFormStep] = useState(ConvertUpTractorOrderFormStep.ENTRY);
@@ -118,6 +133,14 @@ export default function ConvertUpOrderProvider({
 
   // Pre-fill form with existing order data (modify mode only)
   const [didPrefill, setDidPrefill] = useState(false);
+
+  const effectiveRemainingToConvert = React.useMemo(() => {
+    if (mode !== "modify" || !existingOrder) return undefined;
+    return getConvertUpRemainingBdv(existingOrder, executions);
+  }, [mode, existingOrder, executions]);
+
+  const isModifyBlocked =
+    mode === "modify" && Boolean(existingOrder && isConvertUpOrderBlockedFromModify(existingOrder, executions));
   useEffect(() => {
     if (mode !== "modify" || !existingOrder || didPrefill || getStrategyProps.isLoading || !existingOrder.decodedData) {
       return;
@@ -149,12 +172,27 @@ export default function ConvertUpOrderProvider({
       const seedDiff = data.convertUpParams.seedDifference;
       const checkSeedDifference = !seedDiff.eq(0);
 
+      if (isModifyBlocked) {
+        return;
+      }
+
+      const totalAmountToPrefill =
+        effectiveRemainingToConvert !== undefined
+          ? effectiveRemainingToConvert
+          : data.convertUpParams.totalBeanAmountToConvert;
+      const effectiveMaxPerExecution = data.convertUpParams.maxBeansConvertPerExecution.gt(totalAmountToPrefill)
+        ? totalAmountToPrefill
+        : data.convertUpParams.maxBeansConvertPerExecution;
+      const effectiveMinPerExecution = data.convertUpParams.minBeansConvertPerExecution.gt(effectiveMaxPerExecution)
+        ? effectiveMaxPerExecution
+        : data.convertUpParams.minBeansConvertPerExecution;
+
       const prefillValues = {
         tokenStrategy: tokenStrategy ?? { type: "LOWEST_SEEDS" as const },
         capAmountToBonusCapacity: data.convertUpParams.capAmountToBonusCapacity,
-        totalBeanAmountToConvert: data.convertUpParams.totalBeanAmountToConvert.toHuman(),
-        minBeansConvertPerExecution: data.convertUpParams.minBeansConvertPerExecution.toHuman(),
-        maxBeansConvertPerExecution: data.convertUpParams.maxBeansConvertPerExecution.toHuman(),
+        totalBeanAmountToConvert: totalAmountToPrefill.toHuman(),
+        minBeansConvertPerExecution: effectiveMinPerExecution.toHuman(),
+        maxBeansConvertPerExecution: effectiveMaxPerExecution.toHuman(),
         minTimeBetweenConverts: data.convertUpParams.minTimeBetweenConverts.toHuman(),
         timeScale: "SECONDS" as const,
         minConvertBonusCapacity: data.convertUpParams.minConvertBonusCapacity.toHuman(),
@@ -175,7 +213,15 @@ export default function ConvertUpOrderProvider({
     } catch (error) {
       console.error("Failed to pre-fill form:", error);
     }
-  }, [mode, existingOrder, didPrefill, form.prefillValues, getStrategyProps]);
+  }, [
+    mode,
+    existingOrder,
+    didPrefill,
+    form.prefillValues,
+    getStrategyProps,
+    effectiveRemainingToConvert,
+    isModifyBlocked,
+  ]);
 
   const handleSetOperatorTipPreset = useCallback(
     (preset: TractorOperatorTipStrategy) => {
@@ -215,6 +261,10 @@ export default function ConvertUpOrderProvider({
         mode,
         ...(mode === "modify" && {
           existingOrder,
+          executions,
+          isReconciling,
+          isModifyBlocked,
+          onOrderConfirmed,
           onOrderModified,
         }),
       }}

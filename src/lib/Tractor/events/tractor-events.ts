@@ -46,6 +46,70 @@ export async function fetchTractorEvents(
   return { publishEvents, cancelledHashes };
 }
 
+const MAX_BACKFILL_CHUNK_BLOCKS = 1_000_000n;
+const MIN_BACKFILL_CHUNK_BLOCKS = 50_000n;
+const MAX_BACKFILL_REQUESTS = 16;
+
+/**
+ * Fetches historical PublishRequisition events for a specific set of blueprint hashes
+ * by walking backward in bounded block ranges and stopping as soon as all hashes are found
+ * or the request budget is exhausted.
+ * Best-effort: returns any matches found so far instead of failing already-valid API + window results.
+ */
+export async function fetchPublishRequisitionEventsByHashes(
+  publicClient: PublicClient,
+  protocolAddress: `0x${string}`,
+  targetHashesLower: ReadonlySet<string>,
+  minFromBlock: bigint,
+  maxToBlock: bigint,
+) {
+  if (targetHashesLower.size === 0 || maxToBlock < minFromBlock) {
+    return [];
+  }
+
+  const remaining = new Set(targetHashesLower);
+  const matchedEvents: Awaited<ReturnType<typeof fetchTractorEvents>>["publishEvents"] = [];
+  let cursorTo = maxToBlock;
+  let chunkSize = MAX_BACKFILL_CHUNK_BLOCKS;
+  let requestCount = 0;
+
+  while (cursorTo >= minFromBlock && remaining.size > 0 && requestCount < MAX_BACKFILL_REQUESTS) {
+    const cursorFrom = cursorTo - chunkSize + 1n > minFromBlock ? cursorTo - chunkSize + 1n : minFromBlock;
+    const requestedSpan = cursorTo - cursorFrom + 1n;
+    requestCount += 1;
+    try {
+      const events = await publicClient.getContractEvents({
+        address: protocolAddress,
+        abi: diamondABI,
+        eventName: "PublishRequisition",
+        fromBlock: cursorFrom,
+        toBlock: cursorTo,
+      });
+
+      for (const event of events) {
+        const hash = event.args?.requisition?.blueprintHash?.toLowerCase();
+        if (hash && remaining.has(hash)) {
+          matchedEvents.push(event);
+          remaining.delete(hash);
+        }
+      }
+
+      if (cursorFrom === minFromBlock) break;
+      cursorTo = cursorFrom - 1n;
+    } catch (error) {
+      if (requestedSpan > MIN_BACKFILL_CHUNK_BLOCKS) {
+        const nextSize = requestedSpan / 2n;
+        chunkSize = nextSize > MIN_BACKFILL_CHUNK_BLOCKS ? nextSize : MIN_BACKFILL_CHUNK_BLOCKS;
+        continue;
+      }
+      console.warn("[Tractor/fetchPublishRequisitionEventsByHashes] Aborting bounded backfill after RPC error:", error);
+      break;
+    }
+  }
+
+  return matchedEvents;
+}
+
 export async function fetchPublisherTractorExecutionEvents(
   publicClient: PublicClient,
   protocolAddress: `0x${string}`,
@@ -121,7 +185,11 @@ export async function fetchPublisherTractorExecutionEvents(
             topics: log.topics,
           });
 
-          if (decoded.eventName === "TractorExecutionBegan" && decoded.args?.blueprintHash === blueprintHash) {
+          if (
+            decoded.eventName === "TractorExecutionBegan" &&
+            decoded.args?.blueprintHash === blueprintHash &&
+            (event.args?.nonce === undefined || decoded.args?.nonce === event.args.nonce)
+          ) {
             tractorExecutionBeganIndex = i;
             tractorExecutionBeganEvent = decoded;
             break;
@@ -153,6 +221,9 @@ export async function fetchPublisherTractorExecutionEvents(
               topics: log.topics,
             });
 
+            if (decoded.eventName === "Tractor" || decoded.eventName === "TractorExecutionBegan") {
+              break;
+            }
             if (decoded.eventName === "Sow") {
               eventType = "sow";
               processedEvent = {

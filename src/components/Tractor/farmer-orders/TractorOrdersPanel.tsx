@@ -39,12 +39,59 @@ import {
 } from "./TractorFarmerMixedOrders.types";
 import {
   filterUnifiedOrders,
+  getConvertUpRemainingBdv,
   getOrderTypeBadge,
+  isConvertUpOrderBlockedFromModify,
   sortUnifiedOrders,
   transformConvertUpOrderToUnified,
   transformSowOrderToUnified,
 } from "./TractorFarmerMixedOrders.utils";
 import { ORDER_TYPE_REGISTRY, OrderType } from "./TractorFarmerOrderTypeRegistry";
+
+const isConvertUpOrderFullyExecuted = (order: UnifiedTractorOrder): boolean => {
+  if (!isConvertUpOrder(order)) return false;
+  return isConvertUpOrderBlockedFromModify(order.requisition, order.executions);
+};
+
+const getOrderProgressFingerprint = (order: UnifiedTractorOrder): string => {
+  const isCancelled = Boolean(order.isCancelled);
+  const isComplete = Boolean(order.isComplete);
+  const execSignature = (order.executions ?? [])
+    .map((e) => {
+      const amount =
+        e.type === "sow" ? e.event?.beans?.toBlockchain?.() ?? "" : e.event?.beansConverted?.toBlockchain?.() ?? "";
+      return `${e.blockNumber}:${e.transactionHash.toLowerCase()}:${e.blueprintHash.toLowerCase()}:${amount}`;
+    })
+    .sort()
+    .join(",");
+  if (isSowOrder(order)) {
+    const req = order.requisition as {
+      pintosLeftToSow?: { gt: (other: any) => boolean; lt: (other: any) => boolean; toBlockchain: () => string };
+      progressUnknown?: boolean;
+      decodedData?: { sowAmounts?: { totalAmountToSow?: bigint } };
+    };
+    const totalToSowRaw = req.decodedData?.sowAmounts?.totalAmountToSow;
+    let effectiveRemainingRaw = req.pintosLeftToSow?.toBlockchain?.() ?? "";
+    if (totalToSowRaw !== undefined) {
+      const executedRaw = (order.executions ?? []).reduce((sum, e) => {
+        if (e.type === "sow" && e.event?.beans) {
+          return sum + e.event.beans.toBigInt();
+        }
+        return sum;
+      }, 0n);
+      const remainingFromExecs = totalToSowRaw > executedRaw ? totalToSowRaw - executedRaw : 0n;
+      const counterRaw = req.pintosLeftToSow ? BigInt(req.pintosLeftToSow.toBlockchain()) : undefined;
+      const effective = counterRaw !== undefined && counterRaw < remainingFromExecs ? counterRaw : remainingFromExecs;
+      effectiveRemainingRaw = effective.toString();
+    }
+    return `sow:${isCancelled}:${isComplete}:${order.orderData.amountSown}:${effectiveRemainingRaw}:${Boolean(req.progressUnknown)}:${execSignature}`;
+  }
+  if (isConvertUpOrder(order)) {
+    const remaining = getConvertUpRemainingBdv(order.requisition, order.executions);
+    return `convertUp:${isCancelled}:${isComplete}:${order.orderData.convertedBdv}:${remaining?.toBlockchain?.() ?? ""}:${execSignature}`;
+  }
+  return `other:${isCancelled}:${isComplete}:${execSignature}`;
+};
 
 interface TractorOrdersPanelProps {
   orderTypes?: MayArray<OrderType>;
@@ -112,9 +159,10 @@ function TractorOrdersPanelGeneric({
   });
 
   const executionsByHash = useMemo(() => {
-    const byHash = executions?.reduce<Record<`0x${string}`, PublisherTractorExecution[]>>((acc, curr) => {
-      if (curr.blueprintHash in acc) acc[curr.blueprintHash].push(curr);
-      else acc[curr.blueprintHash] = [curr];
+    const byHash = executions?.reduce<Record<string, PublisherTractorExecution[]>>((acc, curr) => {
+      const key = curr.blueprintHash.toLowerCase();
+      if (key in acc) acc[key].push(curr);
+      else acc[key] = [curr];
       return acc;
     }, {});
     return byHash;
@@ -145,7 +193,7 @@ function TractorOrdersPanelGeneric({
           }
 
           const reqWithDecodedData = { ...req, decodedData };
-          const orderExecutions = executionsByHash?.[req.requisition.blueprintHash] || [];
+          const orderExecutions = executionsByHash?.[req.requisition.blueprintHash.toLowerCase()] || [];
 
           unified.push(transformSowOrderToUnified(reqWithDecodedData, orderExecutions));
         });
@@ -161,7 +209,7 @@ function TractorOrdersPanelGeneric({
             return;
           }
           const reqWithDecodedData = { ...req, decodedData };
-          const orderExecutions = executionsByHash?.[req.requisition.blueprintHash] || [];
+          const orderExecutions = executionsByHash?.[req.requisition.blueprintHash.toLowerCase()] || [];
 
           unified.push(transformConvertUpOrderToUnified(reqWithDecodedData, orderExecutions));
         });
@@ -173,14 +221,50 @@ function TractorOrdersPanelGeneric({
   }, [sowOrders, convertUpOrders, executions, address, filters, currentSortBy, executionsByHash]);
 
   // Loading and error states
-  const dataHasLoaded = address ? Boolean(executions !== undefined) : true;
+  const dataHasLoaded = address ? Boolean(executions !== undefined || executionsQuery.error) : true;
   const loading =
     executionsQuery.isLoading ||
     (filters.orderTypes.includes("sow") && sowOrdersQuery.isLoading) ||
     (filters.orderTypes.includes("convertUp") && convertUpOrdersQuery.isLoading) ||
     !dataHasLoaded;
 
-  const error = executionsQuery.error || sowOrdersQuery.error || convertUpOrdersQuery.error;
+  const sowRequested = filters.orderTypes.includes("sow");
+  const convertUpRequested = filters.orderTypes.includes("convertUp");
+  const sowFailedWithoutData = sowRequested && Boolean(sowOrdersQuery.error) && sowOrders === undefined;
+  const convertUpFailedWithoutData =
+    convertUpRequested && Boolean(convertUpOrdersQuery.error) && convertUpOrders === undefined;
+  const executionsFailedWithoutData = Boolean(address) && Boolean(executionsQuery.error) && executions === undefined;
+
+  const hasAnyRelevantError = Boolean(
+    executionsQuery.error ||
+      (sowRequested && sowOrdersQuery.error) ||
+      (convertUpRequested && convertUpOrdersQuery.error),
+  );
+  const hasBlockingError =
+    executionsFailedWithoutData ||
+    (sowFailedWithoutData && convertUpFailedWithoutData) ||
+    (hasAnyRelevantError && !unifiedOrders.length);
+  const hasPartialError = !hasBlockingError && (sowFailedWithoutData || convertUpFailedWithoutData);
+  const hasSowRefreshError = sowRequested && Boolean(sowOrdersQuery.error) && !sowFailedWithoutData;
+  const hasConvertUpRefreshError =
+    convertUpRequested && Boolean(convertUpOrdersQuery.error) && !convertUpFailedWithoutData;
+  const hasExecutionsRefreshError = Boolean(address) && Boolean(executionsQuery.error) && !executionsFailedWithoutData;
+  const hasRefreshError =
+    !hasBlockingError && (hasExecutionsRefreshError || hasSowRefreshError || hasConvertUpRefreshError);
+  const sowHasError = Boolean(executionsQuery.error || (sowRequested && sowOrdersQuery.error));
+  const convertUpHasError = Boolean(executionsQuery.error || (convertUpRequested && convertUpOrdersQuery.error));
+  const sowReconciling = Boolean(executionsQuery.isFetching || (sowRequested && sowOrdersQuery.isFetching));
+  const convertUpReconciling = Boolean(
+    executionsQuery.isFetching || (convertUpRequested && convertUpOrdersQuery.isFetching),
+  );
+  const sowModifyDisabled = sowHasError || sowReconciling;
+  const convertUpModifyDisabled = convertUpHasError || convertUpReconciling;
+
+  const retryFailedQueries = useCallback(() => {
+    if (executionsQuery.error) void executionsQuery.refetch();
+    if (sowRequested && sowOrdersQuery.error) void sowOrdersQuery.refetch();
+    if (convertUpRequested && convertUpOrdersQuery.error) void convertUpOrdersQuery.refetch();
+  }, [executionsQuery, sowRequested, sowOrdersQuery, convertUpRequested, convertUpOrdersQuery]);
 
   const [lastRefetchedCounter, setLastRefetchedCounter] = useState<number>(0);
 
@@ -253,10 +337,74 @@ function TractorOrdersPanelGeneric({
     setShowDialog("review");
   }, []);
 
-  const handleModifyClick = useCallback((order: UnifiedTractorOrder) => {
-    setSelectedOrder(order);
-    setShowDialog("modify");
-  }, []);
+  const confirmedModifyHashRef = useRef<string | null>(null);
+
+  const handleModifyClick = useCallback(
+    (order: UnifiedTractorOrder) => {
+      if (
+        (isSowOrder(order) && sowModifyDisabled) ||
+        (isConvertUpOrder(order) && (convertUpModifyDisabled || isConvertUpOrderFullyExecuted(order)))
+      ) {
+        return;
+      }
+      confirmedModifyHashRef.current = null;
+      setSelectedOrder(order);
+      setShowDialog("modify");
+    },
+    [sowModifyDisabled, convertUpModifyDisabled],
+  );
+
+  // Close any open modification dialog immediately if the wallet changes, if its underlying
+  // progress refresh errors, or if a settled refresh updates that order's remaining progress.
+  // Skip closing when the user's own modification tx is in-flight or displaying its foreground
+  // success state, and wait for the relevant orderbook to settle across season transitions.
+  useEffect(() => {
+    if (showDialog !== "modify" || !selectedOrder) return;
+    if (!address || !stringEq(selectedOrder.publisher, address)) {
+      confirmedModifyHashRef.current = null;
+      setShowDialog(undefined);
+      setSelectedOrder(null);
+      return;
+    }
+
+    const selectedHash = selectedOrder.requisition.requisition.blueprintHash.toLowerCase();
+    if (lockedOrderHashes.has(selectedHash) || confirmedModifyHashRef.current === selectedHash) {
+      return;
+    }
+
+    const hasProgressError =
+      (isSowOrder(selectedOrder) && sowHasError) || (isConvertUpOrder(selectedOrder) && convertUpHasError);
+    if (hasProgressError) {
+      setShowDialog(undefined);
+      setSelectedOrder(null);
+      toast.error("Order progress could not be refreshed. Please retry before modifying.");
+      return;
+    }
+
+    const relevantOrderbookLoading =
+      (isSowOrder(selectedOrder) && sowOrders === undefined) ||
+      (isConvertUpOrder(selectedOrder) && convertUpOrders === undefined);
+    if (relevantOrderbookLoading) return;
+
+    const liveOrder = unifiedOrders.find(
+      (order) => order.requisition.requisition.blueprintHash.toLowerCase() === selectedHash,
+    );
+    if (!liveOrder || getOrderProgressFingerprint(liveOrder) !== getOrderProgressFingerprint(selectedOrder)) {
+      setShowDialog(undefined);
+      setSelectedOrder(null);
+      toast.info("This order's execution progress updated. Please reopen Modify to use the latest remaining amount.");
+    }
+  }, [
+    showDialog,
+    selectedOrder,
+    lockedOrderHashes,
+    address,
+    sowHasError,
+    convertUpHasError,
+    sowOrders,
+    convertUpOrders,
+    unifiedOrders,
+  ]);
 
   // Bounded wait when a replacement order takes longer to arrive after refetch.
   useEffect(() => {
@@ -269,14 +417,14 @@ function TractorOrdersPanelGeneric({
 
   // Promote pending highlight to active once the replacement card is actually mounted.
   useEffect(() => {
-    if (!pendingHighlightHash || loading || error) return;
+    if (!pendingHighlightHash || loading || hasBlockingError) return;
     const isOrderPresent = unifiedOrders.some(
       (order) => order.requisition.requisition.blueprintHash.toLowerCase() === pendingHighlightHash,
     );
     if (!isOrderPresent || !orderCardRefs.current.has(pendingHighlightHash)) return;
     setActiveHighlight({ hash: pendingHighlightHash, fading: false });
     setPendingHighlightHash(null);
-  }, [pendingHighlightHash, unifiedOrders, loading, error]);
+  }, [pendingHighlightHash, unifiedOrders, loading, hasBlockingError]);
 
   // Scroll the newly modified order into view once, hold the highlight, then fade it out.
   // Intentionally decoupled from `unifiedOrders` so background refetches never restart timers,
@@ -286,7 +434,7 @@ function TractorOrdersPanelGeneric({
   useEffect(() => {
     if (!activeHighlightHash) return;
 
-    if (loading || error) {
+    if (loading || hasBlockingError) {
       if (scrolledHighlightHashRef.current !== activeHighlightHash) {
         setActiveHighlight(null);
         setPendingHighlightHash(activeHighlightHash);
@@ -320,7 +468,7 @@ function TractorOrdersPanelGeneric({
       clearTimeout(fadeTimer);
       clearTimeout(clearTimer);
     };
-  }, [activeHighlightHash, loading, error]);
+  }, [activeHighlightHash, loading, hasBlockingError]);
 
   const highlightModifiedOrder = useCallback((newBlueprintHash?: `0x${string}`) => {
     if (!newBlueprintHash) return;
@@ -383,10 +531,13 @@ function TractorOrdersPanelGeneric({
         <Skeleton className="h-6 w-48" />
       </EmptyContainer>
     );
-  } else if (error) {
+  } else if (hasBlockingError) {
     bodyContent = (
       <EmptyContainer>
         <div className="pinto-h4 text-pinto-red-2">Error Loading Tractor Orders</div>
+        <Button variant="outline" size="sm" onClick={retryFailedQueries}>
+          Retry
+        </Button>
       </EmptyContainer>
     );
   } else if (!unifiedOrders.length) {
@@ -394,6 +545,18 @@ function TractorOrdersPanelGeneric({
   } else {
     bodyContent = (
       <div className="flex flex-col gap-4 w-full">
+        {(hasPartialError || hasRefreshError) && (
+          <div className="flex items-center justify-between gap-3 rounded-[0.75rem] border border-pinto-red-2/30 bg-pinto-red-1/10 px-4 py-2.5 text-pinto-red-2">
+            <span className="pinto-sm">
+              {hasPartialError
+                ? `Some ${sowFailedWithoutData ? "Sow" : "Convert Up"} Tractor orders could not be loaded.`
+                : "Could not refresh latest Tractor order progress. Modifying orders is paused until data refreshes."}
+            </span>
+            <Button variant="outline" size="sm" onClick={retryFailedQueries}>
+              Retry
+            </Button>
+          </div>
+        )}
         {/* Filter and Sort Controls (if enabled) */}
         {/* Orders List */}
         {unifiedOrders.map((order, index) => {
@@ -436,6 +599,7 @@ function TractorOrdersPanelGeneric({
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
                     isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
+                    isModifyDisabled={sowModifyDisabled}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />
@@ -444,12 +608,14 @@ function TractorOrdersPanelGeneric({
                 {isConvertUpOrder(order) && (
                   <FarmerTractorConvertUpOrderCard
                     req={order.requisition}
+                    executions={order.executions}
                     getStrategyProps={getStrategyProps}
                     onOrderClick={() => handleOrderClick(order)}
                     onModifyClick={() => handleModifyClick(order)}
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
                     isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
+                    isModifyDisabled={convertUpModifyDisabled || isConvertUpOrderFullyExecuted(order)}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />
@@ -488,47 +654,70 @@ function TractorOrdersPanelGeneric({
       {/* Modify Dialogs */}
       {selectedOrder && showDialog === "modify" && (
         <>
-          {isSowOrder(selectedOrder) && (
-            <ModifyTractorOrderDialog
-              open={showDialog === "modify"}
-              onOpenChange={(val) => {
-                setShowDialog(val ? "modify" : undefined);
-                if (!val) setSelectedOrder(null);
-              }}
-              existingOrder={selectedOrder.requisition}
-              executions={selectedOrder.executions}
-              getStrategyProps={getStrategyProps}
-              onOrderModified={(newBlueprintHash) => {
-                executionsQuery.refetch();
-                if (filters.orderTypes.includes("sow")) {
-                  sowOrdersQuery.refetch();
-                }
-                setShowDialog(undefined);
-                setSelectedOrder(null);
-                highlightModifiedOrder(newBlueprintHash);
-              }}
-            />
-          )}
-          {isConvertUpOrder(selectedOrder) && (
-            <ModifyConvertUpOrderDialog
-              open={showDialog === "modify"}
-              onOpenChange={(val) => {
-                setShowDialog(val ? "modify" : undefined);
-                if (!val) setSelectedOrder(null);
-              }}
-              existingOrder={selectedOrder.requisition}
-              onOrderModified={(newBlueprintHash) => {
-                // Refresh data after successful modification
-                executionsQuery.refetch();
-                if (filters.orderTypes.includes("convertUp")) {
-                  convertUpOrdersQuery.refetch();
-                }
-                setShowDialog(undefined);
-                setSelectedOrder(null);
-                highlightModifiedOrder(newBlueprintHash);
-              }}
-            />
-          )}
+          {isSowOrder(selectedOrder) &&
+            (!sowHasError ||
+              lockedOrderHashes.has(selectedOrder.requisition.requisition.blueprintHash.toLowerCase()) ||
+              confirmedModifyHashRef.current === selectedOrder.requisition.requisition.blueprintHash.toLowerCase()) && (
+              <ModifyTractorOrderDialog
+                open={showDialog === "modify"}
+                isReconciling={sowReconciling}
+                onOrderConfirmed={() => {
+                  confirmedModifyHashRef.current = selectedOrder.requisition.requisition.blueprintHash.toLowerCase();
+                }}
+                onOpenChange={(val) => {
+                  setShowDialog(val ? "modify" : undefined);
+                  if (!val) {
+                    confirmedModifyHashRef.current = null;
+                    setSelectedOrder(null);
+                  }
+                }}
+                existingOrder={selectedOrder.requisition}
+                executions={selectedOrder.executions}
+                getStrategyProps={getStrategyProps}
+                onOrderModified={(newBlueprintHash) => {
+                  confirmedModifyHashRef.current = null;
+                  executionsQuery.refetch();
+                  if (filters.orderTypes.includes("sow")) {
+                    sowOrdersQuery.refetch();
+                  }
+                  setShowDialog(undefined);
+                  setSelectedOrder(null);
+                  highlightModifiedOrder(newBlueprintHash);
+                }}
+              />
+            )}
+          {isConvertUpOrder(selectedOrder) &&
+            (!convertUpHasError ||
+              lockedOrderHashes.has(selectedOrder.requisition.requisition.blueprintHash.toLowerCase()) ||
+              confirmedModifyHashRef.current === selectedOrder.requisition.requisition.blueprintHash.toLowerCase()) && (
+              <ModifyConvertUpOrderDialog
+                open={showDialog === "modify"}
+                isReconciling={convertUpReconciling}
+                onOrderConfirmed={() => {
+                  confirmedModifyHashRef.current = selectedOrder.requisition.requisition.blueprintHash.toLowerCase();
+                }}
+                onOpenChange={(val) => {
+                  setShowDialog(val ? "modify" : undefined);
+                  if (!val) {
+                    confirmedModifyHashRef.current = null;
+                    setSelectedOrder(null);
+                  }
+                }}
+                existingOrder={selectedOrder.requisition}
+                executions={selectedOrder.executions}
+                onOrderModified={(newBlueprintHash) => {
+                  confirmedModifyHashRef.current = null;
+                  // Refresh data after successful modification
+                  executionsQuery.refetch();
+                  if (filters.orderTypes.includes("convertUp")) {
+                    convertUpOrdersQuery.refetch();
+                  }
+                  setShowDialog(undefined);
+                  setSelectedOrder(null);
+                  highlightModifiedOrder(newBlueprintHash);
+                }}
+              />
+            )}
         </>
       )}
     </>

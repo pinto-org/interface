@@ -8,34 +8,39 @@ import { Card } from "@/components/ui/Card";
 import IconImage from "@/components/ui/IconImage";
 import { useTokenMap } from "@/hooks/pinto/useTokenMap";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
-import { tractorTokenStrategyUtil } from "@/lib/Tractor";
+import { PublisherTractorExecution, tractorTokenStrategyUtil } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { useMainToken } from "@/state/useTokenData";
 import { formatter } from "@/utils/format";
 import { getTokenIndex, getTokenNameByIndex } from "@/utils/token";
 import { CalendarIcon, Cross1Icon, Pencil1Icon } from "@radix-ui/react-icons";
 import { format } from "date-fns";
+import { getConvertUpRemainingBdv } from "./TractorFarmerMixedOrders.utils";
 
 interface FarmerTractorConvertUpOrderCardProps {
   req: ConvertUpOrderbookEntry;
+  executions?: PublisherTractorExecution[];
   onOrderClick: (req: ConvertUpOrderbookEntry) => void;
   onModifyClick: (req: ConvertUpOrderbookEntry) => void;
   onCancelClick: (req: ConvertUpOrderbookEntry, e: React.MouseEvent) => void;
   getStrategyProps: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
   isSubmitting?: boolean;
   isConfirming?: boolean;
+  isModifyDisabled?: boolean;
   isHighlighted?: boolean;
   isHighlightFading?: boolean;
 }
 
 const FarmerTractorConvertUpOrderCard = ({
   req,
+  executions,
   onOrderClick,
   onModifyClick,
   onCancelClick,
   getStrategyProps,
   isSubmitting = false,
   isConfirming = false,
+  isModifyDisabled = false,
   isHighlighted = false,
   isHighlightFading = false,
 }: FarmerTractorConvertUpOrderCardProps) => {
@@ -63,10 +68,10 @@ const FarmerTractorConvertUpOrderCard = ({
 
   const data = req.decodedData;
   const totalAmount = data.convertUpParams.totalBeanAmountToConvert;
-  const bdvLeftToConvert = req.orderInfo.bdvLeftToConvert;
+  const bdvLeftToConvert = getConvertUpRemainingBdv(req, executions) ?? req.orderInfo.bdvLeftToConvert;
 
   // Calculate converted amount and completion percentage
-  const convertedAmount = totalAmount.sub(bdvLeftToConvert);
+  const convertedAmount = totalAmount.gt(bdvLeftToConvert) ? totalAmount.sub(bdvLeftToConvert) : TokenValue.ZERO;
   const percentComplete = totalAmount.gt(0) ? convertedAmount.div(totalAmount).mul(100) : TokenValue.ZERO;
   const percentCompleteNumber = Math.min(percentComplete.toHuman ? Number(percentComplete.toHuman()) : 0, 100);
   const isComplete = percentComplete.gte(100);
@@ -179,7 +184,7 @@ const FarmerTractorConvertUpOrderCard = ({
             variant="ghost"
             className="text-sm"
             onClick={() => onModifyClick(req)}
-            disabled={isSubmitting || isConfirming}
+            disabled={isSubmitting || isConfirming || isModifyDisabled}
           >
             <Pencil1Icon className="h-4 w-4" />
             <span className="inline ml-1">Modify</span>

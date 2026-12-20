@@ -19,8 +19,9 @@ import { Token } from "@/utils/types";
 import { HashString } from "@/utils/types.generic";
 import { isDev } from "@/utils/utils";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useChainId, usePublicClient } from "wagmi";
+import { useSyncTractorChainQuery, useTractorApiSync } from "./useTractorQueryState";
 
 // ────────────────────────────────────────────────────────────────────────────────
 // Fetch ALL EXECUTIONS QUERY
@@ -48,18 +49,21 @@ export const useTractorAPIExecutionsQuery = (
   });
 };
 
-const getLookbackBlocks = (
+const PROPAGATION_BLOCK_DIFF = TIME_TO_BLOCKS.minute * 2n;
+
+export const getLookbackBlocks = (
   chainOnly: boolean,
   error: boolean,
   currentBlock: bigint,
   lastUpdatedBlock: number | undefined,
 ) => {
   if (chainOnly || error || !lastUpdatedBlock) return undefined;
+  const rawDiff = currentBlock > BigInt(lastUpdatedBlock) ? currentBlock - BigInt(lastUpdatedBlock) : 0n;
+  const requiredLookback = rawDiff + PROPAGATION_BLOCK_DIFF;
   if (isDev()) {
-    return TIME_TO_BLOCKS.week;
+    return requiredLookback > TIME_TO_BLOCKS.week ? requiredLookback : TIME_TO_BLOCKS.week;
   }
-  const diff = currentBlock - BigInt(lastUpdatedBlock);
-  return diff > 0n ? diff : undefined;
+  return requiredLookback;
 };
 
 export default function usePublisherTractorExecutions(
@@ -67,6 +71,7 @@ export default function usePublisherTractorExecutions(
   enabled: boolean = true,
   chainOnly: boolean = false,
 ) {
+  const chainId = useChainId();
   const client = usePublicClient();
   const diamond = useProtocolAddress();
 
@@ -79,50 +84,33 @@ export default function usePublisherTractorExecutions(
   const executionsChainQueryEnabled =
     chainOnly || Boolean(client && publisher && Boolean(executionsExist || executionsQuery.error));
 
-  // Merge the on-chain executions with the API data. Use useCallback to create a stable reference to the function
-  const mergeExecutions = useCallback(
-    (onChainExecutions: Awaited<ReturnType<typeof fetchPublisherTractorExecutionEvents>> | undefined) => {
-      const sowBlueprintv0 = executionData?.executions.sowBlueprintv0 ?? [];
-      const convertUpBlueprint = executionData?.executions.convertUpBlueprint ?? [];
-      const unknown = executionData?.executions.unknown ?? [];
+  const scopeKey = `executions:${publisher?.toLowerCase() ?? "no-publisher"}:${chainId}:${diamond}:${chainOnly}`;
+  const apiSync = useTractorApiSync(
+    scopeKey,
+    executionData,
+    executionsQuery.dataUpdatedAt ?? 0,
+    executionData?.lastUpdated ?? 0,
+  );
 
-      // Create a Set of existing transaction hashes for O(1) lookup
-      const existingTxHashes = new Set([
-        ...sowBlueprintv0.map((exec) => exec.transactionHash.toLowerCase()),
-        ...convertUpBlueprint.map((exec) => exec.transactionHash.toLowerCase()),
-        ...unknown.map((exec) => exec.executedTxn.toLowerCase()),
-      ]);
-
-      const allExecutions: PublisherTractorExecution[] = [...sowBlueprintv0, ...convertUpBlueprint];
-
-      // Filter out any on-chain executions that already exist in the API data & add the SOW executions if sowEvent is present
-      onChainExecutions?.forEach((exec) => {
-        if (!existingTxHashes.has(exec.transactionHash.toLowerCase())) {
-          allExecutions.push(exec);
-        }
-      });
-
-      // Combine and sort all executions
-      allExecutions.sort((a, b) => b.blockNumber - a.blockNumber);
-
-      return allExecutions;
-    },
-    [executionData?.executions],
+  const executionsChainQueryKey = useMemo(
+    () => [...queryKeys.tractor.tractorExecutionsChain(publisher, chainOnly ? 1 : 0), chainId, diamond],
+    [publisher, chainOnly, chainId, diamond],
   );
 
   const executionsChainQuery = useQuery({
-    queryKey: queryKeys.tractor.tractorExecutionsChain(publisher, executionData?.lastUpdated),
+    queryKey: executionsChainQueryKey,
     queryFn: async () => {
       if (!publisher || !client) return undefined;
+      const apiSnapshot = apiSync.recordAttempt();
       const latestBlock = await client.getBlock({ blockTag: "latest" });
       const lookbackBlocks = getLookbackBlocks(
         chainOnly,
         !!executionsQuery.error,
         latestBlock.number,
-        executionData?.lastUpdated,
+        apiSnapshot.data?.lastUpdated,
       );
 
-      const executions = await fetchPublisherTractorExecutionEvents(
+      const onChainExecutions = await fetchPublisherTractorExecutionEvents(
         client,
         diamond,
         publisher,
@@ -131,33 +119,94 @@ export default function usePublisherTractorExecutions(
         lookbackBlocks,
       );
 
-      return executions;
+      return mergeExecutionsWithApi(chainOnly ? undefined : apiSnapshot.data?.executions, onChainExecutions);
     },
     enabled: executionsChainQueryEnabled && enabled,
-    select: mergeExecutions,
     ...defaultQuerySettingsMedium,
   });
 
-  const refetch = useCallback(() => {
-    return Promise.all([executionsChainQuery.refetch(), executionsQuery.refetch()]);
-  }, [executionsChainQuery, executionsQuery]);
+  const isPendingChainSync = useSyncTractorChainQuery(apiSync, {
+    enabled: executionsChainQueryEnabled && enabled,
+    chainOnly,
+    chainIsFetching: executionsChainQuery.isFetching ?? false,
+    chainDataUpdatedAt: executionsChainQuery.dataUpdatedAt ?? 0,
+    chainErrorUpdatedAt: executionsChainQuery.errorUpdatedAt ?? 0,
+    refetchChain: executionsChainQuery.refetch,
+  });
 
-  const isLoading = executionsChainQuery.isLoading || executionsQuery.isLoading;
+  const isActive = Boolean(enabled && client && publisher);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+
+  const refetch = useCallback(async () => {
+    if (!isActiveRef.current) return undefined;
+    if (chainOnly) {
+      return executionsChainQuery.refetch({ cancelRefetch: false });
+    }
+    const apiResult = await executionsQuery.refetch({ cancelRefetch: false });
+    if (!apiSync.isCurrentScope() || !isActiveRef.current) {
+      return apiResult;
+    }
+    apiSync.updateSnapshot(apiResult?.data, apiResult?.dataUpdatedAt, apiResult?.data?.lastUpdated);
+    return executionsChainQuery.refetch({ cancelRefetch: false });
+  }, [chainOnly, executionsChainQuery, executionsQuery, apiSync]);
+
+  const data = executionsChainQuery.data;
+  const isLoading =
+    data === undefined &&
+    ((!chainOnly && executionsQuery.isLoading) || (executionsChainQuery.isLoading && !executionsChainQuery.isError));
+  const isFetching = chainOnly
+    ? executionsChainQuery.isFetching
+    : executionsQuery.isFetching || executionsChainQuery.isFetching || isPendingChainSync;
+  const error = chainOnly ? executionsChainQuery.error : executionsChainQuery.error || executionsQuery.error;
 
   return useMemo(
     () => ({
-      data: executionsChainQuery.data,
+      data,
       isLoading,
-      error: executionsChainQuery.error || executionsQuery.error,
+      isFetching,
+      error,
       refetch,
     }),
-    [executionsChainQuery.data, executionsChainQuery.error, executionsQuery.error, isLoading, refetch],
+    [data, error, isLoading, isFetching, refetch],
   );
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
 // Helper Functions & Interfaces
 // ────────────────────────────────────────────────────────────────────────────────
+
+export const mergeExecutionsWithApi = (
+  apiExecutions: SelectTractorExecutions | undefined,
+  onChainExecutions: PublisherTractorExecution[] | undefined,
+): PublisherTractorExecution[] => {
+  const sowBlueprintv0 = apiExecutions?.sowBlueprintv0 ?? [];
+  const convertUpBlueprint = apiExecutions?.convertUpBlueprint ?? [];
+  const unknown = apiExecutions?.unknown ?? [];
+
+  const getExecutionIdentity = (transactionHash: string, blueprintHash: string) =>
+    `${transactionHash.toLowerCase()}:${blueprintHash.toLowerCase()}`;
+
+  // Create a Set of existing (transactionHash, blueprintHash) pairs for O(1) lookup so a
+  // transaction executing multiple blueprints (e.g. SOW + CONVERT_UP) cannot mask another.
+  const existingExecutionIds = new Set([
+    ...sowBlueprintv0.map((exec) => getExecutionIdentity(exec.transactionHash, exec.blueprintHash)),
+    ...convertUpBlueprint.map((exec) => getExecutionIdentity(exec.transactionHash, exec.blueprintHash)),
+    ...unknown.map((exec) => getExecutionIdentity(exec.executedTxn, exec.blueprintHash)),
+  ]);
+
+  const allExecutions: PublisherTractorExecution[] = [...sowBlueprintv0, ...convertUpBlueprint];
+
+  onChainExecutions?.forEach((exec) => {
+    if (!existingExecutionIds.has(getExecutionIdentity(exec.transactionHash, exec.blueprintHash))) {
+      allExecutions.push(exec);
+    }
+  });
+
+  allExecutions.sort((a, b) => b.blockNumber - a.blockNumber);
+
+  return allExecutions;
+};
 
 const transformSowEvent = (
   e: Awaited<ReturnType<typeof TractorAPI.getExecutions>>["sowBlueprintV0"][number],

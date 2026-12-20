@@ -69,8 +69,10 @@ interface IModifyConvertUpOrderFormContext extends IConvertUpOrderFormContext {
 interface ModifyConvertUpOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onConfirmed?: () => void;
   onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: ConvertUpOrderbookEntry;
+  isReconciling?: boolean;
   orderData: NonNullable<ReturnType<typeof useConvertUpV0State>["orderData"]>;
   encodedData: `0x${string}`;
   operatorPasteInstrs: `0x${string}`[];
@@ -93,8 +95,10 @@ type RenderDiffProps<T> = Omit<ValueDiff<T>, "label">;
 export default function ModifyConvertUpOrderReviewDialog({
   open,
   onOpenChange,
+  onConfirmed,
   onSuccess,
   existingOrder,
+  isReconciling = false,
   orderData,
   getStrategyProps,
   blueprint,
@@ -245,7 +249,7 @@ export default function ModifyConvertUpOrderReviewDialog({
   };
 
   const handleModifyOrder = async () => {
-    if (isBusy || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
+    if (isBusy || isReconciling || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
     if (!address || !protocolAddress) {
       toast.error("Please connect your wallet");
       return;
@@ -352,6 +356,7 @@ export default function ModifyConvertUpOrderReviewDialog({
             finishAndCloseWithHash(newBlueprintHash);
             return;
           }
+          onConfirmed?.();
           setConfirmedModification({
             txHash: receipt.transactionHash ?? txHash,
             chainId: txChainId,
@@ -541,6 +546,7 @@ export default function ModifyConvertUpOrderReviewDialog({
                       onClick={handleModifyOrder}
                       disabled={
                         isBusy ||
+                        isReconciling ||
                         (!displayDiffs.nonAdvanced.modifications.length && !displayDiffs.advanced.modifications.length)
                       }
                       className="flex-1 ml-2"

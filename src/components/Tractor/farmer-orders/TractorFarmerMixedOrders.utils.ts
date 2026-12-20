@@ -1,6 +1,7 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { PublisherTractorExecution, SowBlueprintData, TractorRequisitionEvent } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
+import { stringEq } from "@/utils/string";
 import { getTokenNameByIndex } from "@/utils/token";
 import {
   ConvertUpOrderData,
@@ -97,10 +98,10 @@ export function transformConvertUpOrderToUnified(
 
   const data = req.decodedData;
   const totalAmount = data.convertUpParams.totalBeanAmountToConvert;
-  const bdvLeftToConvert = req.orderInfo.bdvLeftToConvert;
+  const bdvLeftToConvert = getConvertUpRemainingBdv(req, executions) ?? req.orderInfo.bdvLeftToConvert;
 
   // Calculate progress
-  const convertedAmount = totalAmount.sub(bdvLeftToConvert);
+  const convertedAmount = totalAmount.gt(bdvLeftToConvert) ? totalAmount.sub(bdvLeftToConvert) : TokenValue.ZERO;
   const percentComplete = totalAmount.gt(0)
     ? Math.min(Number(convertedAmount.div(totalAmount).mul(100).toHuman()), 100)
     : 0;
@@ -142,6 +143,48 @@ export function transformConvertUpOrderToUnified(
     executions,
     requisition: req,
   };
+}
+
+/**
+ * Computes the reconciled remaining BDV to convert for a Convert Up order using
+ * the smaller of `orderInfo.bdvLeftToConvert` and `totalBeanAmountToConvert - sum(executions)`.
+ */
+export function getConvertUpRemainingBdv(
+  req: ConvertUpOrderbookEntry,
+  executions?: PublisherTractorExecution[],
+): TokenValue | undefined {
+  const originalTotal = req.decodedData?.convertUpParams?.totalBeanAmountToConvert;
+  if (!originalTotal) return req.orderInfo?.bdvLeftToConvert;
+
+  const executedBeans = (executions ?? []).reduce((sum, exec) => {
+    if (exec.type === "convertUp" && exec.event?.beansConverted) {
+      return sum.add(exec.event.beansConverted);
+    }
+    return sum;
+  }, TokenValue.ZERO);
+  const remainingFromExecutions = originalTotal.gt(executedBeans) ? originalTotal.sub(executedBeans) : TokenValue.ZERO;
+  const remainingFromOrderInfo = req.orderInfo?.bdvLeftToConvert;
+  if (remainingFromOrderInfo !== undefined && remainingFromOrderInfo.lt(remainingFromExecutions)) {
+    return remainingFromOrderInfo.gt(0) ? remainingFromOrderInfo : TokenValue.ZERO;
+  }
+  return remainingFromExecutions;
+}
+
+/**
+ * Single source of truth for whether a Convert Up order has no remaining BDV left
+ * to modify. Allows modifying orders marked complete with an unfulfilled remainder
+ * (e.g., remaining < original min per execution) while blocking fully filled orders.
+ */
+export function isConvertUpOrderBlockedFromModify(
+  req: ConvertUpOrderbookEntry,
+  executions?: PublisherTractorExecution[],
+): boolean {
+  const originalTotal = req.decodedData?.convertUpParams?.totalBeanAmountToConvert;
+  const remaining = getConvertUpRemainingBdv(req, executions);
+  if (remaining !== undefined) {
+    return originalTotal !== undefined && originalTotal.gt(0) && remaining.lte(0);
+  }
+  return Boolean(req.isComplete);
 }
 
 // Sort unified orders
@@ -195,7 +238,7 @@ export function filterUnifiedOrders(orders: UnifiedTractorOrder[], filters: Mixe
     }
 
     // Filter by publisher
-    if (filters.publisherFilter && order.publisher !== filters.publisherFilter) {
+    if (filters.publisherFilter && !stringEq(order.publisher, filters.publisherFilter)) {
       return false;
     }
 

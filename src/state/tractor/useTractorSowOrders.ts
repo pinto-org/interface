@@ -13,24 +13,26 @@ import { resolveChainId } from "@/utils/chain";
 import { HashString } from "@/utils/types.generic";
 import { isDev } from "@/utils/utils";
 import { DefaultError, QueryObserverOptions, useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useChainId, usePublicClient } from "wagmi";
+import { useSyncTractorChainQuery, useTractorApiSync } from "./useTractorQueryState";
 
-// Add 2 mins (60 blocks) of buffer b/c it takes some time for the API to update
-const PROPOGATION_BLOCK_DIFF = 60n;
+// Add 2 mins (600 blocks on Base post-Denim 200ms blocks) of buffer b/c it takes some time for the API to update
+const PROPOGATION_BLOCK_DIFF = TIME_TO_BLOCKS.minute * 2n;
 
-const getLookbackBlocks = (
+export const getLookbackBlocks = (
   chainOnly: boolean,
   error: boolean,
   currentBlock: bigint,
   lastUpdatedBlock: number | undefined,
 ) => {
   if (chainOnly || error || !lastUpdatedBlock) return undefined;
+  const rawDiff = currentBlock > BigInt(lastUpdatedBlock) ? currentBlock - BigInt(lastUpdatedBlock) : 0n;
+  const requiredLookback = rawDiff + PROPOGATION_BLOCK_DIFF;
   if (isDev()) {
-    return TIME_TO_BLOCKS.day;
+    return requiredLookback > TIME_TO_BLOCKS.day ? requiredLookback : TIME_TO_BLOCKS.day;
   }
-  const diff = currentBlock - BigInt(lastUpdatedBlock) + PROPOGATION_BLOCK_DIFF;
-  return diff > 0n ? diff : undefined;
+  return requiredLookback;
 };
 
 type UseTractorAPISowOrdersParams = Omit<UseTractorSowOrderbookOptions<TractorAPIOrdersResponse>, "select">;
@@ -185,27 +187,48 @@ export function useTractorSowOrderbook<T = OrderbookEntry[]>({
     [select, address, orders],
   );
 
+  const scopeKey = [
+    "sow",
+    chainId,
+    diamond,
+    address?.toLowerCase() ?? "all-publishers",
+    temperature.max?.blockchainString ?? "0",
+    currentSeason ?? "none",
+    Number(params.filterOutCompleted ?? true),
+    Number(params.cancelled ?? "any"),
+    params.includeSoilForecast !== false,
+    chainOnly,
+  ].join(":");
+  const apiSync = useTractorApiSync(scopeKey, orders, ordersQuery.dataUpdatedAt ?? 0, orders?.lastUpdated ?? 0);
+  const ordersChainQueryKey = [
+    ...queryKeys.tractor.sowOrdersV0Chain(chainOnly ? 1 : 0, temperature.max, {
+      ...params,
+      currentSeason,
+    }),
+    chainId,
+    diamond,
+    address?.toLowerCase() ?? "all-publishers",
+    params.includeSoilForecast !== false,
+  ] as const;
+
   const ordersChainQuery = useQuery<OrderbookEntry[] | undefined, DefaultError, T>({
-    queryKey: [
-      ...queryKeys.tractor.sowOrdersV0Chain(orders?.lastUpdated ?? (chainOnly ? 1 : 0), temperature.max, {
-        ...params,
-        currentSeason,
-      }),
-      chainId,
-      diamond,
-      address?.toLowerCase() ?? "all-publishers",
-      params.includeSoilForecast !== false,
-    ],
+    queryKey: ordersChainQueryKey,
     queryFn: async () => {
       if (temperature.max.lte(0) || !client) {
         return [];
       }
+      const apiSnapshot = apiSync.recordAttempt();
       const latestBlock = await client.getBlock({ blockTag: "latest" });
-      const lookbackBlocks = getLookbackBlocks(chainOnly, !!ordersQuery.error, latestBlock.number, orders?.lastUpdated);
+      const lookbackBlocks = getLookbackBlocks(
+        chainOnly,
+        !!ordersQuery.error,
+        latestBlock.number,
+        apiSnapshot.data?.lastUpdated,
+      );
 
       console.debug("[TRACTOR/useTractorSowOrderbook/ordersChainQuery] LOOKBACK BLOCKS", {
         lookbackBlocks,
-        orders,
+        orders: apiSnapshot.data,
       });
 
       const data = await loadOrderbookData(
@@ -214,7 +237,7 @@ export function useTractorSowOrderbook<T = OrderbookEntry[]>({
         client,
         latestBlock,
         temperature.max.toNumber(),
-        orders?.orders,
+        chainOnly ? undefined : apiSnapshot.data?.orders,
         lookbackBlocks,
         { ...params, currentSeason },
       );
@@ -231,13 +254,36 @@ export function useTractorSowOrderbook<T = OrderbookEntry[]>({
     ...defaultQuerySettingsMedium,
   });
 
-  const refetch = useCallback(async () => {
-    if (chainOnly) {
-      return ordersChainQuery.refetch();
-    }
-    return ordersQuery.refetch();
-    // no need to refetch the chain query, it will refetch automatically when the orders refetch
-  }, [ordersChainQuery, ordersQuery, chainOnly]);
+  const isPendingChainSync = useSyncTractorChainQuery(apiSync, {
+    enabled: Boolean(client && orderChainQueryEnabled),
+    chainOnly,
+    chainIsFetching: ordersChainQuery.isFetching ?? false,
+    chainDataUpdatedAt: ordersChainQuery.dataUpdatedAt ?? 0,
+    chainErrorUpdatedAt: ordersChainQuery.errorUpdatedAt ?? 0,
+    refetchChain: ordersChainQuery.refetch,
+  });
 
-  return { ...ordersChainQuery, refetch } as const;
+  const isActive = Boolean(enabled && client);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+
+  const refetch = useCallback(async () => {
+    if (!isActiveRef.current) return undefined;
+    if (chainOnly) {
+      return ordersChainQuery.refetch({ cancelRefetch: false });
+    }
+    const apiResult = await ordersQuery.refetch({ cancelRefetch: false });
+    if (!apiSync.isCurrentScope() || !isActiveRef.current) {
+      return apiResult;
+    }
+    apiSync.updateSnapshot(apiResult?.data, apiResult?.dataUpdatedAt, apiResult?.data?.lastUpdated);
+    return ordersChainQuery.refetch({ cancelRefetch: false });
+  }, [ordersChainQuery, ordersQuery, chainOnly, apiSync]);
+
+  const isFetching = chainOnly
+    ? Boolean(ordersChainQuery.isFetching)
+    : Boolean(ordersQuery.isFetching || ordersChainQuery.isFetching || isPendingChainSync);
+  const error = chainOnly ? ordersChainQuery.error : ordersChainQuery.error || ordersQuery.error;
+
+  return { ...ordersChainQuery, error, isFetching, refetch } as const;
 }

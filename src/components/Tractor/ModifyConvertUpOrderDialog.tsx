@@ -7,6 +7,7 @@ import {
   DialogPortal,
   DialogTitle,
 } from "@/components/ui/Dialog";
+import type { PublisherTractorExecution } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { ConvertUpOrderProvider } from "./ConvertUp";
 import { ConvertUpOrderFormController } from "./ConvertUpOrderForm";
@@ -18,8 +19,11 @@ import { ConvertUpOrderFormController } from "./ConvertUpOrderForm";
 interface ModifyConvertUpOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOrderConfirmed?: () => void;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: ConvertUpOrderbookEntry;
+  executions?: PublisherTractorExecution[];
+  isReconciling?: boolean;
 }
 
 // ============================================================================
@@ -29,8 +33,11 @@ interface ModifyConvertUpOrderDialogProps {
 export default function ModifyConvertUpOrderDialog({
   open,
   onOpenChange,
+  onOrderConfirmed,
   onOrderModified,
   existingOrder,
+  executions,
+  isReconciling = false,
 }: ModifyConvertUpOrderDialogProps) {
   if (!open) return null;
 
@@ -50,7 +57,10 @@ export default function ModifyConvertUpOrderDialog({
           <ConvertUpOrderProvider
             mode="modify"
             existingOrder={existingOrder}
+            executions={executions}
+            isReconciling={isReconciling}
             onOpenChange={onOpenChange}
+            onOrderConfirmed={onOrderConfirmed}
             onOrderModified={onOrderModified}
           >
             <ConvertUpOrderFormController />
