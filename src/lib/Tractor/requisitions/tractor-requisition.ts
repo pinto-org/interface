@@ -23,7 +23,7 @@ import {
   TractorRequisitionEvent,
   decodeEncodedTractorDataToAdvancedPipeCalls,
 } from "../core";
-import { fetchTractorEvents } from "../events/tractor-events";
+import { fetchPublishRequisitionEventsByHashes, fetchTractorEvents } from "../events/tractor-events";
 import { SowBlueprintData, transformSowRequisitionEvent } from "../sowOrder";
 
 // ────────────────────────────────────────────────────────────────────────────────
@@ -147,6 +147,42 @@ export async function loadPublishedRequisitions(
     console.error("Error loading published requisitions:", error);
     throw new Error("Failed to load published requisitions");
   }
+}
+
+export async function loadPublishedRequisitionsByHashes(
+  address: string | undefined,
+  protocolAddress: `0x${string}` | undefined,
+  publicClient: PublicClient | null,
+  latestBlock: { number: bigint; timestamp: bigint } | null | undefined,
+  requisitionType: MayArray<RequisitionType> | undefined,
+  targetHashesLower: ReadonlySet<string>,
+  minFromBlock: bigint,
+  maxToBlock: bigint,
+) {
+  if (!protocolAddress || !publicClient || targetHashesLower.size === 0 || maxToBlock < minFromBlock) {
+    return undefined;
+  }
+
+  const publishEvents = await fetchPublishRequisitionEventsByHashes(
+    publicClient,
+    protocolAddress,
+    targetHashesLower,
+    minFromBlock,
+    maxToBlock,
+  );
+
+  if (publishEvents.length === 0) {
+    return undefined;
+  }
+
+  const selectRequisitionType = getSelectRequisitionType(requisitionType, address);
+  return selectRequisitionType({
+    latestBlock: { number: latestBlock?.number ?? 0n, timestamp: latestBlock?.timestamp ?? 0n },
+    data: {
+      publishEvents,
+      cancelledHashes: new Set(Array.from(targetHashesLower, (h) => h as `0x${string}`)),
+    },
+  });
 }
 
 type SelectRequisitionTypeArgs = {
@@ -281,12 +317,20 @@ export const getSelectRequisitionType = (requisitionsType: MayArray<RequisitionT
     const latestTimestamp = Number(latestBlock.timestamp);
     const latestBlockNumber = Number(latestBlock.number);
 
+    const cancelledHashesLower = new Set(Array.from(cancelledHashes, (h) => h.toLowerCase()));
+
+    const allPublishedHashes = new Set<string>();
+
     const map: {
       sowBlueprintv0: TractorRequisitionEvent<SowBlueprintData>[];
       convertUpBlueprint: TractorRequisitionEvent<ConvertUpBlueprintStruct<TokenValue>>[];
+      cancelledHashes: Set<string>;
+      allPublishedHashes: Set<string>;
     } = {
       sowBlueprintv0: [],
       convertUpBlueprint: [],
+      cancelledHashes: cancelledHashesLower,
+      allPublishedHashes,
     };
 
     for (const event of publishEvents) {
@@ -294,6 +338,10 @@ export const getSelectRequisitionType = (requisitionsType: MayArray<RequisitionT
       if (!requisition?.blueprint || !requisition?.blueprintHash || !requisition?.signature) {
         continue;
       }
+
+      // Record every in-window publication hash across all publishers/types before filtering
+      // so callers can distinguish already-in-window cancellations from pre-window orders.
+      allPublishedHashes.add(requisition.blueprintHash.toLowerCase());
 
       // Only filter by address if one is provided
       if (address && !stringEq(requisition.blueprint.publisher, address)) {
@@ -321,7 +369,7 @@ export const getSelectRequisitionType = (requisitionsType: MayArray<RequisitionT
           requisition,
           blockNumber: Number(event.blockNumber),
           timestamp,
-          isCancelled: cancelledHashes.has(requisition.blueprintHash),
+          isCancelled: cancelledHashesLower.has(requisition.blueprintHash.toLowerCase()),
           requisitionType: data.type,
           decodedData: data.data,
         });
@@ -330,7 +378,7 @@ export const getSelectRequisitionType = (requisitionsType: MayArray<RequisitionT
           requisition,
           blockNumber: Number(event.blockNumber),
           timestamp,
-          isCancelled: cancelledHashes.has(requisition.blueprintHash),
+          isCancelled: cancelledHashesLower.has(requisition.blueprintHash.toLowerCase()),
           requisitionType: data.type,
           decodedData: data.data,
         });

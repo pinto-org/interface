@@ -84,20 +84,24 @@ import {
 interface ModifyTractorOrderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOrderConfirmed?: () => void;
   onOrderModified?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: RequisitionEvent<SowBlueprintData>;
   executions?: PublisherTractorExecution[];
   // pass in as a prop to ensure data is loaded before the dialog is opened
   getStrategyProps: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
+  isReconciling?: boolean;
 }
 
 export default function ModifyTractorOrderDialog({
   open,
   onOpenChange,
+  onOrderConfirmed,
   onOrderModified,
   existingOrder,
   executions,
   getStrategyProps,
+  isReconciling = false,
 }: ModifyTractorOrderDialogProps) {
   // Data Hooks
   const farmerSilo = useFarmerSilo();
@@ -428,6 +432,7 @@ export default function ModifyTractorOrderDialog({
 
   const nextDisabled =
     isLoading ||
+    isReconciling ||
     isEditingTip ||
     Boolean(progressBlockMessage) ||
     isMissingFields ||
@@ -645,6 +650,8 @@ export default function ModifyTractorOrderDialog({
           blueprint={state.blueprint}
           getStrategyProps={getStrategyProps}
           currentReferralCode={hookReferralCode}
+          onConfirmed={onOrderConfirmed}
+          isReconciling={isReconciling}
         />
       )}
     </>
@@ -657,6 +664,7 @@ type OrderData = NonNullable<NonNullable<ReturnType<typeof useSowOrderV0State>>[
 interface ModifyTractorOrderReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onConfirmed?: () => void;
   onSuccess?: (newBlueprintHash?: `0x${string}`) => void;
   existingOrder: RequisitionEvent<SowBlueprintData>;
   orderData: OrderData;
@@ -665,17 +673,20 @@ interface ModifyTractorOrderReviewDialogProps {
   blueprint: Blueprint;
   getStrategyProps: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
   currentReferralCode: string;
+  isReconciling?: boolean;
 }
 
 export function ModifyTractorOrderReviewDialog({
   open,
   onOpenChange,
+  onConfirmed,
   onSuccess,
   existingOrder,
   orderData,
   getStrategyProps,
   blueprint,
   currentReferralCode,
+  isReconciling = false,
 }: ModifyTractorOrderReviewDialogProps) {
   const { address } = useAccount();
   const chainId = useChainId();
@@ -820,7 +831,7 @@ export function ModifyTractorOrderReviewDialog({
   };
 
   const handleModifyOrder = async () => {
-    if (isBusy || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
+    if (isBusy || isReconciling || isOrderModificationLocked(existingOrder.requisition.blueprintHash)) return;
     if (!address || !protocolAddress) {
       toast.error("Please connect your wallet");
       return;
@@ -926,6 +937,7 @@ export function ModifyTractorOrderReviewDialog({
             finishAndCloseWithHash(newBlueprintHash);
             return;
           }
+          onConfirmed?.();
           setConfirmedModification({
             txHash: receipt.transactionHash ?? txHash,
             chainId: txChainId,
@@ -1076,7 +1088,7 @@ export function ModifyTractorOrderReviewDialog({
                       size="xl"
                       rounded="full"
                       onClick={handleModifyOrder}
-                      disabled={isBusy || !displayDiffs.modifications.length}
+                      disabled={isBusy || isReconciling || !displayDiffs.modifications.length}
                       className="flex-1 ml-2"
                     >
                       {isConfirming ? (

@@ -15,26 +15,26 @@ import { getChainConstant, resolveChainId } from "@/utils/chain";
 import { HashString } from "@/utils/types.generic";
 import { isDev } from "@/utils/utils";
 import { DefaultError, QueryObserverOptions, useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useChainId, usePublicClient } from "wagmi";
 import { queryKeys } from "../queryKeys";
+import { useSyncTractorChainQuery, useTractorApiSync } from "./useTractorQueryState";
 
-const getLookbackBlocks = (
+const PROPAGATION_BLOCK_DIFF = TIME_TO_BLOCKS.minute * 2n;
+
+export const getLookbackBlocks = (
   chainOnly: boolean,
   error: boolean,
   currentBlock: bigint,
   lastUpdatedBlock: number | undefined,
 ) => {
-  if (chainOnly || error) return undefined;
-  if (!lastUpdatedBlock) {
-    if (isDev()) {
-      return TIME_TO_BLOCKS.day;
-    }
-
-    return undefined;
+  if (chainOnly || error || !lastUpdatedBlock) return undefined;
+  const rawDiff = currentBlock > BigInt(lastUpdatedBlock) ? currentBlock - BigInt(lastUpdatedBlock) : 0n;
+  const requiredLookback = rawDiff + PROPAGATION_BLOCK_DIFF;
+  if (isDev()) {
+    return requiredLookback > TIME_TO_BLOCKS.day ? requiredLookback : TIME_TO_BLOCKS.day;
   }
-  const diff = currentBlock - BigInt(lastUpdatedBlock);
-  return diff > 0n ? diff : undefined;
+  return requiredLookback;
 };
 
 type UseTractorAPISowOrdersParams = Omit<UseTractorConvertOrderbookOptions<TractorAPIOrdersResponse>, "select">;
@@ -199,27 +199,46 @@ export function useTractorConvertUpOrderbook<T = ConvertUpOrderbookEntry[]>(
    * - DEV, use a 24 hour lookback to allow for forwarding seasons locally
    * - PROD, use a 1 hour lookback
    */
+  const scopeKey = [
+    "convertUp",
+    chainId,
+    diamond,
+    address?.toLowerCase() ?? "all-publishers",
+    Number(params?.filterOutCompleted ?? true),
+    Number(params?.cancelled ?? "any"),
+    chainOnly,
+  ].join(":");
+  const apiSync = useTractorApiSync(scopeKey, orders, ordersQuery.dataUpdatedAt ?? 0, orders?.lastUpdated ?? 0);
+  const ordersChainQueryKey = [
+    ...queryKeys.tractor.convertUpOrdersV0Chain(chainOnly ? 1 : 0, params),
+    chainId,
+    diamond,
+    address?.toLowerCase() ?? "all-publishers",
+  ] as const;
+
   const ordersChainQuery = useQuery({
-    queryKey: [
-      ...queryKeys.tractor.convertUpOrdersV0Chain(orders?.lastUpdated ?? (chainOnly ? 1 : 0), params),
-      chainId,
-      diamond,
-      address?.toLowerCase() ?? "all-publishers",
-    ],
+    queryKey: ordersChainQueryKey,
     queryFn: async () => {
       if (!client) return [];
+      const apiSnapshot = apiSync.recordAttempt();
       const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
       const latestBlock = await client.getBlock({ blockNumber });
-      const lookbackBlocks = getLookbackBlocks(chainOnly, orderQueriesError, latestBlock.number, orders?.lastUpdated);
+      const lookbackBlocks = getLookbackBlocks(
+        chainOnly,
+        orderQueriesError,
+        latestBlock.number,
+        apiSnapshot.data?.lastUpdated,
+      );
 
       const events = await loadConvertUpOrderbookData(
         address,
         diamond,
         client,
         latestBlock,
-        orders?.orders ?? [],
+        chainOnly ? [] : apiSnapshot.data?.orders ?? [],
         lookbackBlocks,
         {
+          cancelled: params?.cancelled,
           filterOutCompleted: params?.filterOutCompleted ?? true,
         },
       );
@@ -231,13 +250,36 @@ export function useTractorConvertUpOrderbook<T = ConvertUpOrderbookEntry[]>(
     ...defaultQuerySettingsMedium,
   });
 
-  const refetch = useCallback(async () => {
-    if (chainOnly) {
-      return ordersChainQuery.refetch();
-    }
-    return Promise.all([ordersQuery.refetch(), ordersChainQuery.refetch()]);
-    // no need to refetch the chain query, it will refetch automatically when the orders refetch
-  }, [ordersChainQuery, ordersQuery, chainOnly]);
+  const isPendingChainSync = useSyncTractorChainQuery(apiSync, {
+    enabled: orderChainQueryEnabled,
+    chainOnly,
+    chainIsFetching: ordersChainQuery.isFetching ?? false,
+    chainDataUpdatedAt: ordersChainQuery.dataUpdatedAt ?? 0,
+    chainErrorUpdatedAt: ordersChainQuery.errorUpdatedAt ?? 0,
+    refetchChain: ordersChainQuery.refetch,
+  });
 
-  return { ...ordersChainQuery, refetch } as const;
+  const isActive = Boolean(enabled && client);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+
+  const refetch = useCallback(async () => {
+    if (!isActiveRef.current) return undefined;
+    if (chainOnly) {
+      return ordersChainQuery.refetch({ cancelRefetch: false });
+    }
+    const apiResult = await ordersQuery.refetch({ cancelRefetch: false });
+    if (!apiSync.isCurrentScope() || !isActiveRef.current) {
+      return apiResult;
+    }
+    apiSync.updateSnapshot(apiResult?.data, apiResult?.dataUpdatedAt, apiResult?.data?.lastUpdated);
+    return ordersChainQuery.refetch({ cancelRefetch: false });
+  }, [ordersChainQuery, ordersQuery, chainOnly, apiSync]);
+
+  const isFetching = chainOnly
+    ? Boolean(ordersChainQuery.isFetching)
+    : Boolean(ordersQuery.isFetching || ordersChainQuery.isFetching || isPendingChainSync);
+  const error = chainOnly ? ordersChainQuery.error : ordersChainQuery.error || ordersQuery.error;
+
+  return { ...ordersChainQuery, error, isFetching, refetch } as const;
 }

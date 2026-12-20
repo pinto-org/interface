@@ -40,6 +40,9 @@ const ConvertUpTractorReviewController = ({
     onOpenChange,
     mode,
     existingOrder,
+    isReconciling,
+    isModifyBlocked,
+    onOrderConfirmed,
     onOrderModified,
     getStrategyProps,
   } = useConvertUpOrderFormContext();
@@ -268,6 +271,8 @@ const ConvertUpTractorReviewController = ({
             onOrderModified?.(newBlueprintHash);
           }}
           existingOrder={existingOrder}
+          isReconciling={Boolean(isReconciling || isModifyBlocked)}
+          onConfirmed={onOrderConfirmed}
           orderData={orderData}
           encodedData={state.encodedData}
           operatorPasteInstrs={state.operatorPasteInstructions}

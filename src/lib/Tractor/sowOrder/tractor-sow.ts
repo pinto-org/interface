@@ -32,7 +32,7 @@ import {
   decodeEncodedTractorDataToAdvancedPipeCalls,
   tractorBlueprintTarget,
 } from "../core";
-import { loadPublishedRequisitions } from "../requisitions/tractor-requisition";
+import { loadPublishedRequisitions, loadPublishedRequisitionsByHashes } from "../requisitions/tractor-requisition";
 import { LowStalkDepositsMode, WithdrawalPlanFilterParams } from "./../core/shared-tractor-types";
 import { getSoilEventQueryOptions } from "./soil-event-query";
 import { OrderbookEntry, SowBlueprintData, SowBlueprintDisplayData, TractorSowOrderParams } from "./tractor-sow-types";
@@ -462,6 +462,7 @@ export function decodeSowTractorData(
 // ────────────────────────────────────────────────────────────────────────────────
 
 export interface LoadOrderbookDataOptions {
+  cancelled?: boolean;
   filterOutCompleted?: boolean;
   currentSeason?: number;
   /** Defaults to true. History-only consumers may omit the Soil allocation pass;
@@ -487,8 +488,9 @@ export async function loadOrderbookData(
     activeApiEntries?.map((order) => order.requisition.blueprintHash.toLowerCase()) ?? [],
   );
 
-  const fromBlock =
+  const rawFromBlock =
     lookbackBlocks && latestBlock?.number ? latestBlock.number - lookbackBlocks : TRACTOR_DEPLOYMENT_BLOCK;
+  const fromBlock = rawFromBlock > TRACTOR_DEPLOYMENT_BLOCK ? rawFromBlock : TRACTOR_DEPLOYMENT_BLOCK;
 
   try {
     // First, get the current pod line from the protocol
@@ -531,7 +533,35 @@ export async function loadOrderbookData(
     // Merge events from both blueprint contracts
     const sowOrderCompleteEvents = [...sowOrderCompleteEventsV0, ...sowOrderCompleteEventsReferral];
 
-    const requisitions = _requisitions?.sowBlueprintv0 ?? [];
+    let requisitions = _requisitions?.sowBlueprintv0 ?? [];
+    const cancelledHashes = _requisitions?.cancelledHashes ?? new Set<string>();
+    const allWindowPublishedHashes = _requisitions?.allPublishedHashes ?? new Set<string>();
+
+    // When loading cancelled orders, an order published before the lookback window and
+    // cancelled after the API cursor appears in cancelledHashes without a matching
+    // PublishRequisition event in the window. Resolve only those unresolved hashes in bounded ranges.
+    if (loadOptions.cancelled && fromBlock > TRACTOR_DEPLOYMENT_BLOCK) {
+      const unresolvedCancelledHashes = new Set(
+        Array.from(cancelledHashes).filter(
+          (hash) => !knownBlueprintHashes.has(hash) && !allWindowPublishedHashes.has(hash),
+        ),
+      );
+      if (unresolvedCancelledHashes.size > 0) {
+        const backfilled = await loadPublishedRequisitionsByHashes(
+          address,
+          protocolAddress,
+          publicClient,
+          latestBlock,
+          "sowBlueprintv0",
+          unresolvedCancelledHashes,
+          TRACTOR_DEPLOYMENT_BLOCK,
+          fromBlock - 1n,
+        );
+        if (backfilled?.sowBlueprintv0.length) {
+          requisitions = [...requisitions, ...backfilled.sowBlueprintv0];
+        }
+      }
+    }
 
     if (podIndexResult && harvestableIndexResult) {
       // Pod line is podIndex - harvestableIndex
@@ -550,11 +580,14 @@ export async function loadOrderbookData(
         : [],
     );
 
-    // Filter out cancelled and completed orders
+    // Filter requisitions according to requested cancellation mode and completion status
     const activeRequisitions = requisitions.filter((req) => {
       const hash = req.requisition.blueprintHash;
       if (knownBlueprintHashes.has(hash.toLowerCase())) {
         return false;
+      }
+      if (loadOptions.cancelled) {
+        return Boolean(req.isCancelled);
       }
       return !req.isCancelled && !completedOrders.has(req.requisition.blueprintHash);
     });
@@ -617,8 +650,11 @@ export async function loadOrderbookData(
     const publisherWithdrawalPlans: { [publisher: string]: any[] } = {};
 
     // Process requisitions in a single loop (already sorted by temperature)
+    const completedOrdersLower = new Set(Array.from(completedOrders, (h) => h.toLowerCase()));
     const orderbookData: OrderbookEntry[] = (activeApiEntries ?? []).filter((entry) => {
-      if (!!loadOptions.filterOutCompleted && entry.isComplete) return false;
+      const hashLower = entry.requisition.blueprintHash.toLowerCase();
+      if (!loadOptions.cancelled && cancelledHashes.has(hashLower)) return false;
+      if (!!loadOptions.filterOutCompleted && (entry.isComplete || completedOrdersLower.has(hashLower))) return false;
       return true;
     });
 

@@ -30,6 +30,7 @@ import {
 import {
   getTractorConvertUpParamsDecimalConfig,
   loadPublishedRequisitions,
+  loadPublishedRequisitionsByHashes,
   transformConvertUpRequisitionEvent,
 } from "../requisitions/tractor-requisition";
 import { ConvertUpBlueprintStruct, ConvertUpOrderbookEntry, PreparedConvertUpArgs } from "./tractor-convert-up-types";
@@ -170,6 +171,7 @@ export async function createConvertUpTractorData({
 // ────────────────────────────────────────────────────────────────────────────────
 
 interface LoadOrderbookDataOptions {
+  cancelled?: boolean;
   filterOutCompleted?: boolean;
 }
 
@@ -188,7 +190,10 @@ export async function loadConvertUpOrderbookData(
 
   const mainToken = getChainConstant(cid, MAIN_TOKEN);
 
-  const loadOptions: Required<LoadOrderbookDataOptions> = { filterOutCompleted: true, ...options };
+  const loadOptions: LoadOrderbookDataOptions & { filterOutCompleted: boolean } = {
+    filterOutCompleted: true,
+    ...options,
+  };
 
   const knownBlueprintHashes = new Set<string>(
     _activeApiEntries?.map((order) => order.requisition.blueprintHash.toLowerCase()) ?? [],
@@ -198,7 +203,7 @@ export async function loadConvertUpOrderbookData(
 
   if (lookbackBlocks && latestBlock?.number) {
     const newFromBlock = latestBlock.number - lookbackBlocks;
-    if (newFromBlock > 0n) {
+    if (newFromBlock > TRACTOR_DEPLOYMENT_BLOCKS_BY_TYPE.convertUpBlueprint) {
       fromBlock = newFromBlock;
     }
   }
@@ -233,7 +238,32 @@ export async function loadConvertUpOrderbookData(
     priceResult: _priceResult,
   });
 
-  const requisitions = _requisitions?.convertUpBlueprint ?? [];
+  let requisitions = _requisitions?.convertUpBlueprint ?? [];
+  const cancelledHashes = _requisitions?.cancelledHashes ?? new Set<string>();
+  const allWindowPublishedHashes = _requisitions?.allPublishedHashes ?? new Set<string>();
+
+  if (loadOptions.cancelled && fromBlock > TRACTOR_DEPLOYMENT_BLOCKS_BY_TYPE.convertUpBlueprint) {
+    const unresolvedCancelledHashes = new Set(
+      Array.from(cancelledHashes).filter(
+        (hash) => !knownBlueprintHashes.has(hash) && !allWindowPublishedHashes.has(hash),
+      ),
+    );
+    if (unresolvedCancelledHashes.size > 0) {
+      const backfilled = await loadPublishedRequisitionsByHashes(
+        address,
+        protocolAddress,
+        publicClient,
+        latestBlock,
+        "convertUpBlueprint",
+        unresolvedCancelledHashes,
+        TRACTOR_DEPLOYMENT_BLOCKS_BY_TYPE.convertUpBlueprint,
+        fromBlock - 1n,
+      );
+      if (backfilled?.convertUpBlueprint.length) {
+        requisitions = [...requisitions, ...backfilled.convertUpBlueprint];
+      }
+    }
+  }
 
   // Process market data
   const currentPrice = TV.fromBigInt(_priceResult.price, mainToken.decimals);
@@ -247,49 +277,51 @@ export async function loadConvertUpOrderbookData(
     currentCapacity: capacityRaw,
   });
 
-  // Update meetsConditions and conversion amounts for API entries based on current market data
-  const updatedApiEntries = _activeApiEntries.map((entry) => {
-    const meetsConditions = {
-      price: false,
-      bonus: false,
-      capacity: false,
-    };
+  // Exclude API entries cancelled on-chain after the API cursor when loading active orders
+  const updatedApiEntries = _activeApiEntries
+    .filter((entry) => loadOptions.cancelled || !cancelledHashes.has(entry.requisition.blueprintHash.toLowerCase()))
+    .map((entry) => {
+      const meetsConditions = {
+        price: false,
+        bonus: false,
+        capacity: false,
+      };
 
-    // Calculate conversion amounts for API entries
-    let currentlyConvertible = TV.ZERO;
-    let amountConvertibleNextExecution = TV.ZERO;
+      // Calculate conversion amounts for API entries
+      let currentlyConvertible = TV.ZERO;
+      let amountConvertibleNextExecution = TV.ZERO;
 
-    if (entry.decodedData) {
-      const minPrice = entry.decodedData.convertUpParams.minPriceToConvertUp;
-      const maxPrice = entry.decodedData.convertUpParams.maxPriceToConvertUp;
-      const minBonus = entry.decodedData.convertUpParams.grownStalkPerBdvBonusBid;
-      const minCapacity = entry.decodedData.convertUpParams.minConvertBonusCapacity;
+      if (entry.decodedData) {
+        const minPrice = entry.decodedData.convertUpParams.minPriceToConvertUp;
+        const maxPrice = entry.decodedData.convertUpParams.maxPriceToConvertUp;
+        const minBonus = entry.decodedData.convertUpParams.grownStalkPerBdvBonusBid;
+        const minCapacity = entry.decodedData.convertUpParams.minConvertBonusCapacity;
 
-      meetsConditions.price = currentPrice.gte(minPrice) && currentPrice.lte(maxPrice);
-      meetsConditions.bonus = currentBonus.gte(minBonus);
-      meetsConditions.capacity = currentCapacity.gte(minCapacity);
+        meetsConditions.price = currentPrice.gte(minPrice) && currentPrice.lte(maxPrice);
+        meetsConditions.bonus = currentBonus.gte(minBonus);
+        meetsConditions.capacity = currentCapacity.gte(minCapacity);
 
-      // Calculate how much BDV this order can convert
-      currentlyConvertible = TV.min(entry.orderInfo.bdvLeftToConvert, entry.totalAvailableBdv);
+        // Calculate how much BDV this order can convert
+        currentlyConvertible = TV.min(entry.orderInfo.bdvLeftToConvert, entry.totalAvailableBdv);
 
-      // Calculate amount convertible next execution
-      const maxBdvPerExecution = entry.decodedData.convertUpParams.maxBeansConvertPerExecution;
-      amountConvertibleNextExecution = TV.min(currentlyConvertible, maxBdvPerExecution);
-    }
+        // Calculate amount convertible next execution
+        const maxBdvPerExecution = entry.decodedData.convertUpParams.maxBeansConvertPerExecution;
+        amountConvertibleNextExecution = TV.min(currentlyConvertible, maxBdvPerExecution);
+      }
 
-    return {
-      ...entry,
-      meetsConditions,
-      amountConvertibleNextExecution,
-    };
-  });
+      return {
+        ...entry,
+        meetsConditions,
+        amountConvertibleNextExecution,
+      };
+    });
 
   const activeRequisitions = requisitions.filter((req) => {
     const hash = req.requisition.blueprintHash;
     if (knownBlueprintHashes.has(hash.toLowerCase())) {
       return false;
     }
-    return !req.isCancelled;
+    return loadOptions.cancelled ? Boolean(req.isCancelled) : !req.isCancelled;
   });
 
   // Fetch order info for all active requisitions

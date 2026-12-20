@@ -26,6 +26,7 @@ interface FarmerTractorSowOrderCardProps {
   getStrategyProps: ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
   isSubmitting?: boolean;
   isConfirming?: boolean;
+  isModifyDisabled?: boolean;
   isHighlighted?: boolean;
   isHighlightFading?: boolean;
 }
@@ -38,6 +39,7 @@ const FarmerTractorSowOrderCard = ({
   onCancelClick,
   isSubmitting = false,
   isConfirming = false,
+  isModifyDisabled = false,
   isHighlighted = false,
   isHighlightFading = false,
 }: FarmerTractorSowOrderCardProps) => {
@@ -190,7 +192,7 @@ const FarmerTractorSowOrderCard = ({
             variant="ghost"
             className="text-sm"
             onClick={() => onModifyClick(req)}
-            disabled={isSubmitting || isConfirming}
+            disabled={isSubmitting || isConfirming || isModifyDisabled}
           >
             <Pencil1Icon className="h-4 w-4" />
             <span className="inline ml-1">Modify</span>
