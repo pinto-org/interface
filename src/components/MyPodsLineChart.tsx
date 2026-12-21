@@ -58,6 +58,7 @@ const BRIDGE_HEIGHT = 38;
 const BAR_HEIGHT = 32;
 const MIN_OVERVIEW_SLICE_PX = 2;
 const MIN_MINI_SLICE_PX = 4;
+const MINI_BAR_SNAP_RADIUS = 10;
 
 /**
  * Computes exact trapezoid polygon + diagonal edge endpoints.
@@ -150,12 +151,12 @@ function LoupeCard({
     [zone.miniSlices, zone.windowEnd, zone.windowStart, cardWidthPx],
   );
 
-  const resolveMiniPointer = (clientX: number, snapRadius: number) => {
+  const resolveMiniPointer = (clientX: number) => {
     const rect = miniBarRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return { slice: null, plotKey: null };
     const pct = clamp(((clientX - rect.left) / rect.width) * 100, 0, 100);
     const place = zone.windowStart + (pct / 100) * (zone.windowEnd - zone.windowStart);
-    const slice = findNearestMiniSlice(zone.miniSlices, pct, snapRadius);
+    const slice = findNearestMiniSlice(zone.miniSlices, pct, MINI_BAR_SNAP_RADIUS);
     const exactEntry = slice ? findEntryAtPlace(entries, slice.plotKeys, place) : null;
     return {
       slice,
@@ -165,7 +166,7 @@ function LoupeCard({
 
   const handleMiniPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     cancelledRef.current = false;
-    const { slice, plotKey } = resolveMiniPointer(e.clientX, 8);
+    const { slice, plotKey } = resolveMiniPointer(e.clientX);
     onMiniBarMove(slice, plotKey);
   };
 
@@ -186,10 +187,8 @@ function LoupeCard({
 
   const handleMiniClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const { slice, plotKey } = resolveMiniPointer(e.clientX, 12);
-    const fallbackSlice = slice ?? activeSlice ?? zone.miniSlices[0] ?? null;
-    const fallbackKey = plotKey ?? fallbackSlice?.plotKeys[0] ?? zone.plotKeys[0] ?? null;
-    onMiniBarClick(fallbackSlice, fallbackKey);
+    const { slice, plotKey } = resolveMiniPointer(e.clientX);
+    onMiniBarClick(slice, plotKey);
   };
 
   const inspectedSlice =
@@ -303,7 +302,7 @@ function LoupeCard({
                 left: `clamp(0px, ${slice.leftPercent}%, calc(100% - max(${slice.widthPercent}%, ${slice.minWidthPx}px)))`,
                 width: `${slice.widthPercent}%`,
                 minWidth: `${slice.minWidthPx}px`,
-                opacity: sliceActive ? 1 : slice.opacity,
+                opacity: slice.opacity,
               }}
             />
           );
@@ -1234,7 +1233,7 @@ export default function MyPodsLineChart({
                   left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${seg.minWidthPx}px)))`,
                   width: `${seg.widthPercent}%`,
                   minWidth: `${seg.minWidthPx}px`,
-                  opacity: isHighlighted ? 1 : seg.opacity,
+                  opacity: seg.opacity,
                 }}
               />
             );

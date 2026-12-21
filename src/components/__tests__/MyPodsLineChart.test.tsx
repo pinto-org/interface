@@ -551,19 +551,111 @@ describe("MyPodsLineChart (The Loupe) component", () => {
     });
     expect(onHover).toHaveBeenLastCalledWith(null);
 
-    // Mini-bar pointercancel followed immediately by pointerleave must NOT restore zone hover keys
+    // Mini-bar pointercancel followed immediately by bubbling pointerout (React's synthetic onPointerLeave)
+    // must NOT restore zone hover keys
     const miniBar = container.querySelector("[data-loupe-mini-slice]")?.parentElement as HTMLElement;
     expect(miniBar).toBeTruthy();
     act(() => {
       miniBar.dispatchEvent(new MouseEvent("pointermove", { clientX: 50, bubbles: true }));
     });
+    expect(onHover).toHaveBeenLastCalledWith([plots[0].index.toHuman()]);
     act(() => {
       miniBar.dispatchEvent(new Event("pointercancel", { bubbles: true }));
     });
     act(() => {
-      miniBar.dispatchEvent(new MouseEvent("pointerleave", { bubbles: false }));
+      miniBar.dispatchEvent(new MouseEvent("pointerout", { bubbles: true }));
     });
     expect(onHover).toHaveBeenLastCalledWith(null);
+
+    // Mobile card activation jumps to the currently inspected plot rather than always zone.plotKeys[0]
+    const onSelect = vi.fn();
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={[makePlot(5_000_000, 100_000), makePlot(5_300_000, 100_000)]}
+          harvestableIndex={tv(0)}
+          podLine={tv(40_000_000)}
+          onSegmentHover={onHover}
+          onSegmentSelect={onSelect}
+        />,
+      );
+    });
+    const mobileMiniBar = container.querySelector("[data-loupe-mini-slice]")?.parentElement as HTMLElement;
+    act(() => {
+      // Hover near the right plot inside the 340px mobile card mini-bar
+      mobileMiniBar.dispatchEvent(new MouseEvent("pointermove", { clientX: 280, bubbles: true }));
+    });
+    const mobileCard = container.querySelector('[role="button"]') as HTMLElement;
+    act(() => {
+      mobileCard.click();
+    });
+    expect(onSelect).toHaveBeenCalledWith("5300000");
+  });
+
+  it("preserves density opacity when highlighting dense micro-plot zones, aligns mini-bar hover/click, and hits exact SVG edges", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(750);
+
+    // 1. Dense 220 micro-plot portfolio keeps low density opacity even when zone is highlighted
+    const densePlots = Array.from({ length: 220 }, (_, i) => makePlot(i * 1_000, 1));
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(<MyPodsLineChart plots={densePlots} harvestableIndex={tv(0)} podLine={tv(1_000_000)} />);
+    });
+
+    const denseCard = container.querySelector('[role="button"]') as HTMLElement;
+    act(() => {
+      denseCard.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    const highlightedSegments = Array.from(container.querySelectorAll("[data-podline-segment]")) as HTMLElement[];
+    expect(highlightedSegments.length).toBeGreaterThan(0);
+    expect(highlightedSegments.every((el) => Number(el.style.opacity) < 0.25)).toBe(true);
+
+    // 2. Exact SVG trapezoid endpoints at x=0 and x=stageWidth without inward clamping
+    const edgePlots = [makePlot(0, 50_000), makePlot(950_000, 50_000)];
+    act(() => {
+      root?.render(<MyPodsLineChart plots={edgePlots} harvestableIndex={tv(0)} podLine={tv(1_000_000)} />);
+    });
+    const lines = Array.from(container.querySelectorAll("svg line"));
+    const x2Values = lines.map((l) => Number(l.getAttribute("x2")));
+    expect(x2Values).toContain(0);
+    expect(x2Values).toContain(750);
+
+    // 3. Mini-bar hover and click resolve the exact same target even in gaps between two plots
+    const onHover = vi.fn();
+    const onSelect = vi.fn();
+    const gapPlots = [makePlot(100_000, 1_000), makePlot(110_000, 1_000)];
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={gapPlots}
+          harvestableIndex={tv(0)}
+          podLine={tv(1_000_000)}
+          onSegmentHover={onHover}
+          onSegmentSelect={onSelect}
+        />,
+      );
+    });
+    const miniBar = container.querySelector("[data-loupe-mini-slice]")?.parentElement as HTMLElement;
+    // Test pointer at 73% of 750px mock width (547.5px) — hover and click use the exact same snap radius
+    act(() => {
+      miniBar.dispatchEvent(new MouseEvent("pointermove", { clientX: 547.5, bubbles: true }));
+    });
+    const hoveredAfterMove = onHover.mock.calls[onHover.mock.calls.length - 1]?.[0] as string[];
+    act(() => {
+      miniBar.dispatchEvent(new MouseEvent("click", { clientX: 547.5, bubbles: true }));
+    });
+    const clickedKey = onSelect.mock.calls[onSelect.mock.calls.length - 1]?.[0] as string;
+    expect(hoveredAfterMove).toContain(clickedKey);
+    // If hover resolved a single plot, click must select that exact plot; if gap fell back to zone, click picks zone[0]
+    if (hoveredAfterMove.length === 1) {
+      expect(clickedKey).toBe(hoveredAfterMove[0]);
+    } else {
+      expect(clickedKey).toBe(gapPlots[0].index.toHuman());
+    }
   });
 
   it("reconciles removed selected plot and keyboard index when portfolio shrinks within the same zone", () => {
