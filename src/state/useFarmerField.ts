@@ -65,7 +65,7 @@ export function useFarmerField() {
       totalUnharvestablePods: TokenValue.ZERO,
       totalHarvestablePods: TokenValue.ZERO,
     };
-  }, [plotsQuery, harvestableIndex]);
+  }, [plotsQuery.data, harvestableIndex]);
 
   const combinedPlotsData = useMemo(() => {
     const plotsChain = plotsQueryData?.plots ?? [];

@@ -15,7 +15,7 @@ export interface PodLineSegment {
   plotKeys: string[];
   /** Start place in the unharvested Pod Line (0 = front of line) */
   startPlace: number;
-  /** End place in the unharvested Pod Line (<= podLine) */
+  /** End place in the unharvested Pod Line (<= effectivePodLine) */
   endPlace: number;
   /** Exact sum of user's unharvestable Pods in this segment */
   ownedPods: number;
@@ -33,6 +33,7 @@ export interface LoupeMiniSlice {
   plotKeys: string[];
   startPlace: number;
   endPlace: number;
+  /** Visible Pods inside the clipped [startPlace, endPlace] span of this window */
   ownedPods: number;
   /** Left offset within the loupe's zoomed mini-bar (0..100) */
   leftPercent: number;
@@ -44,15 +45,15 @@ export interface LoupeZone {
   id: string;
   plots: Plot[];
   plotKeys: string[];
-  /** Earliest owned plot start place in this zone */
+  /** Earliest visible owned plot start place in this zone */
   dataStart: number;
-  /** Latest owned plot end place in this zone */
+  /** Latest visible owned plot end place in this zone */
   dataEnd: number;
   /** Padded magnified window start on the Pod Line */
   windowStart: number;
   /** Padded magnified window end on the Pod Line */
   windowEnd: number;
-  /** Exact sum of user's unharvestable Pods in this zone */
+  /** Exact sum of visible owned Pods inside [windowStart, windowEnd] */
   ownedPods: number;
   /** Window start as 0..1 fraction of podLine */
   startFrac: number;
@@ -62,34 +63,63 @@ export interface LoupeZone {
   miniSlices: LoupeMiniSlice[];
 }
 
+export interface CardLayout {
+  x: number;
+  width: number;
+  sourceX0: number;
+  sourceX1: number;
+}
+
 export interface PodLineAxisTick {
   value: number;
   percent: number;
   label: string;
 }
 
-/** Merge overview bar slices only when separated by <= 0.12% of the pod line (sub-pixel). */
-const OVERVIEW_MERGE_GAP_RATIO = 0.0012;
+export type OverviewPointerResolution =
+  | {
+      kind: "rest";
+      zone: LoupeZone;
+      slice: LoupeMiniSlice | null;
+      plotKey: string;
+    }
+  | {
+      kind: "live";
+      centerPlace: number;
+      entry: RawPodEntry | null;
+      plotKey: string | null;
+    };
+
+/** Default sub-pixel visual merge threshold (~0.75px on a 750px bar) when width is unknown. */
+const OVERVIEW_MERGE_GAP_RATIO = 0.001;
 /** Group plots into resting loupe clusters when separated by <= 3.5% of the pod line. */
 const LOUPE_CLUSTER_GAP_RATIO = 0.035;
 /** Maximum span of a single resting loupe cluster before splitting (~14% of pod line). */
 const LOUPE_CLUSTER_MAX_SPAN_RATIO = 0.14;
-/** Minimum separation between selected resting loupe centers (% of pod line) so trapezoids stay clean. */
+/** Minimum separation between selected resting loupe centers (% of pod line) when pruning > maxZones. */
 const LOUPE_MIN_CENTER_SEPARATION = 0.14;
-/** Merge sub-pixel slices inside a loupe's zoomed mini-bar when gap <= 0.6% of the zoom window. */
-const MINI_BAR_MERGE_GAP_RATIO = 0.006;
+/** Merge sub-pixel slices inside a loupe's zoomed mini-bar when gap <= 0.5% of the zoom window. */
+const MINI_BAR_MERGE_GAP_RATIO = 0.005;
+
+export const CARD_GAP = 14;
+export const MIN_BRACKET_PX = 8;
 
 const BILLION = 1_000_000_000;
 const MILLION = 1_000_000;
 const THOUSAND = 1_000;
 
+export function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
 export function formatCompactPods(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
-  if (value >= BILLION) {
+  // Promote cleanly across unit boundaries so 999,600 formats as "1.00M" instead of "1000K".
+  if (value >= 999_500_000) {
     const num = value / BILLION;
     return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)}B`;
   }
-  if (value >= MILLION) {
+  if (value >= 999_500) {
     const num = value / MILLION;
     return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)}M`;
   }
@@ -103,8 +133,9 @@ export function formatCompactPods(value: number): string {
 export function formatAxisPods(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
   const stripTrailingZero = (s: string) => s.replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1");
-  if (value >= BILLION) return `${stripTrailingZero((value / BILLION).toFixed(1))}B`;
-  if (value >= MILLION) return `${stripTrailingZero((value / MILLION).toFixed(1))}M`;
+  // Promote before 1-decimal rounding reaches 1000.0K or 1000.0M
+  if (value >= 999_950_000) return `${stripTrailingZero((value / BILLION).toFixed(1))}B`;
+  if (value >= 999_950) return `${stripTrailingZero((value / MILLION).toFixed(1))}M`;
   if (value >= THOUSAND) return `${stripTrailingZero((value / THOUSAND).toFixed(1))}K`;
   return Math.round(value).toLocaleString("en-US");
 }
@@ -132,7 +163,7 @@ export function formatPositionPercent(place: number, total: number): string {
   if (!Number.isFinite(place) || !Number.isFinite(total) || total <= 0 || place <= 0) {
     return "0%";
   }
-  const pct = Math.min(100, Math.max(0, (place / total) * 100));
+  const pct = clamp((place / total) * 100, 0, 100);
   if (pct > 0 && pct < 0.1) return "<0.1%";
   return `${pct.toFixed(1)}%`;
 }
@@ -141,6 +172,28 @@ export function getPlotEffectiveTemp(plot: Plot): number | null {
   const bpp = plot.beansPerPod?.toNumber();
   if (!bpp || !Number.isFinite(bpp) || bpp <= 0) return null;
   return (1 / bpp) * 100 - 100;
+}
+
+/**
+ * Computes the effective Pod Line upper bound so plots from a slightly fresher snapshot than
+ * `podLine` are never crushed to zero width at 100% while retaining full ownership.
+ */
+export function resolveEffectivePodLine(plots: Plot[], harvestableIndex: TokenValue, podLine: TokenValue): number {
+  const baseLine = podLine.toNumber();
+  if (!Number.isFinite(baseLine) || baseLine <= 0) return 0;
+
+  const harvestableNum = harvestableIndex.toNumber();
+  let maxEnd = baseLine;
+  for (const plot of plots) {
+    const unharvestable = plot.unharvestablePods?.toNumber() ?? 0;
+    if (!Number.isFinite(unharvestable) || unharvestable <= 0) continue;
+    const rawStart = Math.max(0, plot.index.toNumber() - harvestableNum);
+    const rawEnd = rawStart + unharvestable;
+    if (Number.isFinite(rawEnd) && rawEnd > maxEnd) {
+      maxEnd = rawEnd;
+    }
+  }
+  return maxEnd;
 }
 
 export function extractPodEntries(plots: Plot[], harvestableIndex: TokenValue, podLineNum: number): RawPodEntry[] {
@@ -156,15 +209,18 @@ export function extractPodEntries(plots: Plot[], harvestableIndex: TokenValue, p
     if (!Number.isFinite(unharvestable) || unharvestable <= 0) continue;
 
     const rawStart = plot.index.toNumber() - harvestableNum;
-    const startPlace = Math.max(0, Math.min(podLineNum, rawStart));
-    const endPlace = Math.max(startPlace, Math.min(podLineNum, startPlace + unharvestable));
+    const startPlace = clamp(rawStart, 0, podLineNum);
+    const endPlace = clamp(startPlace + unharvestable, startPlace, podLineNum);
+    const clippedSpan = endPlace - startPlace;
+    const ownedPods = clippedSpan > 0 ? Math.min(unharvestable, clippedSpan) : 0;
+    if (ownedPods <= 0) continue;
 
     entries.push({
       plot,
       key: plot.index.toHuman(),
       startPlace,
       endPlace,
-      ownedPods: unharvestable,
+      ownedPods,
     });
   }
 
@@ -172,31 +228,51 @@ export function extractPodEntries(plots: Plot[], harvestableIndex: TokenValue, p
   return entries;
 }
 
+/**
+ * Merges visually adjacent overview slices while bounding accumulated unowned gaps so dense
+ * micro-plot portfolios never chain into exaggerated solid blocks.
+ */
 export function buildPodLineSegments(
   plots: Plot[],
   harvestableIndex: TokenValue,
   podLine: TokenValue,
+  barWidthPx?: number,
 ): PodLineSegment[] {
-  const podLineNum = podLine.toNumber();
+  const podLineNum = resolveEffectivePodLine(plots, harvestableIndex, podLine);
   const entries = extractPodEntries(plots, harvestableIndex, podLineNum);
   if (entries.length === 0) return [];
 
-  const mergeGap = podLineNum * OVERVIEW_MERGE_GAP_RATIO;
+  // Scale sub-pixel merge threshold to actual bar width when measured (~0.75px),
+  // and cap accumulated unowned gap inside any merged run so tiny sparse plots cannot chain.
+  const pixelMergeGap =
+    barWidthPx && barWidthPx > 0 ? (podLineNum / barWidthPx) * 0.75 : podLineNum * OVERVIEW_MERGE_GAP_RATIO;
+  const maxGap = Math.min(podLineNum * OVERVIEW_MERGE_GAP_RATIO, pixelMergeGap);
+
   const merged: Array<{
     plots: Plot[];
     plotKeys: string[];
     startPlace: number;
     endPlace: number;
     ownedPods: number;
+    accumulatedGap: number;
   }> = [];
 
   for (const entry of entries) {
     const last = merged[merged.length - 1];
-    if (last && entry.startPlace - last.endPlace <= mergeGap) {
+    const gap = last ? Math.max(0, entry.startPlace - last.endPlace) : Number.POSITIVE_INFINITY;
+    const nextOwned = last ? last.ownedPods + entry.ownedPods : entry.ownedPods;
+    const nextGapTotal = last ? last.accumulatedGap + gap : 0;
+
+    // Only merge if the immediate gap is sub-pixel AND total unowned gap stays bounded by owned width
+    // (or strictly zero-gap touching plots).
+    const canMerge = last !== undefined && gap <= maxGap && (gap === 0 || nextGapTotal <= nextOwned);
+
+    if (canMerge && last) {
       last.plots.push(entry.plot);
       last.plotKeys.push(entry.key);
       last.endPlace = Math.max(last.endPlace, entry.endPlace);
-      last.ownedPods += entry.ownedPods;
+      last.ownedPods = nextOwned;
+      last.accumulatedGap = nextGapTotal;
     } else {
       merged.push({
         plots: [entry.plot],
@@ -204,15 +280,16 @@ export function buildPodLineSegments(
         startPlace: entry.startPlace,
         endPlace: entry.endPlace,
         ownedPods: entry.ownedPods,
+        accumulatedGap: 0,
       });
     }
   }
 
   return merged.map((group) => {
-    const leftPercent = Math.min(100, Math.max(0, (group.startPlace / podLineNum) * 100));
-    const rightPercent = Math.min(100, Math.max(leftPercent, (group.endPlace / podLineNum) * 100));
+    const leftPercent = clamp((group.startPlace / podLineNum) * 100, 0, 100);
+    const rightPercent = clamp((group.endPlace / podLineNum) * 100, leftPercent, 100);
     const widthPercent = rightPercent - leftPercent;
-    const centerPercent = Math.min(100, Math.max(0, leftPercent + widthPercent / 2));
+    const centerPercent = clamp(leftPercent + widthPercent / 2, 0, 100);
 
     return {
       id: group.plotKeys[0],
@@ -228,49 +305,71 @@ export function buildPodLineSegments(
   });
 }
 
+function getClippedEntryPods(entry: RawPodEntry, clippedStart: number, clippedEnd: number): number {
+  const fullSpan = entry.endPlace - entry.startPlace;
+  const visibleSpan = Math.max(0, clippedEnd - clippedStart);
+  if (fullSpan <= 0 || visibleSpan <= 0) return 0;
+  if (visibleSpan >= fullSpan) return entry.ownedPods;
+  return entry.ownedPods * (visibleSpan / fullSpan);
+}
+
 /**
- * Projects plots overlapping `[windowStart, windowEnd]` into magnified slices (0..100%)
- * for a Loupe card's zoomed mini-bar.
+ * Projects plots strictly overlapping `[windowStart, windowEnd]` into magnified slices (0..100%)
+ * for a Loupe card's zoomed mini-bar, with clipped ownership matching the visible span and
+ * bounded accumulated gaps so sparse micro-plots cannot chain.
  */
 export function buildMiniBarSlices(entries: RawPodEntry[], windowStart: number, windowEnd: number): LoupeMiniSlice[] {
   const windowSpan = windowEnd - windowStart;
   if (windowSpan <= 0 || entries.length === 0) return [];
 
-  const visible = entries.filter((e) => e.endPlace >= windowStart && e.startPlace <= windowEnd);
+  // Strict positive overlap prevents boundary-touching zero-width slices from sneaking into adjacent windows.
+  const visible = entries.filter((e) => e.endPlace > windowStart && e.startPlace < windowEnd);
   if (visible.length === 0) return [];
 
-  const mergeGap = windowSpan * MINI_BAR_MERGE_GAP_RATIO;
+  const maxGap = windowSpan * MINI_BAR_MERGE_GAP_RATIO;
   const merged: Array<{
     plots: Plot[];
     plotKeys: string[];
     startPlace: number;
     endPlace: number;
     ownedPods: number;
+    accumulatedGap: number;
   }> = [];
 
   for (const entry of visible) {
     const clippedStart = Math.max(windowStart, entry.startPlace);
     const clippedEnd = Math.min(windowEnd, entry.endPlace);
+    const visiblePods = getClippedEntryPods(entry, clippedStart, clippedEnd);
+    if (visiblePods <= 0) continue;
+
     const last = merged[merged.length - 1];
-    if (last && clippedStart - last.endPlace <= mergeGap) {
+    const gap = last ? Math.max(0, clippedStart - last.endPlace) : Number.POSITIVE_INFINITY;
+    const nextOwned = last ? last.ownedPods + visiblePods : visiblePods;
+    const nextGapTotal = last ? last.accumulatedGap + gap : 0;
+
+    const canMerge = last !== undefined && gap <= maxGap && (gap === 0 || nextGapTotal <= nextOwned);
+
+    if (canMerge && last) {
       last.plots.push(entry.plot);
       last.plotKeys.push(entry.key);
       last.endPlace = Math.max(last.endPlace, clippedEnd);
-      last.ownedPods += entry.ownedPods;
+      last.ownedPods = nextOwned;
+      last.accumulatedGap = nextGapTotal;
     } else {
       merged.push({
         plots: [entry.plot],
         plotKeys: [entry.key],
         startPlace: clippedStart,
         endPlace: clippedEnd,
-        ownedPods: entry.ownedPods,
+        ownedPods: visiblePods,
+        accumulatedGap: 0,
       });
     }
   }
 
   return merged.map((group) => {
-    const leftPercent = Math.min(100, Math.max(0, ((group.startPlace - windowStart) / windowSpan) * 100));
-    const rightPercent = Math.min(100, Math.max(leftPercent, ((group.endPlace - windowStart) / windowSpan) * 100));
+    const leftPercent = clamp(((group.startPlace - windowStart) / windowSpan) * 100, 0, 100);
+    const rightPercent = clamp(((group.endPlace - windowStart) / windowSpan) * 100, leftPercent, 100);
     return {
       id: group.plotKeys[0],
       plots: group.plots,
@@ -284,56 +383,52 @@ export function buildMiniBarSlices(entries: RawPodEntry[], windowStart: number, 
   });
 }
 
-function makeLoupeZone(
+function buildZoneForWindow(
   id: string,
-  zoneEntries: RawPodEntry[],
-  allEntries: RawPodEntry[],
+  entriesInScope: RawPodEntry[],
   podLineNum: number,
-  explicitWindow?: { start: number; end: number },
+  windowStart: number,
+  windowEnd: number,
 ): LoupeZone {
-  const dataStart = zoneEntries[0]?.startPlace ?? explicitWindow?.start ?? 0;
-  const dataEnd = zoneEntries.reduce((max, e) => Math.max(max, e.endPlace), dataStart);
-  const ownedPods = zoneEntries.reduce((sum, e) => sum + e.ownedPods, 0);
+  const safeStart = clamp(windowStart, 0, podLineNum);
+  const minSpan = Math.min(podLineNum, Math.max(1e-6, podLineNum * 1e-6));
+  const safeEnd = clamp(Math.max(windowEnd, safeStart + minSpan), safeStart, podLineNum);
 
-  let windowStart: number;
-  let windowEnd: number;
-  if (explicitWindow) {
-    windowStart = Math.max(0, explicitWindow.start);
-    windowEnd = Math.min(podLineNum, Math.max(windowStart + 1, explicitWindow.end));
-  } else {
-    const rawSpan = Math.max(0, dataEnd - dataStart);
-    const minWindow = Math.max(podLineNum * 0.012, rawSpan * 1.28);
-    const pad = Math.max((minWindow - rawSpan) / 2, rawSpan * 0.14);
-    windowStart = Math.max(0, dataStart - pad);
-    windowEnd = Math.min(podLineNum, dataEnd + pad);
-    // Keep minimum window width when clamped at either edge
-    if (windowEnd - windowStart < minWindow) {
-      if (windowStart === 0) {
-        windowEnd = Math.min(podLineNum, minWindow);
-      } else if (windowEnd === podLineNum) {
-        windowStart = Math.max(0, podLineNum - minWindow);
-      }
-    }
-  }
+  const overlapping = entriesInScope.filter((e) => e.endPlace > safeStart && e.startPlace < safeEnd);
+  const clippedDataStart = overlapping.length > 0 ? Math.max(safeStart, overlapping[0].startPlace) : safeStart;
+  const clippedDataEnd =
+    overlapping.length > 0
+      ? Math.min(
+          safeEnd,
+          overlapping.reduce((max, e) => Math.max(max, e.endPlace), clippedDataStart),
+        )
+      : safeEnd;
+
+  const ownedPods = overlapping.reduce((sum, e) => {
+    const cStart = Math.max(safeStart, e.startPlace);
+    const cEnd = Math.min(safeEnd, e.endPlace);
+    return sum + getClippedEntryPods(e, cStart, cEnd);
+  }, 0);
 
   return {
     id,
-    plots: zoneEntries.map((e) => e.plot),
-    plotKeys: zoneEntries.map((e) => e.key),
-    dataStart,
-    dataEnd,
-    windowStart,
-    windowEnd,
+    plots: overlapping.map((e) => e.plot),
+    plotKeys: overlapping.map((e) => e.key),
+    dataStart: clippedDataStart,
+    dataEnd: clippedDataEnd,
+    windowStart: safeStart,
+    windowEnd: safeEnd,
     ownedPods,
-    startFrac: Math.min(1, Math.max(0, windowStart / podLineNum)),
-    endFrac: Math.min(1, Math.max(0, windowEnd / podLineNum)),
-    miniSlices: buildMiniBarSlices(allEntries, windowStart, windowEnd),
+    startFrac: clamp(safeStart / podLineNum, 0, 1),
+    endFrac: clamp(safeEnd / podLineNum, 0, 1),
+    miniSlices: buildMiniBarSlices(overlapping, safeStart, safeEnd),
   };
 }
 
 /**
- * Selects 1 to `maxZones` (default 3) well-separated, non-overlapping resting Loupe zones
- * sorted left-to-right along the Pod Line so resting trapezoids never cross.
+ * Selects 1 to `maxZones` (default 3) strictly non-overlapping resting Loupe zones
+ * sorted left-to-right along the Pod Line so resting trapezoids never cross and plots
+ * are never duplicated across cards (including for <= 3 clusters).
  */
 export function buildRestingLoupeZones(
   plots: Plot[],
@@ -341,9 +436,9 @@ export function buildRestingLoupeZones(
   podLine: TokenValue,
   maxZones = 3,
 ): LoupeZone[] {
-  const podLineNum = podLine.toNumber();
+  const podLineNum = resolveEffectivePodLine(plots, harvestableIndex, podLine);
   const entries = extractPodEntries(plots, harvestableIndex, podLineNum);
-  if (entries.length === 0) return [];
+  if (entries.length === 0 || maxZones <= 0) return [];
 
   const maxGap = podLineNum * LOUPE_CLUSTER_GAP_RATIO;
   const maxSpan = podLineNum * LOUPE_CLUSTER_MAX_SPAN_RATIO;
@@ -362,33 +457,62 @@ export function buildRestingLoupeZones(
     }
   }
 
-  const candidateZones = clusters.map((cluster) =>
-    makeLoupeZone(`zone-${cluster[0].key}`, cluster, entries, podLineNum),
-  );
+  // Constrain each cluster's padding to the midpoint between neighboring clusters so adjacent
+  // clusters never generate overlapping zoom windows or duplicate each other's plots.
+  const clusterBounds = clusters.map((cluster) => ({
+    entries: cluster,
+    dataStart: cluster[0].startPlace,
+    dataEnd: cluster.reduce((max, e) => Math.max(max, e.endPlace), cluster[0].startPlace),
+  }));
 
-  if (candidateZones.length <= maxZones) {
-    return candidateZones;
-  }
+  const candidateZones: LoupeZone[] = clusterBounds.map((cluster, idx) => {
+    const prevEnd = idx > 0 ? clusterBounds[idx - 1].dataEnd : 0;
+    const nextStart = idx < clusterBounds.length - 1 ? clusterBounds[idx + 1].dataStart : podLineNum;
+    const leftLimit = idx > 0 ? (prevEnd + cluster.dataStart) / 2 : 0;
+    const rightLimit = idx < clusterBounds.length - 1 ? (cluster.dataEnd + nextStart) / 2 : podLineNum;
 
-  // Greedily select the top-Pod zones that maintain clean horizontal separation,
-  // then sort left-to-right so trapezoids never cross.
+    const rawSpan = Math.max(0, cluster.dataEnd - cluster.dataStart);
+    const desiredWindow = Math.max(podLineNum * 0.012, rawSpan * 1.28);
+    const desiredPad = Math.max((desiredWindow - rawSpan) / 2, rawSpan * 0.14);
+
+    let windowStart = Math.max(leftLimit, cluster.dataStart - desiredPad);
+    let windowEnd = Math.min(rightLimit, cluster.dataEnd + desiredPad);
+
+    // Keep minimum desired window if room exists within [leftLimit, rightLimit]
+    const availableSpan = rightLimit - leftLimit;
+    if (windowEnd - windowStart < desiredWindow && availableSpan > windowEnd - windowStart) {
+      const targetSpan = Math.min(desiredWindow, availableSpan);
+      if (windowStart === leftLimit) {
+        windowEnd = Math.min(rightLimit, leftLimit + targetSpan);
+      } else if (windowEnd === rightLimit) {
+        windowStart = Math.max(leftLimit, rightLimit - targetSpan);
+      }
+    }
+
+    return buildZoneForWindow(`zone-${cluster.entries[0].key}`, cluster.entries, podLineNum, windowStart, windowEnd);
+  });
+
+  // Always enforce strict non-overlap (even when candidateZones.length <= maxZones),
+  // prioritizing highest-Pod zones when pruning down to maxZones.
   const ranked = [...candidateZones].sort((a, b) => b.ownedPods - a.ownedPods);
   const picked: LoupeZone[] = [];
 
   for (const candidate of ranked) {
     if (picked.length >= maxZones) break;
     const candCenter = (candidate.startFrac + candidate.endFrac) / 2;
-    const overlapsOrTooClose = picked.some((existing) => {
+    const conflicts = picked.some((existing) => {
       const existingCenter = (existing.startFrac + existing.endFrac) / 2;
       const windowsOverlap = candidate.windowStart < existing.windowEnd && candidate.windowEnd > existing.windowStart;
-      return windowsOverlap || Math.abs(candCenter - existingCenter) < LOUPE_MIN_CENTER_SEPARATION;
+      const tooClose =
+        candidateZones.length > maxZones && Math.abs(candCenter - existingCenter) < LOUPE_MIN_CENTER_SEPARATION;
+      return windowsOverlap || tooClose;
     });
-    if (!overlapsOrTooClose) {
+    if (!conflicts) {
       picked.push(candidate);
     }
   }
 
-  // If separation was strict and left slots open, fill with next largest non-overlapping clusters
+  // If strict separation left slots open, fill with next largest strictly non-overlapping candidates
   if (picked.length < maxZones) {
     for (const candidate of ranked) {
       if (picked.length >= maxZones) break;
@@ -408,21 +532,162 @@ export function buildRestingLoupeZones(
 
 /**
  * Builds a live magnified Loupe zone centered around a scrubbed place (or specific plot)
- * when hovering outside the resting loupes.
+ * when hovering outside the resting loupes. Finalizes window bounds BEFORE filtering plots.
  */
 export function buildLiveLoupeZone(entries: RawPodEntry[], centerPlace: number, podLineNum: number): LoupeZone {
-  const halfWindow = podLineNum * 0.015; // 3% total window (~1.3M on 43.7M line)
+  const halfWindow = podLineNum * 0.015; // 3% total window
   let windowStart = Math.max(0, centerPlace - halfWindow);
   const windowEnd = Math.min(podLineNum, windowStart + halfWindow * 2);
   if (windowEnd - windowStart < halfWindow * 2) {
     windowStart = Math.max(0, windowEnd - halfWindow * 2);
   }
+  return buildZoneForWindow("live-loupe", entries, podLineNum, windowStart, windowEnd);
+}
 
-  const contained = entries.filter((e) => e.endPlace >= windowStart && e.startPlace <= windowEnd);
-  return makeLoupeZone("live-loupe", contained, entries, podLineNum, {
-    start: windowStart,
-    end: windowEnd,
+/**
+ * Shared hover & click resolution on the overview bar so hovering and clicking ALWAYS agree
+ * on the exact plot/zone, and scrubbing across wide clusters follows the pointer smoothly.
+ */
+export function resolveOverviewPointer(
+  place: number,
+  podLineNum: number,
+  entries: RawPodEntry[],
+  restingZones: LoupeZone[],
+): OverviewPointerResolution {
+  const frac = podLineNum > 0 ? clamp(place / podLineNum, 0, 1) : 0;
+
+  // 1. Check if pointer sits inside (or within gentle tolerance of) a resting zone's source bracket
+  let matchedZone: LoupeZone | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  const hitPad = 0.006;
+  for (const zone of restingZones) {
+    if (frac >= zone.startFrac - hitPad && frac <= zone.endFrac + hitPad) {
+      const dist = Math.abs(frac - (zone.startFrac + zone.endFrac) / 2);
+      if (dist < bestDist) {
+        bestDist = dist;
+        matchedZone = zone;
+      }
+    }
+  }
+
+  if (matchedZone) {
+    const relPct = clamp(
+      ((place - matchedZone.windowStart) / Math.max(1e-6, matchedZone.windowEnd - matchedZone.windowStart)) * 100,
+      0,
+      100,
+    );
+    const nearestSlice = findNearestMiniSlice(matchedZone.miniSlices, relPct, 10);
+    // Resolve exact individual entry inside the slice if multiple plots merged in the mini-bar
+    const exactEntry = nearestSlice ? findEntryAtPlace(entries, nearestSlice.plotKeys, place) : null;
+    return {
+      kind: "rest",
+      zone: matchedZone,
+      slice: nearestSlice,
+      plotKey: exactEntry?.key ?? nearestSlice?.plotKeys[0] ?? matchedZone.plotKeys[0],
+    };
+  }
+
+  // 2. Outside resting zones: check if pointer is directly inside an owned entry (follow pointer directly!)
+  for (const entry of entries) {
+    if (place >= entry.startPlace && place <= entry.endPlace) {
+      return {
+        kind: "live",
+        centerPlace: place,
+        entry,
+        plotKey: entry.key,
+      };
+    }
+  }
+
+  // 3. In empty space: snap gently to nearest narrow entry within 2.5% of the line
+  const snapRadius = podLineNum * 0.025;
+  let nearest: RawPodEntry | null = null;
+  let nearestDist = Number.POSITIVE_INFINITY;
+  for (const entry of entries) {
+    const dist = place < entry.startPlace ? entry.startPlace - place : place - entry.endPlace;
+    if (dist <= snapRadius && dist < nearestDist) {
+      nearestDist = dist;
+      nearest = entry;
+    }
+  }
+
+  if (nearest) {
+    return {
+      kind: "live",
+      centerPlace: (nearest.startPlace + nearest.endPlace) / 2,
+      entry: nearest,
+      plotKey: nearest.key,
+    };
+  }
+
+  return {
+    kind: "live",
+    centerPlace: place,
+    entry: null,
+    plotKey: null,
+  };
+}
+
+function findEntryAtPlace(entries: RawPodEntry[], allowedKeys: string[], place: number): RawPodEntry | null {
+  if (allowedKeys.length === 0) return null;
+  const keySet = new Set(allowedKeys);
+  let best: RawPodEntry | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+
+  for (const entry of entries) {
+    if (!keySet.has(entry.key)) continue;
+    if (place >= entry.startPlace && place <= entry.endPlace) return entry;
+    const dist = place < entry.startPlace ? entry.startPlace - place : place - entry.endPlace;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = entry;
+    }
+  }
+  return best;
+}
+
+export function getSourceBracket(zone: LoupeZone, containerWidth: number): { x0: number; x1: number } {
+  const rawX0 = zone.startFrac * containerWidth;
+  const rawX1 = zone.endFrac * containerWidth;
+  if (rawX1 - rawX0 >= MIN_BRACKET_PX) {
+    return { x0: rawX0, x1: rawX1 };
+  }
+  const center = (rawX0 + rawX1) / 2;
+  const half = MIN_BRACKET_PX / 2;
+  const x0 = clamp(center - half, 0, Math.max(0, containerWidth - MIN_BRACKET_PX));
+  return { x0, x1: Math.min(containerWidth, x0 + MIN_BRACKET_PX) };
+}
+
+export function computeRestingCardLayouts(zones: LoupeZone[], containerWidth: number): Map<string, CardLayout> {
+  const map = new Map<string, CardLayout>();
+  const n = zones.length;
+  if (n === 0 || containerWidth <= 0) return map;
+
+  const maxCardW = n === 1 ? Math.min(340, containerWidth) : Math.min(260, (containerWidth - (n - 1) * CARD_GAP) / n);
+  const cardW = Math.max(120, Math.min(maxCardW, (containerWidth - (n - 1) * CARD_GAP) / n));
+  const maxX = Math.max(0, containerWidth - cardW);
+
+  const brackets = zones.map((zone) => getSourceBracket(zone, containerWidth));
+
+  // Center each card directly over its source zone, then relax collisions left-to-right and right-to-left
+  // so 1- and 2-plot wallets stay centered right above their plots while 3-zone wallets never overlap.
+  const xs = brackets.map(({ x0, x1 }) => clamp((x0 + x1) / 2 - cardW / 2, 0, maxX));
+  for (let i = 1; i < n; i += 1) {
+    xs[i] = Math.max(xs[i], xs[i - 1] + cardW + CARD_GAP);
+  }
+  if (xs[n - 1] > maxX) {
+    xs[n - 1] = maxX;
+    for (let i = n - 2; i >= 0; i -= 1) {
+      xs[i] = Math.min(xs[i], xs[i + 1] - cardW - CARD_GAP);
+    }
+  }
+
+  zones.forEach((zone, idx) => {
+    const { x0, x1 } = brackets[idx];
+    map.set(zone.id, { x: clamp(xs[idx], 0, maxX), width: cardW, sourceX0: x0, sourceX1: x1 });
   });
+
+  return map;
 }
 
 /**

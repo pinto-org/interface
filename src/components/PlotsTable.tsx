@@ -107,7 +107,7 @@ const PlotRow = memo(
           }}
           className={`h-[4.5rem] items-center transition-colors ${
             isFlashHighlighted ? "bg-pinto-green-1/80" : isChartHighlighted ? "bg-pinto-orange-1/70" : "bg-transparent"
-          } ${!disableHover ? "hover:bg-pinto-green-1/50 hover:cursor-pointer" : ""} ${className ?? ""}`}
+          } ${!disableHover ? "hover:bg-pinto-green-1/50 hover:cursor-pointer" : ""}`}
           style={isFlashHighlighted ? { transitionDuration: "1200ms" } : undefined}
           ref={ref}
           {...props}
@@ -347,16 +347,32 @@ export default function PlotsTable({
 
   const hasHarvestablePods = farmerField.plots.some((plot) => plot.harvestablePods.gt(0));
   // Show only plots that have non-harvestable pods
-  const plotsToShow = farmerField.plots.filter((plot) => plot.unharvestablePods?.gt(0));
+  const plotsToShow = useMemo(
+    () => farmerField.plots.filter((plot) => plot.unharvestablePods?.gt(0)),
+    [farmerField.plots],
+  );
+
+  // Prune stale row ref callbacks when plots are removed or wallet changes
+  useEffect(() => {
+    const activeKeys = new Set(plotsToShow.map((plot) => plot.index.toHuman()));
+    for (const key of rowRefCallbacksRef.current.keys()) {
+      if (!activeKeys.has(key)) {
+        rowRefCallbacksRef.current.delete(key);
+      }
+    }
+  }, [plotsToShow]);
 
   // Update the harvestable plot logic to only use it for the claimable row
-  const harvestablePlot = hasHarvestablePods
-    ? {
-        ...(farmerField.plots.find((plot) => plot.harvestablePods.gt(0)) || farmerField.plots[0]),
-        // For the claimable row, we only want to show harvestable pods
-        pods: farmerField.plots.reduce((sum, plot) => sum.add(plot.harvestablePods), TokenValue.ZERO),
-      }
-    : undefined;
+  const harvestablePlot = useMemo(() => {
+    if (!hasHarvestablePods) return undefined;
+    const basePlot = farmerField.plots.find((plot) => plot.harvestablePods.gt(0)) || farmerField.plots[0];
+    if (!basePlot) return undefined;
+    return {
+      ...basePlot,
+      // For the claimable row, we only want to show harvestable pods
+      pods: farmerField.plots.reduce((sum, plot) => sum.add(plot.harvestablePods), TokenValue.ZERO),
+    };
+  }, [hasHarvestablePods, farmerField.plots]);
 
   const numHarvestable = useMemo(() => {
     return farmerField.plots.reduce((sum, plot) => {

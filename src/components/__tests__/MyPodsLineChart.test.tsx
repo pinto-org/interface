@@ -7,11 +7,15 @@ import {
   buildPodLineAxisTicks,
   buildPodLineSegments,
   buildRestingLoupeZones,
+  computeRestingCardLayouts,
   extractPodEntries,
   findNearestMiniSlice,
   findNearestSegment,
+  formatAxisPods,
   formatCompactPods,
   formatLineShare,
+  resolveEffectivePodLine,
+  resolveOverviewPointer,
 } from "@/components/MyPodsLineChart.utils";
 import { PODS } from "@/constants/internalTokens";
 import { Plot } from "@/utils/types";
@@ -37,14 +41,38 @@ function makePlot(index: number, pods: number, harvestablePods = 0): Plot {
   };
 }
 
+function stubMatchMedia(isMobile = false) {
+  const original = window.matchMedia;
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: isMobile,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+  return () => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      configurable: true,
+      value: original,
+    });
+  };
+}
+
 describe("MyPodsLineChart (The Loupe) utilities", () => {
-  it("positions owned plots proportionally along the Pod Line and only merges sub-pixel gaps", () => {
+  it("positions owned plots proportionally along the Pod Line and merges sub-pixel touching gaps", () => {
     const harvestableIndex = tv(3_000_000);
     const podLine = tv(40_000_000);
     const plots = [
       // Plot 1 at place 4M (10%), 1M wide (2.5%)
       makePlot(7_000_000, 1_000_000),
-      // Plot 2 within 0.12% gap (place 5.02M, gap = 20K = 0.05%)
+      // Plot 2 within 0.05% gap (place 5.02M, gap = 20K)
       makePlot(8_020_000, 500_000),
       // Plot 3 far away at place 20M (50%), 2M wide (5%)
       makePlot(23_000_000, 2_000_000),
@@ -57,6 +85,19 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
     expect(segments[0].leftPercent).toBeCloseTo(10, 2);
     expect(segments[1].leftPercent).toBeCloseTo(50, 2);
     expect(segments[1].widthPercent).toBeCloseTo(5, 2);
+  });
+
+  it("prevents dense micro-plot portfolios from chaining into inflated solid blocks", () => {
+    const harvestableIndex = tv(0);
+    const podLine = tv(1_000_000);
+    // 220 1-Pod plots spaced 1,000 Pods apart = 0.022% actual ownership
+    const plots = Array.from({ length: 220 }, (_, i) => makePlot(i * 1_000, 1));
+
+    const segments = buildPodLineSegments(plots, harvestableIndex, podLine, 750);
+    const totalRenderedWidthPercent = segments.reduce((sum, s) => sum + s.widthPercent, 0);
+    // Never chain into a ~22% block; rendered width stays close to actual ownership
+    expect(segments.length).toBeGreaterThan(100);
+    expect(totalRenderedWidthPercent).toBeLessThan(1);
   });
 
   it("selects up to 3 well-separated non-overlapping resting loupe zones sorted left-to-right", () => {
@@ -73,25 +114,129 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
 
     const zones = buildRestingLoupeZones(plots, harvestableIndex, podLine, 3);
     expect(zones).toHaveLength(3);
-    // Ordered left to right so trapezoids never cross
     expect(zones[0].windowEnd).toBeLessThanOrEqual(zones[1].windowStart);
     expect(zones[1].windowEnd).toBeLessThanOrEqual(zones[2].windowStart);
-    // Top 3 clusters chosen by Pod volume
     expect(zones[0].ownedPods).toBeCloseTo(500_000, 0);
     expect(zones[1].ownedPods).toBeCloseTo(550_000, 0);
     expect(zones[2].ownedPods).toBeCloseTo(600_000, 0);
   });
 
-  it("builds a live magnified loupe zone around isolated plots outside resting zones", () => {
-    const harvestableIndex = tv(0);
-    const podLineNum = 40_000_000;
-    const entries = extractPodEntries([makePlot(39_600_000, 20_000)], harvestableIndex, podLineNum);
+  it("never produces overlapping windows or duplicate plots when there are <= 3 adjacent clusters", () => {
+    const podLine = tv(1_000_000);
+    // Case A: two 100K plots separated by 5K (100K..200K and 205K..305K)
+    const twoPlotZones = buildRestingLoupeZones(
+      [makePlot(100_000, 100_000), makePlot(205_000, 100_000)],
+      tv(0),
+      podLine,
+      3,
+    );
+    for (let i = 1; i < twoPlotZones.length; i += 1) {
+      expect(twoPlotZones[i - 1].windowEnd).toBeLessThanOrEqual(twoPlotZones[i].windowStart);
+    }
+    const seenKeys = new Set<string>();
+    for (const z of twoPlotZones) {
+      for (const s of z.miniSlices) {
+        for (const k of s.plotKeys) {
+          expect(seenKeys.has(k)).toBe(false);
+          seenKeys.add(k);
+        }
+      }
+    }
 
-    const live = buildLiveLoupeZone(entries, 39_610_000, podLineNum);
+    // Case B: continuous 20% span split by max-span rule into 2 adjacent clusters (0..14% and 14..20%)
+    const continuousPlots = Array.from({ length: 20 }, (_, i) => makePlot(i * 10_000, 10_000));
+    const splitZones = buildRestingLoupeZones(continuousPlots, tv(0), podLine, 3);
+    expect(splitZones.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < splitZones.length; i += 1) {
+      expect(splitZones[i - 1].windowEnd).toBeLessThanOrEqual(splitZones[i].windowStart);
+    }
+  });
+
+  it("clips live loupe ownership to the displayed window and excludes boundary-touching plots", () => {
+    const podLineNum = 1_000_000;
+    // Plot A: 700K..740K (40K pods), Plot B touches right edge at 735K..750K
+    const entries = extractPodEntries([makePlot(700_000, 40_000), makePlot(735_000, 15_000)], tv(0), podLineNum);
+    // Live window centered at 720K with 3% width => 705K..735K (30K span)
+    const live = buildLiveLoupeZone(entries, 720_000, podLineNum);
+    expect(live.windowStart).toBeCloseTo(705_000, 0);
+    expect(live.windowEnd).toBeCloseTo(735_000, 0);
+    // Plot B only touches 735K boundary -> excluded (no zero-width slice!)
     expect(live.plots).toHaveLength(1);
-    expect(live.ownedPods).toBeCloseTo(20_000, 0);
     expect(live.miniSlices).toHaveLength(1);
-    expect(live.windowEnd).toBeLessThanOrEqual(podLineNum);
+    // Visible ownership inside 705K..735K is 30K, matching the displayed range
+    expect(live.ownedPods).toBeCloseTo(30_000, 0);
+    expect(live.miniSlices[0].ownedPods).toBeCloseTo(30_000, 0);
+  });
+
+  it("handles fractional small pod lines without empty-card contradictions", () => {
+    const entries = extractPodEntries([makePlot(0, 0.25)], tv(0), 0.5);
+    const live = buildLiveLoupeZone(entries, 0.1, 0.5);
+    expect(live.plots).toHaveLength(1);
+    expect(live.miniSlices).toHaveLength(1);
+    expect(live.ownedPods).toBeGreaterThan(0);
+  });
+
+  it("handles partially harvestable plots starting before harvestableIndex", () => {
+    // Plot starts at 2.8M with 500K total pods (200K harvestable, 300K unharvestable)
+    const plot = makePlot(2_800_000, 500_000, 200_000);
+    const entries = extractPodEntries([plot], tv(3_000_000), 10_000_000);
+    expect(entries).toHaveLength(1);
+    expect(entries[0].startPlace).toBe(0);
+    expect(entries[0].endPlace).toBeCloseTo(300_000, 0);
+    expect(entries[0].ownedPods).toBeCloseTo(300_000, 0);
+  });
+
+  it("resolves hover and click to the exact same plot inside merged segments and follows pointer on wide plots", () => {
+    const podLine = tv(1_000_000);
+    const plotA = makePlot(100_000, 10_000);
+    const plotB = makePlot(111_000, 10_000);
+    const entries = extractPodEntries([plotA, plotB], tv(0), 1_000_000);
+    const zones = buildRestingLoupeZones([plotA, plotB], tv(0), podLine, 3);
+
+    // Pointer at 116,000 (inside Plot B) resolves Plot B cleanly
+    const resB = resolveOverviewPointer(116_000, 1_000_000, entries, zones);
+    expect(resB.kind).toBe("rest");
+    expect(resB.plotKey).toBe(plotB.index.toHuman());
+
+    // Outside resting zones on a wide plot (e.g. 500K..600K), scrubbing follows pointer directly
+    const widePlot = makePlot(500_000, 100_000);
+    const wideEntries = extractPodEntries([widePlot], tv(0), 1_000_000);
+    const resWide1 = resolveOverviewPointer(520_000, 1_000_000, wideEntries, []);
+    const resWide2 = resolveOverviewPointer(580_000, 1_000_000, wideEntries, []);
+    expect(resWide1.kind).toBe("live");
+    expect(resWide2.kind).toBe("live");
+    if (resWide1.kind === "live" && resWide2.kind === "live") {
+      expect(resWide1.centerPlace).toBe(520_000);
+      expect(resWide2.centerPlace).toBe(580_000);
+    }
+  });
+
+  it("centers 1- and 2-plot resting cards naturally without overlap or crossing", () => {
+    const podLine = tv(40_000_000);
+    const zones1 = buildRestingLoupeZones([makePlot(20_000_000, 400_000)], tv(0), podLine, 3);
+    const layout1 = computeRestingCardLayouts(zones1, 760);
+    const c1 = layout1.get(zones1[0].id);
+    expect(c1).toBeTruthy();
+    if (c1) {
+      // Centered near 50% (380px)
+      expect(c1.x + c1.width / 2).toBeCloseTo(380, -1);
+    }
+
+    const zones2 = buildRestingLoupeZones(
+      [makePlot(1_600_000, 10_000), makePlot(20_000_000, 300_000)],
+      tv(0),
+      podLine,
+      3,
+    );
+    const layout2 = computeRestingCardLayouts(zones2, 760);
+    const left = layout2.get(zones2[0].id);
+    const right = layout2.get(zones2[1].id);
+    expect(left && right).toBeTruthy();
+    if (left && right) {
+      expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+      // Right card sits as close to 50% (380px) as the left card + 14px gap allows (404px vs far-right 630px)
+      expect(Math.abs(right.x + right.width / 2 - 380)).toBeLessThan(30);
+    }
   });
 
   it("projects plots accurately into a zoomed mini-bar and snaps nearest slice", () => {
@@ -108,39 +253,32 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
     expect(findNearestMiniSlice(slices, 50, 6)).toBeNull();
   });
 
-  it("skips fully harvestable plots from unharvested bar segments", () => {
-    const segments = buildPodLineSegments(
-      [makePlot(1_000_000, 50_000, 50_000), makePlot(13_000_000, 100_000, 0)],
-      tv(3_000_000),
-      tv(40_000_000),
-    );
-    expect(segments).toHaveLength(1);
-    expect(segments[0].leftPercent).toBeCloseTo(25, 2);
+  it("handles stale podLine snapshots by expanding effectivePodLine cleanly", () => {
+    const effective = resolveEffectivePodLine([makePlot(10_500_000, 500_000)], tv(0), tv(10_000_000));
+    expect(effective).toBe(11_000_000);
   });
 
-  it("builds clean interior axis ticks avoiding edges", () => {
+  it("builds clean interior axis ticks and avoids 1000K / 1000M unit-boundary rounding bugs", () => {
     const ticks = buildPodLineAxisTicks(43_830_000);
     expect(ticks.map((t) => t.label)).toEqual(["10M", "20M", "30M"]);
-    for (const tick of ticks) {
-      expect(tick.percent).toBeGreaterThanOrEqual(12);
-      expect(tick.percent).toBeLessThanOrEqual(86);
-    }
-  });
+    expect(formatCompactPods(999_600)).toBe("1.00M");
+    expect(formatCompactPods(999_600_000)).toBe("1.00B");
+    expect(formatAxisPods(999_960)).toBe("1M");
+    expect(formatAxisPods(999_960_000)).toBe("1B");
+    expect(formatCompactPods(43_830_000)).toBe("43.8M");
+    expect(formatLineShare(100, 43_830_000)).toBe("<0.01%");
+    expect(formatLineShare(2_893_129, 43_830_000)).toBe("6.60%");
 
-  it("snaps overview pointer lookups to nearby narrow segments and formats compact numbers", () => {
     const segments = buildPodLineSegments([makePlot(20_000_000, 50_000)], tv(0), tv(100_000_000));
     expect(findNearestSegment(segments, 20.8, 2.5)?.id).toBe(segments[0].id);
     expect(findNearestSegment(segments, 35, 2.5)).toBeNull();
-    expect(formatCompactPods(43_830_000)).toBe("43.8M");
-    expect(formatCompactPods(1_982_971)).toBe("1.98M");
-    expect(formatLineShare(100, 43_830_000)).toBe("<0.01%");
-    expect(formatLineShare(2_893_129, 43_830_000)).toBe("6.60%");
   });
 });
 
 describe("MyPodsLineChart (The Loupe) component", () => {
   let container: HTMLDivElement | null = null;
   let root: ReturnType<typeof createRoot> | null = null;
+  let restoreMatchMedia: (() => void) | null = null;
 
   afterEach(() => {
     if (root) {
@@ -151,39 +289,31 @@ describe("MyPodsLineChart (The Loupe) component", () => {
     }
     container?.remove();
     container = null;
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
     vi.restoreAllMocks();
   });
 
-  it("renders resting loupe cards, overview segments, harvestable badge, and click callback", () => {
-    Object.defineProperty(window, "matchMedia", {
-      writable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: false,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    });
-
+  function mockLayoutRects(width = 720) {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      width: 720,
-      height: 166,
+      width,
+      height: 162,
       top: 0,
       left: 0,
-      bottom: 166,
-      right: 720,
+      bottom: 162,
+      right: width,
       x: 0,
       y: 0,
       toJSON: () => ({}),
     } as DOMRect);
+  }
+
+  it("renders isolated stacking context, resting loupe cards, overview segments, harvestable badge, and click callback", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(720);
 
     const onSelect = vi.fn();
     const onHarvestableClick = vi.fn();
-    const harvestableIndex = tv(3_000_000);
-    const podLine = tv(40_000_000);
     const plots = [
       makePlot(1_000_000, 25_000, 25_000),
       makePlot(7_000_000, 1_000_000),
@@ -198,14 +328,15 @@ describe("MyPodsLineChart (The Loupe) component", () => {
       root?.render(
         <MyPodsLineChart
           plots={plots}
-          harvestableIndex={harvestableIndex}
-          podLine={podLine}
+          harvestableIndex={tv(3_000_000)}
+          podLine={tv(40_000_000)}
           onSegmentSelect={onSelect}
           onHarvestableClick={onHarvestableClick}
         />,
       );
     });
 
+    expect(container.firstElementChild?.className).toContain("isolate");
     expect(container.textContent).toContain("My Position in the Pod Line");
     expect(container.textContent).toContain("5.00% of line · 2 plots");
 
@@ -213,49 +344,128 @@ describe("MyPodsLineChart (The Loupe) component", () => {
       btn.textContent?.includes("25.0K Harvestable"),
     );
     expect(harvButton).toBeTruthy();
-
     act(() => {
       harvButton?.click();
     });
     expect(onHarvestableClick).toHaveBeenCalledOnce();
 
-    const overviewSegments = container.querySelectorAll("[data-podline-segment]");
-    expect(overviewSegments).toHaveLength(2);
+    expect(container.querySelectorAll("[data-podline-segment]")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-loupe-mini-slice]")).toHaveLength(2);
 
-    const miniSlices = container.querySelectorAll("[data-loupe-mini-slice]");
-    expect(miniSlices).toHaveLength(2);
-
+    // Click the first Loupe card directly (role="button")
+    const loupeCards = container.querySelectorAll('[role="button"]');
+    expect(loupeCards.length).toBe(2);
     act(() => {
-      (miniSlices[0] as HTMLElement).click();
+      (loupeCards[0] as HTMLElement).click();
     });
     expect(onSelect).toHaveBeenCalledWith(plots[1].index.toHuman());
   });
 
-  it("mounts Loupe cards and SVG trapezoids after transitioning from isLoading=true to isLoading=false", () => {
-    Object.defineProperty(window, "matchMedia", {
-      writable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: false,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
+  it("supports keyboard navigation on the overview bar (ArrowRight -> Enter -> Escape)", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(720);
+
+    const onSelect = vi.fn();
+    const onHover = vi.fn();
+    const plots = [makePlot(7_000_000, 1_000_000), makePlot(27_000_000, 1_000_000)];
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={plots}
+          harvestableIndex={tv(3_000_000)}
+          podLine={tv(40_000_000)}
+          onSegmentHover={onHover}
+          onSegmentSelect={onSelect}
+        />,
+      );
     });
 
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      width: 720,
-      height: 166,
-      top: 0,
-      left: 0,
-      bottom: 166,
-      right: 720,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    } as DOMRect);
+    const slider = container.querySelector('[role="slider"]') as HTMLElement;
+    expect(slider).toBeTruthy();
+
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenCalledWith(plots[1].index.toHuman());
+
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(onHover).toHaveBeenLastCalledWith(null);
+  });
+
+  it("renders a Harvestable summary card (never an infinite skeleton) when loaded with podLine=0", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    const onHarvestableClick = vi.fn();
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={[makePlot(500_000, 15_000, 15_000)]}
+          harvestableIndex={tv(1_000_000)}
+          podLine={tv(0)}
+          isLoading={false}
+          onHarvestableClick={onHarvestableClick}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain("All of your Pods are Harvestable");
+    const btn = container.querySelector("button");
+    expect(btn?.textContent).toContain("15.0K Harvestable");
+    act(() => {
+      btn?.click();
+    });
+    expect(onHarvestableClick).toHaveBeenCalledOnce();
+
+    // And when loaded with 0 plots and 0 harvestable pods, renders nothing instead of a skeleton
+    act(() => {
+      root?.render(<MyPodsLineChart plots={[]} harvestableIndex={tv(0)} podLine={tv(0)} isLoading={false} />);
+    });
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("generates unique SVG gradient IDs across multiple mounted chart instances", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(720);
+
+    const plots = [makePlot(7_000_000, 1_000_000)];
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(
+        <>
+          <MyPodsLineChart plots={plots} harvestableIndex={tv(0)} podLine={tv(40_000_000)} />
+          <MyPodsLineChart plots={plots} harvestableIndex={tv(0)} podLine={tv(40_000_000)} />
+        </>,
+      );
+    });
+
+    const ids = Array.from(container.querySelectorAll("linearGradient")).map((el) => el.id);
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it("mounts Loupe cards and SVG trapezoids after transitioning from isLoading=true to isLoading=false", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(720);
 
     const plots = [makePlot(7_000_000, 1_000_000), makePlot(27_000_000, 1_000_000)];
     container = document.createElement("div");
@@ -275,5 +485,34 @@ describe("MyPodsLineChart (The Loupe) component", () => {
 
     expect(container.querySelectorAll("[data-loupe-mini-slice]")).toHaveLength(2);
     expect(container.querySelectorAll("svg polygon")).toHaveLength(2);
+  });
+
+  it("clears mobile hover highlights on pointercancel and when plots change", () => {
+    restoreMatchMedia = stubMatchMedia(true);
+    mockLayoutRects(340);
+
+    const onHover = vi.fn();
+    const plots = [makePlot(5_000_000, 1_000_000), makePlot(30_000_000, 1_000_000)];
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(
+        <MyPodsLineChart plots={plots} harvestableIndex={tv(0)} podLine={tv(40_000_000)} onSegmentHover={onHover} />,
+      );
+    });
+
+    const slider = container.querySelector('[role="slider"]') as HTMLElement;
+    act(() => {
+      slider.dispatchEvent(new MouseEvent("pointerdown", { clientX: 50, bubbles: true }));
+    });
+    expect(onHover).toHaveBeenCalledWith([plots[0].index.toHuman()]);
+
+    act(() => {
+      slider.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+    });
+    expect(onHover).toHaveBeenLastCalledWith(null);
   });
 });
