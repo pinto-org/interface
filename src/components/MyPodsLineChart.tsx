@@ -9,13 +9,16 @@ import {
   type CardLayout,
   type LoupeMiniSlice,
   type LoupeZone,
+  type RawPodEntry,
   buildLiveLoupeZone,
   buildPodLineAxisTicks,
   buildPodLineSegments,
   buildRestingLoupeZones,
   clamp,
   computeRestingCardLayouts,
+  computeVisualBarSlices,
   extractPodEntries,
+  findEntryAtPlace,
   findNearestMiniSlice,
   formatAxisPods,
   formatCompactPods,
@@ -68,8 +71,8 @@ function getTrapezoidGeometry(layout: CardLayout, cardH: number, barY: number, s
   const topRight = layout.x + layout.width - cornerInset;
   const topTuckY = cardH - 2;
 
-  const botLeft = clamp(layout.sourceX0, 1, Math.max(1, stageWidth - 3));
-  const botRight = clamp(Math.max(layout.sourceX1, botLeft + 2), botLeft + 2, Math.max(3, stageWidth - 1));
+  const botLeft = clamp(layout.sourceX0, 0, stageWidth);
+  const botRight = clamp(Math.max(layout.sourceX1, botLeft), botLeft, stageWidth);
   const botTuckY = barY + 5;
 
   const points = [
@@ -96,6 +99,8 @@ function getTrapezoidGeometry(layout: CardLayout, cardH: number, barY: number, s
 
 interface LoupeCardProps {
   zone: LoupeZone;
+  entries: RawPodEntry[];
+  cardWidthPx: number;
   podLineNum: number;
   isActive: boolean;
   isDimmed: boolean;
@@ -105,15 +110,17 @@ interface LoupeCardProps {
   onCardEnter: () => void;
   onCardFocus: () => void;
   onCardBlur: (e: React.FocusEvent<HTMLDivElement>) => void;
-  onMiniBarMove: (slice: LoupeMiniSlice | null) => void;
+  onMiniBarMove: (slice: LoupeMiniSlice | null, plotKey: string | null) => void;
   onMiniBarCancel: () => void;
-  onMiniBarClick: (slice: LoupeMiniSlice | null) => void;
+  onMiniBarClick: (slice: LoupeMiniSlice | null, plotKey: string | null) => void;
   onCardActivate: () => void;
   onEscape: () => void;
 }
 
 function LoupeCard({
   zone,
+  entries,
+  cardWidthPx,
   podLineNum,
   isActive,
   isDimmed,
@@ -130,24 +137,59 @@ function LoupeCard({
   onEscape,
 }: LoupeCardProps) {
   const miniBarRef = useRef<HTMLDivElement>(null);
+  const cancelledRef = useRef(false);
+
+  const visualMiniSlices = useMemo(
+    () =>
+      computeVisualBarSlices(
+        zone.miniSlices,
+        Math.max(1e-6, zone.windowEnd - zone.windowStart),
+        Math.max(80, cardWidthPx - 24),
+        MIN_MINI_SLICE_PX,
+      ),
+    [zone.miniSlices, zone.windowEnd, zone.windowStart, cardWidthPx],
+  );
+
+  const resolveMiniPointer = (clientX: number, snapRadius: number) => {
+    const rect = miniBarRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return { slice: null, plotKey: null };
+    const pct = clamp(((clientX - rect.left) / rect.width) * 100, 0, 100);
+    const place = zone.windowStart + (pct / 100) * (zone.windowEnd - zone.windowStart);
+    const slice = findNearestMiniSlice(zone.miniSlices, pct, snapRadius);
+    const exactEntry = slice ? findEntryAtPlace(entries, slice.plotKeys, place) : null;
+    return {
+      slice,
+      plotKey: exactEntry?.key ?? slice?.plotKeys[0] ?? null,
+    };
+  };
 
   const handleMiniPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = miniBarRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return;
-    const pct = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
-    onMiniBarMove(findNearestMiniSlice(zone.miniSlices, pct, 8));
+    cancelledRef.current = false;
+    const { slice, plotKey } = resolveMiniPointer(e.clientX, 8);
+    onMiniBarMove(slice, plotKey);
+  };
+
+  const handleMiniPointerCancel = () => {
+    cancelledRef.current = true;
+    onMiniBarCancel();
+  };
+
+  const handleMiniPointerLeave = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false;
+      return;
+    }
+    if (isActive) {
+      onMiniBarMove(null, null);
+    }
   };
 
   const handleMiniClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const rect = miniBarRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) {
-      onMiniBarClick(activeSlice ?? zone.miniSlices[0] ?? null);
-      return;
-    }
-    const pct = clamp(((e.clientX - rect.left) / rect.width) * 100, 0, 100);
-    const nearest = findNearestMiniSlice(zone.miniSlices, pct, 12);
-    onMiniBarClick(nearest ?? activeSlice ?? zone.miniSlices[0] ?? null);
+    const { slice, plotKey } = resolveMiniPointer(e.clientX, 12);
+    const fallbackSlice = slice ?? activeSlice ?? zone.miniSlices[0] ?? null;
+    const fallbackKey = plotKey ?? fallbackSlice?.plotKeys[0] ?? zone.plotKeys[0] ?? null;
+    onMiniBarClick(fallbackSlice, fallbackKey);
   };
 
   const inspectedSlice =
@@ -235,28 +277,33 @@ function LoupeCard({
       <div
         ref={miniBarRef}
         className="relative mt-1.5 h-6 w-full rounded-[6px] bg-[#ECE8DF] overflow-hidden cursor-pointer touch-pan-y"
+        onPointerDown={() => {
+          cancelledRef.current = false;
+        }}
         onPointerMove={handleMiniPointerMove}
-        onPointerLeave={() => onMiniBarMove(null)}
-        onPointerCancel={onMiniBarCancel}
+        onPointerLeave={handleMiniPointerLeave}
+        onPointerCancel={handleMiniPointerCancel}
         onClick={handleMiniClick}
       >
-        {zone.miniSlices.map((slice) => {
+        {visualMiniSlices.map((slice) => {
           const sliceActive =
             isActive &&
-            (inspectedSlice?.id === slice.id ||
+            ((inspectedSlice !== null && slice.plotKeys.some((k) => inspectedSlice.plotKeys.includes(k))) ||
               (highlightedPlotKey !== null && slice.plotKeys.includes(highlightedPlotKey)));
           return (
             <div
               key={`mini-${slice.id}`}
               data-loupe-mini-slice={slice.id}
+              data-slice-opacity={slice.opacity.toFixed(2)}
               className={cn(
                 "absolute inset-y-0 transition-colors duration-100",
                 sliceActive ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-3 hover:bg-pinto-green-4 z-10",
               )}
               style={{
-                left: `clamp(0px, ${slice.leftPercent}%, calc(100% - max(${slice.widthPercent}%, ${MIN_MINI_SLICE_PX}px)))`,
+                left: `clamp(0px, ${slice.leftPercent}%, calc(100% - max(${slice.widthPercent}%, ${slice.minWidthPx}px)))`,
                 width: `${slice.widthPercent}%`,
-                minWidth: `${MIN_MINI_SLICE_PX}px`,
+                minWidth: `${slice.minWidthPx}px`,
+                opacity: sliceActive ? 1 : slice.opacity,
               }}
             />
           );
@@ -334,6 +381,17 @@ export default function MyPodsLineChart({
     [plots, harvestableIndex, podLine, stageWidth],
   );
 
+  const visualOverviewSlices = useMemo(
+    () =>
+      computeVisualBarSlices(
+        overviewSegments,
+        Math.max(1e-6, effectivePodLine),
+        stageWidth > 0 ? stageWidth : 720,
+        MIN_OVERVIEW_SLICE_PX,
+      ),
+    [overviewSegments, effectivePodLine, stageWidth],
+  );
+
   const restingZones = useMemo(
     () => buildRestingLoupeZones(plots, harvestableIndex, podLine, 3),
     [plots, harvestableIndex, podLine],
@@ -373,39 +431,46 @@ export default function MyPodsLineChart({
     [onSegmentHover],
   );
 
-  // Reconcile inspection & parent hover highlights whenever portfolio data, loading, or breakpoint changes
+  // Pure reconciliation of inspection, keyboard index, and parent hover highlights whenever portfolio/loading changes
   useEffect(() => {
     if (isLoading || entries.length === 0) {
-      setInspect({ mode: "idle" });
-      setMobileSelectedZoneId(null);
-      setKeyboardEntryIdx(-1);
+      if (inspect.mode !== "idle") setInspect({ mode: "idle" });
+      if (mobileSelectedZoneId !== null) setMobileSelectedZoneId(null);
+      if (keyboardEntryIdx !== -1) setKeyboardEntryIdx(-1);
       emitHoverKeys(null);
       return;
     }
 
     const validEntryKeys = new Set(entries.map((e) => e.key));
-    const validZoneIds = new Set(restingZones.map((z) => z.id));
+    const zoneById = new Map(restingZones.map((z) => [z.id, z]));
 
-    setInspect((prev) => {
-      if (prev.mode === "rest" && !validZoneIds.has(prev.zoneId)) {
-        emitHoverKeys(null);
-        return { mode: "idle" };
-      }
-      if (prev.mode === "live" && prev.plotKey && !validEntryKeys.has(prev.plotKey)) {
-        emitHoverKeys(null);
-        return { mode: "idle" };
-      }
-      return prev;
-    });
+    if (keyboardEntryIdx >= entries.length) {
+      setKeyboardEntryIdx(entries.length - 1);
+    }
 
-    setMobileSelectedZoneId((prev) => {
-      if (prev && !validZoneIds.has(prev)) {
-        emitHoverKeys(null);
-        return null;
+    let invalidInspect = false;
+    if (inspect.mode === "rest") {
+      const zone = zoneById.get(inspect.zoneId);
+      const validPlot = validEntryKeys.has(inspect.plotKey);
+      const validSlice = !inspect.sliceId || Boolean(zone?.miniSlices.some((s) => s.id === inspect.sliceId));
+      if (!zone || !validPlot || !validSlice) {
+        invalidInspect = true;
       }
-      return prev;
-    });
-  }, [isLoading, entries, restingZones, emitHoverKeys]);
+    } else if (inspect.mode === "live" && inspect.plotKey && !validEntryKeys.has(inspect.plotKey)) {
+      invalidInspect = true;
+    }
+
+    if (invalidInspect) {
+      setInspect({ mode: "idle" });
+      setKeyboardEntryIdx(-1);
+      emitHoverKeys(null);
+    }
+
+    if (mobileSelectedZoneId && !zoneById.has(mobileSelectedZoneId)) {
+      setMobileSelectedZoneId(null);
+      emitHoverKeys(null);
+    }
+  }, [isLoading, entries, restingZones, inspect, mobileSelectedZoneId, keyboardEntryIdx, emitHoverKeys]);
 
   // Clear sticky mobile inspection when resizing back to desktop so reverse table hover works cleanly
   useEffect(() => {
@@ -562,7 +627,8 @@ export default function MyPodsLineChart({
           plotKey: resolved.plotKey,
         });
         if (isMobile) setMobileSelectedZoneId(resolved.zone.id);
-        emitHoverKeys(resolved.slice ? resolved.slice.plotKeys : resolved.zone.plotKeys);
+        // Emit the exact resolved plot key so hover highlight and click target always match 1:1
+        emitHoverKeys([resolved.plotKey]);
         return;
       }
 
@@ -718,9 +784,10 @@ export default function MyPodsLineChart({
     );
   }
 
-  // Loaded state when Pod Line is 0 or all plots are already Harvestable (never hang on an infinite skeleton)
+  // Loaded state when Pod Line is 0 or all plots are already Harvestable (never hang on an infinite skeleton,
+  // and never claim all Pods are Harvestable if unharvestable Pods still exist during a stale zero-line snapshot)
   if (effectivePodLine <= 0 || entries.length === 0) {
-    if (totalHarvestablePods > 0) {
+    if (totalHarvestablePods > 0 && totalUnharvestablePods <= 0) {
       return (
         <div
           className={cn(
@@ -970,6 +1037,8 @@ export default function MyPodsLineChart({
               <LoupeCard
                 key={`card-${zone.id}`}
                 zone={zone}
+                entries={entries}
+                cardWidthPx={layout.width}
                 podLineNum={effectivePodLine}
                 isActive={isActive}
                 isDimmed={isDimmed}
@@ -985,22 +1054,26 @@ export default function MyPodsLineChart({
                   emitHoverKeys(zone.plotKeys);
                 }}
                 onCardBlur={handleStageBlur}
-                onMiniBarMove={(slice) => {
+                onMiniBarMove={(slice, plotKey) => {
+                  const nextKey = plotKey ?? slice?.plotKeys[0] ?? zone.plotKeys[0];
                   setInspect({
                     mode: "rest",
                     zoneId: zone.id,
                     sliceId: slice?.id ?? null,
-                    plotKey: slice?.plotKeys[0] ?? zone.plotKeys[0],
+                    plotKey: nextKey,
                   });
-                  emitHoverKeys(slice ? slice.plotKeys : zone.plotKeys);
+                  emitHoverKeys(plotKey ? [plotKey] : slice ? slice.plotKeys : zone.plotKeys);
                 }}
                 onMiniBarCancel={clearInspection}
-                onMiniBarClick={(slice) => {
-                  const key = slice?.plotKeys[0] ?? zone.plotKeys[0];
+                onMiniBarClick={(slice, plotKey) => {
+                  const key = plotKey ?? slice?.plotKeys[0] ?? zone.plotKeys[0];
                   if (key) onSegmentSelect?.(key);
                 }}
                 onCardActivate={() => {
-                  const key = activeSlice?.plotKeys[0] ?? zone.plotKeys[0];
+                  const key =
+                    (isActive && effectiveInspect.mode === "rest" ? effectiveInspect.plotKey : null) ??
+                    activeSlice?.plotKeys[0] ??
+                    zone.plotKeys[0];
                   if (key) onSegmentSelect?.(key);
                 }}
                 onEscape={clearInspection}
@@ -1012,6 +1085,8 @@ export default function MyPodsLineChart({
         {!isMobile && stageWidth > 0 && liveZone && liveLayout && (
           <LoupeCard
             zone={liveZone}
+            entries={entries}
+            cardWidthPx={liveLayout.width}
             podLineNum={effectivePodLine}
             isActive={true}
             isDimmed={false}
@@ -1025,19 +1100,20 @@ export default function MyPodsLineChart({
             onCardEnter={() => {}}
             onCardFocus={() => {}}
             onCardBlur={handleStageBlur}
-            onMiniBarMove={(slice) => {
+            onMiniBarMove={(slice, plotKey) => {
               if (effectiveInspect.mode === "live") {
+                const nextKey = plotKey ?? slice?.plotKeys[0] ?? liveZone.plotKeys[0] ?? null;
                 setInspect({
                   ...effectiveInspect,
                   sliceId: slice?.id ?? null,
-                  plotKey: slice?.plotKeys[0] ?? liveZone.plotKeys[0] ?? null,
+                  plotKey: nextKey,
                 });
-                emitHoverKeys(slice ? slice.plotKeys : liveZone.plotKeys);
+                emitHoverKeys(plotKey ? [plotKey] : slice ? slice.plotKeys : liveZone.plotKeys);
               }
             }}
             onMiniBarCancel={clearInspection}
-            onMiniBarClick={(slice) => {
-              const key = slice?.plotKeys[0] ?? liveZone.plotKeys[0];
+            onMiniBarClick={(slice, plotKey) => {
+              const key = plotKey ?? slice?.plotKeys[0] ?? liveZone.plotKeys[0];
               if (key) onSegmentSelect?.(key);
             }}
             onCardActivate={() => {
@@ -1052,6 +1128,8 @@ export default function MyPodsLineChart({
         {isMobile && stageWidth > 0 && mobileActiveZone && (
           <LoupeCard
             zone={mobileActiveZone}
+            entries={entries}
+            cardWidthPx={stageWidth}
             podLineNum={effectivePodLine}
             isActive={true}
             isDimmed={false}
@@ -1065,30 +1143,37 @@ export default function MyPodsLineChart({
             onCardEnter={() => {}}
             onCardFocus={() => {}}
             onCardBlur={() => {}}
-            onMiniBarMove={(slice) => {
+            onMiniBarMove={(slice, plotKey) => {
+              const nextKey = plotKey ?? slice?.plotKeys[0] ?? mobileActiveZone.plotKeys[0] ?? null;
               if (liveZone && effectiveInspect.mode === "live") {
                 setInspect({
                   ...effectiveInspect,
                   sliceId: slice?.id ?? null,
-                  plotKey: slice?.plotKeys[0] ?? liveZone.plotKeys[0] ?? null,
+                  plotKey: nextKey,
                 });
               } else {
                 setInspect({
                   mode: "rest",
                   zoneId: mobileActiveZone.id,
                   sliceId: slice?.id ?? null,
-                  plotKey: slice?.plotKeys[0] ?? mobileActiveZone.plotKeys[0],
+                  plotKey: nextKey ?? mobileActiveZone.plotKeys[0],
                 });
               }
-              emitHoverKeys(slice ? slice.plotKeys : mobileActiveZone.plotKeys);
+              emitHoverKeys(plotKey ? [plotKey] : slice ? slice.plotKeys : mobileActiveZone.plotKeys);
             }}
             onMiniBarCancel={clearInspection}
-            onMiniBarClick={(slice) => {
-              const key = slice?.plotKeys[0] ?? mobileActiveZone.plotKeys[0];
+            onMiniBarClick={(slice, plotKey) => {
+              const key = plotKey ?? slice?.plotKeys[0] ?? mobileActiveZone.plotKeys[0];
               if (key) onSegmentSelect?.(key);
             }}
             onCardActivate={() => {
-              const key = mobileActiveZone.plotKeys[0];
+              const inspectedKey =
+                effectiveInspect.mode === "rest"
+                  ? effectiveInspect.plotKey
+                  : effectiveInspect.mode === "live"
+                    ? effectiveInspect.plotKey
+                    : null;
+              const key = inspectedKey ?? mobileActiveZone.plotKeys[0];
               if (key) onSegmentSelect?.(key);
             }}
             onEscape={clearInspection}
@@ -1132,22 +1217,24 @@ export default function MyPodsLineChart({
             />
           )}
 
-          {/* True-scale owned Pod segments */}
-          {overviewSegments.map((seg) => {
+          {/* True-scale owned Pod segments (density-encoded when sub-pixel micro-plots crowd together) */}
+          {visualOverviewSlices.map((seg) => {
             const isHighlighted = seg.plotKeys.some((k) => activePlotKeySet.has(k));
 
             return (
               <div
                 key={`seg-${seg.id}`}
                 data-podline-segment={seg.id}
+                data-slice-opacity={seg.opacity.toFixed(2)}
                 className={cn(
                   "absolute inset-y-0 transition-colors duration-100 pointer-events-none",
                   isHighlighted ? "bg-pinto-warning-orange z-20" : "bg-pinto-green-3 z-10",
                 )}
                 style={{
-                  left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${MIN_OVERVIEW_SLICE_PX}px)))`,
+                  left: `clamp(0px, ${seg.leftPercent}%, calc(100% - max(${seg.widthPercent}%, ${seg.minWidthPx}px)))`,
                   width: `${seg.widthPercent}%`,
-                  minWidth: `${MIN_OVERVIEW_SLICE_PX}px`,
+                  minWidth: `${seg.minWidthPx}px`,
+                  opacity: isHighlighted ? 1 : seg.opacity,
                 }}
               />
             );

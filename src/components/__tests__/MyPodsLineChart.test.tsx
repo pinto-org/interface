@@ -8,6 +8,7 @@ import {
   buildPodLineSegments,
   buildRestingLoupeZones,
   computeRestingCardLayouts,
+  computeVisualBarSlices,
   extractPodEntries,
   findNearestMiniSlice,
   findNearestSegment,
@@ -87,7 +88,7 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
     expect(segments[1].widthPercent).toBeCloseTo(5, 2);
   });
 
-  it("prevents dense micro-plot portfolios from chaining into inflated solid blocks", () => {
+  it("prevents dense micro-plot portfolios from chaining into inflated solid blocks (data and visual layers)", () => {
     const harvestableIndex = tv(0);
     const podLine = tv(1_000_000);
     // 220 1-Pod plots spaced 1,000 Pods apart = 0.022% actual ownership
@@ -95,9 +96,21 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
 
     const segments = buildPodLineSegments(plots, harvestableIndex, podLine, 750);
     const totalRenderedWidthPercent = segments.reduce((sum, s) => sum + s.widthPercent, 0);
-    // Never chain into a ~22% block; rendered width stays close to actual ownership
     expect(segments.length).toBeGreaterThan(100);
     expect(totalRenderedWidthPercent).toBeLessThan(1);
+
+    // Visual layer encodes crowded sub-pixel runs with low density opacity rather than 100%-opaque solid blocks
+    const visual = computeVisualBarSlices(segments, 1_000_000, 750, 2);
+    expect(visual.every((v) => v.opacity < 0.25)).toBe(true);
+    const effectiveOpaqueInkPercent = visual.reduce((sum, v) => sum + v.widthPercent * v.opacity, 0);
+    expect(effectiveOpaqueInkPercent).toBeLessThan(4);
+
+    // Meanwhile an isolated small plot keeps full opacity (1) and crisp minimum locator width
+    const isolatedSegments = buildPodLineSegments([makePlot(500_000, 100)], harvestableIndex, podLine, 750);
+    const isolatedVisual = computeVisualBarSlices(isolatedSegments, 1_000_000, 750, 2);
+    expect(isolatedVisual).toHaveLength(1);
+    expect(isolatedVisual[0].opacity).toBe(1);
+    expect(isolatedVisual[0].minWidthPx).toBe(2);
   });
 
   it("selects up to 3 well-separated non-overlapping resting loupe zones sorted left-to-right", () => {
@@ -209,6 +222,13 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
       expect(resWide1.centerPlace).toBe(520_000);
       expect(resWide2.centerPlace).toBe(580_000);
     }
+
+    // Direct ownership beats padded zone boundaries on 20 contiguous plots (137K belongs to plot 130K, not 140K)
+    const contiguousPlots = Array.from({ length: 20 }, (_, i) => makePlot(i * 10_000, 10_000));
+    const contigEntries = extractPodEntries(contiguousPlots, tv(0), 1_000_000);
+    const contigZones = buildRestingLoupeZones(contiguousPlots, tv(0), podLine, 3);
+    const res137 = resolveOverviewPointer(137_000, 1_000_000, contigEntries, contigZones);
+    expect(res137.plotKey).toBe(contiguousPlots[13].index.toHuman());
   });
 
   it("centers 1- and 2-plot resting cards naturally without overlap or crossing", () => {
@@ -263,6 +283,8 @@ describe("MyPodsLineChart (The Loupe) utilities", () => {
     expect(ticks.map((t) => t.label)).toEqual(["10M", "20M", "30M"]);
     expect(formatCompactPods(999_600)).toBe("1.00M");
     expect(formatCompactPods(999_600_000)).toBe("1.00B");
+    expect(formatCompactPods(99_950)).toBe("100K");
+    expect(formatCompactPods(99_960_000)).toBe("100M");
     expect(formatAxisPods(999_960)).toBe("1M");
     expect(formatAxisPods(999_960_000)).toBe("1B");
     expect(formatCompactPods(43_830_000)).toBe("43.8M");
@@ -433,6 +455,20 @@ describe("MyPodsLineChart (The Loupe) component", () => {
     });
     expect(onHarvestableClick).toHaveBeenCalledOnce();
 
+    // When loaded with podLine=0 and BOTH harvestable + unharvestable pods (stale zero snapshot),
+    // never falsely claim "All of your Pods are Harvestable"
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={[makePlot(500_000, 15_000, 15_000), makePlot(2_000_000, 50_000, 0)]}
+          harvestableIndex={tv(1_000_000)}
+          podLine={tv(0)}
+          isLoading={false}
+        />,
+      );
+    });
+    expect(container.innerHTML).toBe("");
+
     // And when loaded with 0 plots and 0 harvestable pods, renders nothing instead of a skeleton
     act(() => {
       root?.render(<MyPodsLineChart plots={[]} harvestableIndex={tv(0)} podLine={tv(0)} isLoading={false} />);
@@ -514,5 +550,78 @@ describe("MyPodsLineChart (The Loupe) component", () => {
       slider.dispatchEvent(new Event("pointercancel", { bubbles: true }));
     });
     expect(onHover).toHaveBeenLastCalledWith(null);
+
+    // Mini-bar pointercancel followed immediately by pointerleave must NOT restore zone hover keys
+    const miniBar = container.querySelector("[data-loupe-mini-slice]")?.parentElement as HTMLElement;
+    expect(miniBar).toBeTruthy();
+    act(() => {
+      miniBar.dispatchEvent(new MouseEvent("pointermove", { clientX: 50, bubbles: true }));
+    });
+    act(() => {
+      miniBar.dispatchEvent(new Event("pointercancel", { bubbles: true }));
+    });
+    act(() => {
+      miniBar.dispatchEvent(new MouseEvent("pointerleave", { bubbles: false }));
+    });
+    expect(onHover).toHaveBeenLastCalledWith(null);
+  });
+
+  it("reconciles removed selected plot and keyboard index when portfolio shrinks within the same zone", () => {
+    restoreMatchMedia = stubMatchMedia(false);
+    mockLayoutRects(720);
+
+    const onSelect = vi.fn();
+    const onHover = vi.fn();
+    const plot1 = makePlot(5_000_000, 100_000);
+    const plot2 = makePlot(5_200_000, 100_000);
+
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={[plot1, plot2]}
+          harvestableIndex={tv(0)}
+          podLine={tv(40_000_000)}
+          onSegmentHover={onHover}
+          onSegmentSelect={onSelect}
+        />,
+      );
+    });
+
+    const slider = container.querySelector('[role="slider"]') as HTMLElement;
+    // Focus plot2 (index 1)
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(slider.getAttribute("aria-valuenow")).toBe("1");
+
+    // Remove plot2 while keeping plot1 (same resting zone ID!)
+    act(() => {
+      root?.render(
+        <MyPodsLineChart
+          plots={[plot1]}
+          harvestableIndex={tv(0)}
+          podLine={tv(40_000_000)}
+          onSegmentHover={onHover}
+          onSegmentSelect={onSelect}
+        />,
+      );
+    });
+
+    expect(slider.getAttribute("aria-valuemax")).toBe("0");
+    expect(Number(slider.getAttribute("aria-valuenow"))).toBeLessThanOrEqual(0);
+    expect(onHover).toHaveBeenLastCalledWith(null);
+
+    // Pressing Enter now must select remaining plot1, never the removed plot2
+    act(() => {
+      slider.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenCalledWith(plot1.index.toHuman());
   });
 });

@@ -70,6 +70,16 @@ export interface CardLayout {
   sourceX1: number;
 }
 
+export interface VisualBarSlice {
+  id: string;
+  plotKeys: string[];
+  leftPercent: number;
+  widthPercent: number;
+  minWidthPx: number;
+  /** 1 for true-scale or isolated markers; proportional density (0.15..1) for crowded sub-pixel runs */
+  opacity: number;
+}
+
 export interface PodLineAxisTick {
   value: number;
   percent: number;
@@ -114,18 +124,18 @@ export function clamp(val: number, min: number, max: number): number {
 
 export function formatCompactPods(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
-  // Promote cleanly across unit boundaries so 999,600 formats as "1.00M" instead of "1000K".
+  // Promote cleanly across unit and precision-step boundaries (no "1000K" or "100.0K").
   if (value >= 999_500_000) {
     const num = value / BILLION;
-    return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)}B`;
+    return `${num >= 99.95 ? num.toFixed(0) : num >= 9.995 ? num.toFixed(1) : num.toFixed(2)}B`;
   }
   if (value >= 999_500) {
     const num = value / MILLION;
-    return `${num >= 100 ? num.toFixed(0) : num >= 10 ? num.toFixed(1) : num.toFixed(2)}M`;
+    return `${num >= 99.95 ? num.toFixed(0) : num >= 9.995 ? num.toFixed(1) : num.toFixed(2)}M`;
   }
   if (value >= THOUSAND) {
     const num = value / THOUSAND;
-    return `${num >= 100 ? num.toFixed(0) : num.toFixed(1)}K`;
+    return `${num >= 99.95 ? num.toFixed(0) : num.toFixed(1)}K`;
   }
   return value >= 10 ? Math.round(value).toLocaleString("en-US") : value.toFixed(2);
 }
@@ -546,7 +556,7 @@ export function buildLiveLoupeZone(entries: RawPodEntry[], centerPlace: number, 
 
 /**
  * Shared hover & click resolution on the overview bar so hovering and clicking ALWAYS agree
- * on the exact plot/zone, and scrubbing across wide clusters follows the pointer smoothly.
+ * on the exact plot/zone. Direct ownership always takes precedence over padded zone brackets.
  */
 export function resolveOverviewPointer(
   place: number,
@@ -556,7 +566,28 @@ export function resolveOverviewPointer(
 ): OverviewPointerResolution {
   const frac = podLineNum > 0 ? clamp(place / podLineNum, 0, 1) : 0;
 
-  // 1. Check if pointer sits inside (or within gentle tolerance of) a resting zone's source bracket
+  // 1. Direct ownership check first so a pointer inside Plot A can never be hijacked by Plot B's padded bracket.
+  const directEntry = entries.find((e) => place >= e.startPlace && place <= e.endPlace) ?? null;
+  if (directEntry) {
+    const ownerZone = restingZones.find((z) => z.plotKeys.includes(directEntry.key)) ?? null;
+    if (ownerZone) {
+      const ownerSlice = ownerZone.miniSlices.find((s) => s.plotKeys.includes(directEntry.key)) ?? null;
+      return {
+        kind: "rest",
+        zone: ownerZone,
+        slice: ownerSlice,
+        plotKey: directEntry.key,
+      };
+    }
+    return {
+      kind: "live",
+      centerPlace: place,
+      entry: directEntry,
+      plotKey: directEntry.key,
+    };
+  }
+
+  // 2. Not directly inside an entry: check if pointer sits inside a resting zone's source bracket
   let matchedZone: LoupeZone | null = null;
   let bestDist = Number.POSITIVE_INFINITY;
   const hitPad = 0.006;
@@ -577,7 +608,6 @@ export function resolveOverviewPointer(
       100,
     );
     const nearestSlice = findNearestMiniSlice(matchedZone.miniSlices, relPct, 10);
-    // Resolve exact individual entry inside the slice if multiple plots merged in the mini-bar
     const exactEntry = nearestSlice ? findEntryAtPlace(entries, nearestSlice.plotKeys, place) : null;
     return {
       kind: "rest",
@@ -587,19 +617,7 @@ export function resolveOverviewPointer(
     };
   }
 
-  // 2. Outside resting zones: check if pointer is directly inside an owned entry (follow pointer directly!)
-  for (const entry of entries) {
-    if (place >= entry.startPlace && place <= entry.endPlace) {
-      return {
-        kind: "live",
-        centerPlace: place,
-        entry,
-        plotKey: entry.key,
-      };
-    }
-  }
-
-  // 3. In empty space: snap gently to nearest narrow entry within 2.5% of the line
+  // 3. In empty space outside resting zones: snap gently to nearest narrow entry within 2.5% of the line
   const snapRadius = podLineNum * 0.025;
   let nearest: RawPodEntry | null = null;
   let nearestDist = Number.POSITIVE_INFINITY;
@@ -628,7 +646,7 @@ export function resolveOverviewPointer(
   };
 }
 
-function findEntryAtPlace(entries: RawPodEntry[], allowedKeys: string[], place: number): RawPodEntry | null {
+export function findEntryAtPlace(entries: RawPodEntry[], allowedKeys: string[], place: number): RawPodEntry | null {
   if (allowedKeys.length === 0) return null;
   const keySet = new Set(allowedKeys);
   let best: RawPodEntry | null = null;
@@ -644,6 +662,105 @@ function findEntryAtPlace(entries: RawPodEntry[], allowedKeys: string[], place: 
     }
   }
   return best;
+}
+
+/**
+ * Converts logical segments/slices into honest visual bars so CSS `minWidth` makes isolated
+ * tiny plots legible while crowded sub-pixel runs (e.g. 220 1-Pod plots spaced < minSlicePx apart)
+ * never fuse into opaque solid blocks that visually exaggerate ownership.
+ */
+export function computeVisualBarSlices(
+  slices: Array<{
+    id: string;
+    plotKeys: string[];
+    leftPercent: number;
+    widthPercent: number;
+    ownedPods: number;
+  }>,
+  totalSpanPods: number,
+  barWidthPx: number,
+  minSlicePx: number,
+): VisualBarSlice[] {
+  if (slices.length === 0) return [];
+  const safeBarWidth = barWidthPx > 0 ? barWidthPx : 720;
+  const minSlicePercent = (minSlicePx / safeBarWidth) * 100;
+
+  // Classify each slice as either true-scale/isolated (full opacity, minWidthPx when isolated)
+  // or crowded sub-pixel (would visually overlap neighbors if expanded to minSlicePx).
+  const isCrowdedSubPixel = slices.map((slice, idx) => {
+    if (slice.widthPercent >= minSlicePercent) return false;
+    const prev = idx > 0 ? slices[idx - 1] : null;
+    const next = idx < slices.length - 1 ? slices[idx + 1] : null;
+    const prevGap = prev ? slice.leftPercent - (prev.leftPercent + prev.widthPercent) : Number.POSITIVE_INFINITY;
+    const nextGap = next ? next.leftPercent - (slice.leftPercent + slice.widthPercent) : Number.POSITIVE_INFINITY;
+    return Math.min(prevGap, nextGap) < minSlicePercent;
+  });
+
+  const result: VisualBarSlice[] = [];
+  let i = 0;
+  while (i < slices.length) {
+    if (!isCrowdedSubPixel[i]) {
+      const s = slices[i];
+      result.push({
+        id: s.id,
+        plotKeys: s.plotKeys,
+        leftPercent: s.leftPercent,
+        widthPercent: s.widthPercent,
+        minWidthPx: minSlicePx,
+        opacity: 1,
+      });
+      i += 1;
+      continue;
+    }
+
+    // Group contiguous crowded sub-pixel slices into density-binned pixel columns (~minSlicePx wide)
+    // whose opacity reflects true local ownership density (never exaggerating 0.02% into 22% solid green).
+    const runStart = i;
+    while (i < slices.length && isCrowdedSubPixel[i]) {
+      i += 1;
+    }
+    const run = slices.slice(runStart, i);
+    const binWidthPercent = Math.max(minSlicePercent, 0.5);
+    let binStart = run[0].leftPercent;
+    let binEnd = binStart + binWidthPercent;
+    let binOwned = 0;
+    let binKeys: string[] = [];
+    let binId = run[0].id;
+
+    const flushBin = () => {
+      if (binKeys.length === 0) return;
+      const clampedEnd = Math.min(100, binEnd);
+      const widthPct = Math.max(0.01, clampedEnd - binStart);
+      const binSpanPods = totalSpanPods * (widthPct / 100);
+      const density = binSpanPods > 0 ? clamp(binOwned / binSpanPods, 0, 1) : 0;
+      // Scale opacity honestly with true local fill density (subtle floor 0.14 so plots remain detectable)
+      const opacity = clamp(0.14 + density * 0.86, 0.14, 1);
+      result.push({
+        id: binId,
+        plotKeys: binKeys,
+        leftPercent: binStart,
+        widthPercent: widthPct,
+        minWidthPx: 1,
+        opacity,
+      });
+    };
+
+    for (const s of run) {
+      if (s.leftPercent >= binEnd) {
+        flushBin();
+        binStart = s.leftPercent;
+        binEnd = binStart + binWidthPercent;
+        binOwned = 0;
+        binKeys = [];
+        binId = s.id;
+      }
+      binOwned += s.ownedPods;
+      binKeys.push(...s.plotKeys);
+    }
+    flushBin();
+  }
+
+  return result;
 }
 
 export function getSourceBracket(zone: LoupeZone, containerWidth: number): { x0: number; x1: number } {
