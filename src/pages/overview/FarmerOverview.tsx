@@ -538,7 +538,7 @@ const Overview = () => {
           <TabsContent className="mt-8" value="pods">
             {hasPods ? (
               <div className="overflow-clip">
-                <PlotsTable showClaimable disableHover />
+                <PlotsTable showClaimable showPodLineChart disableHover />
               </div>
             ) : (
               <EmptyTable type="plots" />

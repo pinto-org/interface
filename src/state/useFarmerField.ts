@@ -31,6 +31,10 @@ export function useFarmerPlotsQuery() {
   return plotsQuery;
 }
 
+const selectPlotsFromSG = (response: FarmerPlotsQuery) => ({
+  plots: parsePlotsFromSG(response),
+});
+
 export function useFarmerField() {
   const chainId = useChainId();
   const account = useAccount();
@@ -45,11 +49,7 @@ export function useFarmerField() {
         account: account.address?.toString().toLowerCase() ?? "",
       }),
     enabled: !!account.address,
-    select: (response) => {
-      return {
-        plots: parsePlotsFromSG(response),
-      };
-    },
+    select: selectPlotsFromSG,
   });
 
   const plotsQuery = useFarmerPlotsQuery();
@@ -65,7 +65,7 @@ export function useFarmerField() {
       totalUnharvestablePods: TokenValue.ZERO,
       totalHarvestablePods: TokenValue.ZERO,
     };
-  }, [plotsQuery, harvestableIndex]);
+  }, [plotsQuery.data, harvestableIndex]);
 
   const combinedPlotsData = useMemo(() => {
     const plotsChain = plotsQueryData?.plots ?? [];
