@@ -2140,7 +2140,8 @@ test-wallet modules are not imported by the production build.
 ## Production configuration
 
 Set these **public addresses** to the verified release manifest, not the local
-test addresses below. Production builds read them from `netlify.toml`:
+test addresses below. Production builds set them in
+`scripts/build-netlify.sh`:
 
 ```text
 VITE_TRACTOR_HELPERS_ADDRESS

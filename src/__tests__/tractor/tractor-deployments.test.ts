@@ -4,8 +4,8 @@ import { getAverageTipPaid } from "@/lib/Tractor/core/tractor-operator";
 import { type PublicClient, encodeAbiParameters, encodeEventTopics, getAddress, parseAbi } from "viem";
 import { expect, test, vi } from "vitest";
 
-const netlify = readFileSync(new URL("../../../netlify.toml", import.meta.url), "utf8");
-const configured = (name: string) => netlify.match(new RegExp(`^  ${name} = "(0x[0-9a-fA-F]{40})"$`, "m"))?.[1];
+const buildScript = readFileSync(new URL("../../../scripts/build-netlify.sh", import.meta.url), "utf8");
+const configured = (name: string) => buildScript.match(new RegExp(`^export ${name}=(0x[0-9a-fA-F]{40})$`, "m"))?.[1];
 
 test("production builds pin a complete set of checksummed Tractor addresses", () => {
   const names = ["TRACTOR_HELPERS", "SILO_HELPERS", "SOW_BLUEPRINT", "SOW_REFERRAL_BLUEPRINT", "CONVERT_UP_BLUEPRINT"];
