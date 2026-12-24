@@ -5,6 +5,13 @@
 [build.environment]
   YARN_VERSION = "4.5.0"
   CI = "true"
+  # Public Tractor addresses of the Base release at block 74,696,501, used to create new orders.
+  # They take precedence over variables of the same name in the Netlify settings.
+  VITE_TRACTOR_HELPERS_ADDRESS = "0x5d1c55eBC1d5Bc2B76F9172E358ef2D4F026F6E3"
+  VITE_SILO_HELPERS_ADDRESS = "0x5F889d9D2282e8c97C2F9B606C97bdF3133b51a4"
+  VITE_SOW_BLUEPRINT_ADDRESS = "0x0d5ce2b3bC4518a3bB1d87bf082Ea2e9Cb836b99"
+  VITE_SOW_REFERRAL_BLUEPRINT_ADDRESS = "0x7Ce3e74BF8dD4e6ca363fF9dc12318d841be5aD1"
+  VITE_CONVERT_UP_BLUEPRINT_ADDRESS = "0xfb90D736384F4F8CBCD50A272289d530664A6aF7"
 
 [[redirects]]
   from = "/discord"

@@ -13,6 +13,7 @@ import {
   TRACTOR_HELPERS_ADDRESS,
 } from "@/constants/address";
 import { PODS } from "@/constants/internalTokens";
+import { SOW_BLUEPRINT_DEPLOYMENTS } from "@/constants/tractorDeployments";
 import { beanstalkAbi } from "@/generated/contractHooks";
 import { TRACTOR_DEPLOYMENT_BLOCK } from "@/lib/Tractor/core/constants";
 import { getTokenIndexesFromTractorTokenStrategy } from "@/lib/Tractor/core/token-strategy";
@@ -499,13 +500,7 @@ export async function loadOrderbookData(
     // Fetch SowOrderComplete events to identify completed orders
     // console.debug("[TRACTOR/loadOrderbookData] Fetching...");
 
-    const [
-      podIndexResult,
-      harvestableIndexResult,
-      sowOrderCompleteEventsV0,
-      sowOrderCompleteEventsReferral,
-      _requisitions,
-    ] = await Promise.all([
+    const [podIndexResult, harvestableIndexResult, sowOrderCompleteEvents, _requisitions] = await Promise.all([
       publicClient.readContract({ address: protocolAddress, abi: diamondABI, args: [0n], functionName: "podIndex" }),
       publicClient.readContract({
         address: protocolAddress,
@@ -514,24 +509,14 @@ export async function loadOrderbookData(
         functionName: "harvestableIndex",
       }),
       publicClient.getContractEvents({
-        address: SOW_BLUEPRINT_V0_ADDRESS,
+        address: [...SOW_BLUEPRINT_DEPLOYMENTS],
         abi: sowBlueprintv0ABI,
-        eventName: "SowOrderComplete",
-        fromBlock: fromBlock,
-        toBlock: "latest",
-      }),
-      publicClient.getContractEvents({
-        address: SOW_BLUEPRINT_REFERRAL_V0_ADDRESS,
-        abi: sowBlueprintReferralV0ABI,
         eventName: "SowOrderComplete",
         fromBlock: fromBlock,
         toBlock: "latest",
       }),
       loadPublishedRequisitions(address, protocolAddress, publicClient, latestBlock, "sowBlueprintv0", fromBlock),
     ]);
-
-    // Merge events from both blueprint contracts
-    const sowOrderCompleteEvents = [...sowOrderCompleteEventsV0, ...sowOrderCompleteEventsReferral];
 
     let requisitions = _requisitions?.sowBlueprintv0 ?? [];
     const cancelledHashes = _requisitions?.cancelledHashes ?? new Set<string>();

@@ -6483,7 +6483,7 @@ export const beanstalkConfig = {
 /**
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -6778,23 +6778,23 @@ export const beanstalkPriceAbi = [
 /**
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
 export const beanstalkPriceAddress = {
   1: '0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4',
-  1337: '0x13D25ABCB6a19948d35654715c729c6501230b49',
-  8453: '0x13D25ABCB6a19948d35654715c729c6501230b49',
-  31337: '0x13D25ABCB6a19948d35654715c729c6501230b49',
-  41337: '0x13D25ABCB6a19948d35654715c729c6501230b49',
+  1337: '0x27C6af4B2BA7b306514716a211b30de6dAB293A0',
+  8453: '0x27C6af4B2BA7b306514716a211b30de6dAB293A0',
+  31337: '0x27C6af4B2BA7b306514716a211b30de6dAB293A0',
+  41337: '0x27C6af4B2BA7b306514716a211b30de6dAB293A0',
   42161: '0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7',
 } as const
 
 /**
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17548,7 +17548,7 @@ export const useWatchBeanstalk_SowReferral =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17563,7 +17563,7 @@ export const useReadBeanstalkPrice_undefined =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17579,7 +17579,7 @@ export const useReadBeanstalkPrice_GetBestWellForBeanIn =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17595,7 +17595,7 @@ export const useReadBeanstalkPrice_GetBestWellForUsdIn =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17611,7 +17611,7 @@ export const useReadBeanstalkPrice_GetSwapDataBeanIn =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17627,7 +17627,7 @@ export const useReadBeanstalkPrice_GetSwapDataBeanInAll =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17643,7 +17643,7 @@ export const useReadBeanstalkPrice_GetSwapDataUsdIn =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17659,7 +17659,7 @@ export const useReadBeanstalkPrice_GetSwapDataUsdInAll =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17675,7 +17675,7 @@ export const useReadBeanstalkPrice_GetWell =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17691,7 +17691,7 @@ export const useReadBeanstalkPrice_PoolPrice =
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */
@@ -17706,7 +17706,7 @@ export const useReadBeanstalkPrice_Price = /*#__PURE__*/ createUseReadContract({
  *
  * - [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x4BEd6cb142b7d474242d87F4796387DEB9E1E1B4)
  * -
- * - [__View Contract on Base Basescan__](https://basescan.org/address/0x13D25ABCB6a19948d35654715c729c6501230b49)
+ * - [__View Contract on Base Basescan__](https://basescan.org/address/0x27C6af4B2BA7b306514716a211b30de6dAB293A0)
  * -
  * - [__View Contract on Arbitrum One Arbiscan__](https://arbiscan.io/address/0xC218F5a782b0913931DCF502FA2aA959b36Ac9E7)
  */

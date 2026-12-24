@@ -200,7 +200,7 @@ export default function ConvertUpOrderProvider({
         grownStalkPerBdvBonusBid: data.convertUpParams.grownStalkPerBdvBonusBid.toHuman(),
         maxPriceToConvertUp: data.convertUpParams.maxPriceToConvertUp.toHuman(),
         minPriceToConvertUp: data.convertUpParams.minPriceToConvertUp.toHuman(),
-        maxGrownStalkPerBdvPenalty: data.convertUpParams.maxGrownStalkPerBdvPenalty.toHuman(),
+        maxGrownStalkPerBdvPenalty: data.convertUpParams.maxGrownStalkPerBdvPenalty.mul(100).toHuman(),
         seedDifference: seedDiff.toHuman(),
         seedDifferenceCheck: checkSeedDifference,
         slippageRatio: data.convertUpParams.slippageRatio.mul(100).toHuman(),

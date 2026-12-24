@@ -5,6 +5,7 @@ import ConvertUpOrderProvider, {
   useConvertUpOrderFormContext,
 } from "@/components/Tractor/ConvertUp/ConvertUpTractorContext";
 import {
+  convertUpOrderDialogSchema,
   defaultConvertOrderUpValues,
   transformConvertUpFormValues,
 } from "@/components/Tractor/form/schema/convertUp.schema";
@@ -64,6 +65,46 @@ test.each([0n, 1n, -1_000_000n])("Modify preserves slippage and the actual seed 
   const encoded = transformConvertUpFormValues(values, 1337);
   expect(encoded.slippageRatio.tv.toBigInt()).toBe(1_000_000_000_000_000n);
   expect(encoded.seedDifference.tv.toBigInt()).toBe(seed);
+});
+test.each([
+  ["", 0n],
+  ["0", 0n],
+  ["0.5", 5_000_000_000_000_000n],
+  ["1", 10_000_000_000_000_000n],
+  ["3", 30_000_000_000_000_000n],
+  ["100", 1_000_000_000_000_000_000n],
+])("a Stalk penalty limit of %s%% is encoded as a ratio and prefilled as a percentage", (percent, ratio) => {
+  const numeric = transformConvertUpFormValues(
+    { ...defaultConvertOrderUpValues, maxGrownStalkPerBdvPenalty: percent },
+    1337,
+  );
+  expect(numeric.maxGrownStalkPerBdvPenalty.tv.toBigInt()).toBe(ratio);
+  const convertUpParams = Object.fromEntries(
+    Object.entries(numeric).map(([key, value]) => [key, (value as any)?.tv ?? value]),
+  );
+  convertUpParams.sourceTokenIndices = [0];
+  const existingOrder = { decodedData: { convertUpParams, opParams: { operatorTipAmount: TV.fromHuman("0.2", 6) } } };
+  act(() =>
+    root.render(
+      <ConvertUpOrderProvider mode="modify" existingOrder={existingOrder as any} onOpenChange={() => {}}>
+        <Harness />
+      </ConvertUpOrderProvider>,
+    ),
+  );
+  expect(context.form.getValues().maxGrownStalkPerBdvPenalty).toBe(percent || "0");
+});
+test.each([
+  ["", true],
+  ["0", true],
+  ["100", true],
+  ["101", false],
+])("a Stalk penalty limit of %s%% is valid: %s", (percent, valid) => {
+  const result = convertUpOrderDialogSchema.safeParse({
+    ...defaultConvertOrderUpValues,
+    maxGrownStalkPerBdvPenalty: percent,
+  });
+  const issues = result.success ? [] : result.error.issues.filter((i) => i.path[0] === "maxGrownStalkPerBdvPenalty");
+  expect(issues.length === 0).toBe(valid);
 });
 test("canceling advanced edits restores form units and unchecked retained seed input", () => {
   act(() =>
