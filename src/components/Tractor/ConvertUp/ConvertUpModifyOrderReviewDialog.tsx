@@ -772,8 +772,8 @@ function getMapping(
     },
     maxGrownStalkPerBdvPenalty: {
       label: "Max Grown Stalk Penalty",
-      prev: postSanitizedSanitizedValue(existing.convertUpParams.maxGrownStalkPerBdvPenalty.toHuman(), 6).tv,
-      curr: postSanitizedSanitizedValue(orderData.maxGrownStalkPerBdvPenalty, 6).tv,
+      prev: `${existing.convertUpParams.maxGrownStalkPerBdvPenalty.mul(100).toHuman()}%`,
+      curr: `${postSanitizedSanitizedValue(orderData.maxGrownStalkPerBdvPenalty, 18).tv.toHuman()}%`,
     },
     slippageRatio: {
       label: "Slippage Tolerance",

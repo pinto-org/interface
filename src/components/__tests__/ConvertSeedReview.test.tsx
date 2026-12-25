@@ -42,6 +42,7 @@ vi.mock("@/lib/Tractor", async (importOriginal) => ({
       convertUpParams: {
         sourceTokenIndices: [1],
         seedDifference: args.seedDifference.toBigInt(),
+        maxGrownStalkPerBdvPenalty: args.maxGrownStalkPerBdvPenalty.toBigInt(),
         slippageRatio: args.slippageRatio.toBigInt(),
       },
       opParams: { operatorTipAmount: 200000n },
@@ -170,6 +171,7 @@ test.each([
     ];
     const params = Object.fromEntries(fields.map((key) => [key, TV.fromHuman("1", 6)]));
     const values = Object.fromEntries(fields.map((key) => [key, "1"]));
+    params.maxGrownStalkPerBdvPenalty = TV.fromHuman("0.01", 18);
     params.slippageRatio = TV.fromHuman("0.001", 18);
     values.slippageRatio = slippage;
     const existingOrder = {

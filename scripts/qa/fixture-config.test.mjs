@@ -15,7 +15,7 @@ test("QA price reader uses the explicit fixture deployment without rewriting pro
     expect(fixturePriceSource(source, undefined)).toBe(source);
     const transformed = fixturePriceSource(source, address);
     expect(transformed).toContain(address);
-    expect(transformed).not.toContain("0x13D25ABCB6a19948d35654715c729c6501230b49");
+    expect(transformed).not.toContain("0x27C6af4B2BA7b306514716a211b30de6dAB293A0");
     expect(readFileSync(new URL(path, import.meta.url), "utf8")).toBe(source);
   }
   expect(() => fixturePriceSource("changed source", address)).toThrow();

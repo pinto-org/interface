@@ -166,7 +166,7 @@ export const convertUpOrderDialogSchema = z
     }, "Min Price must be less than 1"),
 
     // Penalty tolerance
-    maxGrownStalkPerBdvPenalty: z.string().min(0, "Max Grown Stalk per BDV Penalty is required"),
+    maxGrownStalkPerBdvPenalty: percentageNumber("Max Stalk per PDV Penalty").or(z.literal("")),
 
     // Execution parameters
     slippageRatio: percentageNumber("Slippage Ratio"),
@@ -385,8 +385,9 @@ export const transformConvertUpFormValues = (values: FormSchema, chainId: number
   const maxPriceToConvertUp = postSanitizedSanitizedValue(values.maxPriceToConvertUp, dc.maxPriceToConvertUp);
   const minPriceToConvertUp = postSanitizedSanitizedValue(values.minPriceToConvertUp, dc.minPriceToConvertUp);
 
+  // The form holds a percentage (1 = 1%); the order holds a ratio (1e18 = 100%).
   const maxGrownStalkPerBdvPenalty = postSanitizedSanitizedValue(
-    values.maxGrownStalkPerBdvPenalty,
+    postSanitizedSanitizedValue(values.maxGrownStalkPerBdvPenalty, dc.maxGrownStalkPerBdvPenalty).tv.div(100).toHuman(),
     dc.maxGrownStalkPerBdvPenalty,
   );
 
@@ -591,7 +592,9 @@ export const useConvertUpV0State = () => {
           // Review the effective encoded constraint, not the retained unchecked input.
           seedDifference: TV.fromBigInt(tractorData.struct.convertUpParams.seedDifference, SEEDS.decimals).toHuman(),
           timeScale: formData.timeScale,
-          maxGrownStalkPerBdvPenalty: formData.maxGrownStalkPerBdvPenalty,
+          maxGrownStalkPerBdvPenalty: TV.fromBigInt(tractorData.struct.convertUpParams.maxGrownStalkPerBdvPenalty, 18)
+            .mul(100)
+            .toHuman(),
           slippageRatio: TV.fromBigInt(tractorData.struct.convertUpParams.slippageRatio, 18).mul(100).toHuman(),
           lowStalkDeposits: formData.lowStalkDeposits,
           operatorTip: TV.fromBigInt(tractorData.struct.opParams.operatorTipAmount, 6).toHuman(),

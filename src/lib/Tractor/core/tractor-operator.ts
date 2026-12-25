@@ -1,6 +1,6 @@
 import { tractorHelpersABI } from "@/constants/abi/TractorHelpersABI";
-import { TRACTOR_HELPERS_ADDRESS } from "@/constants/address";
 import { getBaseLookbackFromBlock } from "@/constants/blocks";
+import { OPERATOR_REWARD_SOURCES } from "@/constants/tractorDeployments";
 import { beanstalkAbi } from "@/generated/contractHooks";
 import { MinimumViableBlock } from "@/utils/types";
 import { PublicClient, decodeEventLog, decodeFunctionData } from "viem";
@@ -154,7 +154,7 @@ export async function getAverageTipPaid(
 
     // Query for OperatorReward events
     const events = await publicClient.getContractEvents({
-      address: TRACTOR_HELPERS_ADDRESS,
+      address: [...OPERATOR_REWARD_SOURCES],
       abi: tractorHelpersABI,
       eventName: "OperatorReward",
       fromBlock,

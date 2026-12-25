@@ -1,6 +1,7 @@
 import { TokenValue as TV } from "@/classes/TokenValue";
 import { diamondABI } from "@/constants/abi/diamondABI";
 import { sowReleaseABI } from "@/constants/abi/tractorReleaseABI";
+import { SOW_BLUEPRINT_DEPLOYMENTS } from "@/constants/tractorDeployments";
 import { type LoadOrderbookDataOptions, loadOrderbookData } from "@/lib/Tractor/sowOrder/tractor-sow";
 import type { OrderbookEntry } from "@/lib/Tractor/sowOrder/tractor-sow-types";
 import { type PublicClient, encodeFunctionData, zeroAddress } from "viem";
@@ -92,7 +93,9 @@ test("publisher history preserves orders without issuing or waiting for historic
   expect(result.map((x) => x.requisition.blueprintHash)).toEqual(orders.map((x) => x.requisition.blueprintHash));
   expect(result[1].isComplete).toBe(true);
   expect(soilCalls()).toHaveLength(0);
-  expect(getContractEvents).toHaveBeenCalledTimes(2); // Completion reads are still made.
+  // Completions of all Sow blueprint deployments are still read, in one request.
+  expect(getContractEvents).toHaveBeenCalledTimes(1);
+  expect(getContractEvents.mock.calls[0][0].address).toEqual(SOW_BLUEPRINT_DEPLOYMENTS);
   expect(readContract).toHaveBeenCalledTimes(2);
 });
 

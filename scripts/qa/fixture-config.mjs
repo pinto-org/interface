@@ -6,7 +6,7 @@ export function fixturePriceSource(code, address) {
   if (address === undefined) return code;
   assert.match(address, /^0x[0-9a-fA-F]{40}$/);
   assert.notEqual(address.toLowerCase(), "0x0000000000000000000000000000000000000000");
-  const previous = "0x13D25ABCB6a19948d35654715c729c6501230b49";
+  const previous = "0x27C6af4B2BA7b306514716a211b30de6dAB293A0";
   assert.ok(code.includes(previous), "QA price-reader source changed; inspect before transforming");
   return code.replaceAll(previous, address);
 }
