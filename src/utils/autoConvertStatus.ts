@@ -717,9 +717,9 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       category: "stopped",
       tone: "red",
       badgeLabel: "Stopped — Reset Pause",
-      shortLabel: `Reset Pause (${remainingResetPauseSeasons}s)`,
+      shortLabel: `Reset Pause (${remainingResetPauseSeasons} ${remainingResetPauseSeasons === 1 ? "Season" : "Seasons"})`,
       headline: `AutoConvert is paused for ${remainingResetPauseSeasons} more ${remainingResetPauseSeasons === 1 ? "Season" : "Seasons"}`,
-      detail: `A price drop triggered a schedule reset. AutoConvert is paused until Season ${resetPause.pauseUntilSeason} (or earlier if Pinto returns to peg).`,
+      detail: `A price drop reset the schedule. AutoConvert is paused until Season ${resetPause.pauseUntilSeason} unless ordinary Sunrise minting ends the Cycle first.`,
       isActive: false,
       isStopped: true,
       isAboutToStart: false,
@@ -782,13 +782,13 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       phase: "completed",
       category: "completed",
       tone: "blue",
-      badgeLabel: "Completed — Peg Restored",
+      badgeLabel: "Completed — Minting Resumed",
       shortLabel: "Completed",
-      headline: "AutoConvert completed its peg-recovery cycle",
+      headline: "AutoConvert completed its Cycle",
       detail:
         state.totalBdvConverted > 0n
-          ? `Pinto returned to peg after ${formatPdv6(state.totalBdvConverted)} PDV converted in Cycle #${state.autoConvertCycleId} (last executed Season ${state.lastUsedObservationSeason}). Chill Factor reset to 0 and will automatically requalify if Pinto trades below $1.`
-          : "Pinto returned to peg and cleared the active AutoConvert schedule. AutoConvert remains armed and will automatically requalify if Pinto trades below $1.",
+          ? `Ordinary Sunrise minting resumed after AutoConvert converted ${formatPdv6(state.totalBdvConverted)} PDV in Cycle #${state.autoConvertCycleId} (last execution in Season ${state.lastUsedObservationSeason}). The Chill Factor reset to zero.`
+          : "Ordinary Sunrise minting resumed, ending the Cycle and resetting the Chill Factor to zero.",
       isActive: false,
       isStopped: false,
       isAboutToStart: false,
@@ -924,14 +924,14 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       tone: "amber",
       badgeLabel: closeToStarting ? "About to Start" : "Qualifying",
       shortLabel: closeToStarting
-        ? `Starting Soon (${remainingChillFactor.toString()}s)`
+        ? `Starting Soon (${eligibility.toString()}/${required.toString()})`
         : `Qualifying (${eligibility.toString()}/${required.toString()})`,
       headline: closeToStarting
         ? `AutoConvert is about to start (${eligibility.toString()} / ${required.toString()} Chill Factor)`
         : `Qualifying below peg: ${eligibility.toString()} / ${required.toString()} Chill Factor`,
       detail: atOrAbovePeg
         ? `Chill Factor is currently frozen while Pinto is at or above $1 (${remainingText} once below peg with acceptable outflow).`
-        : `${remainingText} below $1 with rolling outflow within ${formatUsd6(effectiveAllowance)}/hr allowance before automatic conversions begin.`,
+        : `${remainingText} below $1 with rolling outflow within ${formatUsd6(effectiveAllowance)}/hr allowance before the Cycle starts.`,
       isActive: false,
       isStopped: false,
       isAboutToStart: true,
@@ -950,7 +950,7 @@ export function deriveAutoConvertStatus(input: DeriveAutoConvertStatusInput): Au
       shortLabel: "Qualified (Next Sunrise)",
       headline: "AutoConvert is qualified and ready to initialize its schedule",
       detail:
-        "Chill Factor qualification is complete. AutoConvert will capture its target price schedule and begin converting on the next eligible below-peg Sunrise.",
+        "The Chill Factor reached its threshold and the Cycle has started. AutoConvert will set its schedule and attempt to Convert on the next eligible below-peg Sunrise.",
       isActive: false,
       isStopped: false,
       isAboutToStart: true,

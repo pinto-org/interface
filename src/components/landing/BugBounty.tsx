@@ -60,12 +60,12 @@ export default function BugBounty() {
           <div className="flex flex-col items-center text-center h-full justify-between">
             {/* Top section - metric */}
             <div className="flex flex-col items-center h-[2rem] sm:h-[5rem] justify-center">
-              <div className="text-2xl sm:text-6xl font-light text-black">25</div>
+              <div className="text-2xl sm:text-6xl font-light text-black">Audits</div>
             </div>
 
             {/* Middle section - description */}
             <div className="flex flex-col items-center h-[2rem] sm:h-[3.25rem] justify-center">
-              <div className="pinto-body sm:text-2xl font-light text-black">Audits to Date</div>
+              <div className="pinto-body sm:text-2xl font-light text-black">Pinto and Beanstalk</div>
             </div>
 
             {/* Bottom section - button */}
@@ -85,7 +85,7 @@ export default function BugBounty() {
                   rounded="full"
                   className="shadow-none text-pinto-gray-5"
                 >
-                  Learn More
+                  View audit reports
                 </Button>
               </Link>
             </div>

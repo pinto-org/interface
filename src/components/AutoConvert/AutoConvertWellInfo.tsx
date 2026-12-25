@@ -225,8 +225,8 @@ export default function AutoConvertWellInfo({ token }: AutoConvertWellInfoProps)
             <TooltipSimple
               content={
                 redemption.warmingUp
-                  ? "Deposits with eligible Grown Stalk per PDV at or above this threshold can withdraw via fee-free Silo Redemption."
-                  : `Deposits with eligible Grown Stalk per PDV at or above ${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV can withdraw via fee-free Silo Redemption.`
+                  ? "Mature Deposits with Grown Stalk per PDV at or above this threshold qualify for a Well fee exemption on an eligible route."
+                  : `Mature Deposits with Grown Stalk per PDV at or above ${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV qualify for a Well fee exemption on an eligible route.`
               }
             />
           </div>

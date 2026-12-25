@@ -361,7 +361,7 @@ export function reduceAutoConvertHistoryEntries(
           }
           if (observationAllowance > 0n) row.allowanceUsd = observationAllowance;
           if (status === 7) {
-            row.eventLabel = "Peg Restored (Cycle Completed)";
+            row.eventLabel = "Minting Resumed (Cycle Completed)";
           } else if (status === 5 && !row.eventLabel) {
             row.eventLabel = "Qualified";
           }
@@ -382,7 +382,7 @@ export function reduceAutoConvertHistoryEntries(
         const season = resolveSeasonForEvent(entry);
         if (season <= 0) break;
         const row = getOrCreate(season, cycleId, blockNumber, txHash);
-        row.eventLabel = "Peg Restored (Pause Cleared)";
+        row.eventLabel = "Minting Resumed (Pause Cleared)";
         break;
       }
       case "AutoConvertResetPauseExpired": {

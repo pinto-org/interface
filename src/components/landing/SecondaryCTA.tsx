@@ -70,7 +70,7 @@ A future blacklist mitigation mechanism will extend the censorship resistance of
     - A system is verifiable to a participant if they can confirm correctness without trusting any party. Verification is typically enabled by transparency, reproducibility, or cryptographic proofs.
 
 
-Pinto functions autonomously according to verifiable rules and parameters, which the Pinto Community Multisig (PCM) upgrades transparently to improve the protocol. Two weeks after the protocol reaches 500M supply, the PCM will forfeit governance of Pinto, with the exception of fixing security vulnerabilities and bugs. In its place, a permissionless fork system will enable continued improvements while protecting participants from having the code underlying their currency ever changed without their consent.`,
+Pinto operates according to verifiable rules. The Pinto Contract Multisig (PCM) can change protocol parameters until two weeks after the Pinto supply first reaches 500 million. The [Upgradability policy](https://docs.pinto.money/appendix/upgradability) describes the PCM’s other permitted actions, including bug fixes, bug bounties, Beanstalk repayments and fork migration.`,
   },
   {
     logo: ValuePermissionlessness,

@@ -27,6 +27,9 @@ import { useAccount } from "wagmi";
 import AdvanceAutoConvertQueueButton from "./AdvanceAutoConvertQueueButton";
 import AutoConvertStatusBadge from "./AutoConvertStatusBadge";
 
+// PI-17 AutoConvertConstants.sol caps automatic execution separately from the general maxPositions getter.
+const MAX_AUTOMATIC_POSITIONS = 12;
+
 const CALLOUT_STYLES: Record<AutoConvertTone, string> = {
   green: "bg-pinto-green-1/50 border-pinto-green-2 text-pinto-primary",
   amber: "bg-amber-50/70 border-amber-200 text-amber-950",
@@ -223,7 +226,7 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
           <div className="rounded-xl border border-pinto-gray-2 bg-pinto-off-white/60 p-3 flex flex-col gap-1">
             <div className="pinto-xs text-pinto-gray-4 flex items-center gap-1">
               <span>Chill Factor</span>
-              <TooltipSimple content="Required consecutive below-peg observations with acceptable outflow before AutoConvert activates conversions. Resets to 0 when Pinto returns to $1." />
+              <TooltipSimple content="Before a Cycle, each valid below-peg Sunrise adds one if outflow is within the limit or subtracts one if it exceeds the limit, down to zero. At or above peg or with invalid data, the count holds. Reaching the threshold starts a Cycle. Ordinary Sunrise minting ends it and resets the count." />
             </div>
             <div className="pinto-body font-medium text-pinto-primary">
               {status.effectiveRequiredChillFactor > 0n
@@ -265,8 +268,8 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
               <TooltipSimple
                 content={
                   redemption.warmingUp
-                    ? "Minimum eligible Grown Stalk per PDV required to withdraw LP or Pinto deposits via fee-free Silo Redemption."
-                    : `Minimum eligible Grown Stalk per PDV required to withdraw LP or Pinto deposits via fee-free Silo Redemption (${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV).`
+                    ? "Minimum Grown Stalk per PDV each mature Deposit needs for a Well fee exemption on an eligible route."
+                    : `Minimum Grown Stalk per PDV each mature Deposit needs for a Well fee exemption on an eligible route (${formatGrownStalkPerBdv(redemption.minGrownStalkPerBdv)} Stalk/PDV).`
                 }
               />
             </div>
@@ -305,7 +308,7 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
                 </div>
                 {schedule.hourlyPriceFactor > 0n && (
                   <div className="text-xs text-pinto-gray-4">
-                    {schedule.durationSeasons.toString()}s duration ·{" "}
+                    {schedule.durationSeasons.toString()} {schedule.durationSeasons === 1n ? "Season" : "Seasons"} ·{" "}
                     {snapshot.pricePolicy.maxStepBps > 0 &&
                     limits.maxPriceImpactBps > 0 &&
                     limits.maxPriceImpactBps < snapshot.pricePolicy.maxStepBps
@@ -330,7 +333,7 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
               <div>
                 <div className="text-pinto-gray-4">Min Position Floor</div>
                 <div className="font-medium text-pinto-primary mt-0.5">{formatUsd6(snapshot.minPositionValueUsd)}</div>
-                <div className="text-xs text-pinto-gray-4">Max {limits.maxPositions} positions / Sunrise</div>
+                <div className="text-xs text-pinto-gray-4">Up to {MAX_AUTOMATIC_POSITIONS} positions per Sunrise</div>
               </div>
 
               <div>
