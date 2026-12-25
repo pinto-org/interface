@@ -44,6 +44,17 @@ interface TimelineEvent {
 // Pinto Improvement Proposals
 const piAudits: TimelineEvent[] = [
   {
+    name: "PI-18",
+    description: "Convert Capacity, Well Oracles and Silo Accounting",
+    githubLink: "/pi/18/",
+    hashLink: "",
+    date: "December 24, 2026",
+    timestamp: new Date("December 24, 2026").getTime(),
+    auditHash: "",
+    auditor: "bean",
+    type: ["modelImprovement"],
+  },
+  {
     name: "PI-15",
     description: "Beanstalk Repayments and Bug Fixes",
     githubLink: "/pi/15/",
