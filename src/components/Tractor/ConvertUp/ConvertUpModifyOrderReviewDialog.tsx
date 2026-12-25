@@ -751,7 +751,7 @@ function getMapping(
       curr: postSanitizedSanitizedValue(orderData.minConvertBonusCapacity, 6).tv,
     },
     maxGrownStalkPerBdv: {
-      label: "Max Grown Stalk per BDV",
+      label: "Max Grown Stalk per PDV",
       prev: postSanitizedSanitizedValue(existing.convertUpParams.maxGrownStalkPerBdv.toHuman(), 6).tv,
       curr: postSanitizedSanitizedValue(orderData.maxGrownStalkPerBdv, 6).tv,
     },

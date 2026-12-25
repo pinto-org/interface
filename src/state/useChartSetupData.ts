@@ -627,7 +627,7 @@ const createSiloCharts = (mainToken: Token): ChartSetupBase[] => [
     name: "Crop Ratio",
     tooltipTitle: "Crop Ratio",
     tooltipHoverText:
-      "The ratio of Seed rewards between Pinto and the LP token with the highest Gauge Points per PDV, adjusted via the Gauge System.",
+      "The ratio of Pinto’s Seed rate to that of the eligible LP token with the highest Gauge Points per PDV. A Well qualifies with at least 1% of non-Germinating whitelisted LP PDV.",
     shortDescription: "The crop ratio of the Silo.",
     icon: stalkIcon,
     timeScaleKey: "timestamp",

@@ -346,9 +346,8 @@ export default function RoutedRedemption({
             or revert together.
           </p>
           <p className="text-sm text-pinto-gray-5">
-            The Pinto Well leg is fee-exempt. 0x and downstream pool fees, price impact and gas still apply. Withdrawn
-            deposits lose their Stalk and Seeds. Deposits must be non-germinating and meet the protocol’s grown Stalk
-            per BDV threshold to qualify.
+            The Well fee exemption applies only to mature Deposits that meet the Grown Stalk per PDV threshold. 0x and
+            downstream pool fees, price impact and gas still apply. Withdrawn Deposits lose their Stalk and Seeds.
           </p>
         </>
       )}
@@ -370,8 +369,9 @@ export default function RoutedRedemption({
             info={
               <div className="space-y-2">
                 <p>
-                  Fee-free exit is applied automatically to eligible deposits. Other swap fees, price impact and gas
-                  still apply. Swapped tokens arrive in your External Wallet.
+                  The Well fee is waived automatically for each mature Deposit that meets the Grown Stalk per PDV
+                  threshold. Other swap fees, price impact and gas still apply. Swapped tokens arrive in your External
+                  Wallet.
                 </p>
                 {!pools.isPending && !pools.isError && pools.data && pools.data.pools.length > 0 && (
                   <p>

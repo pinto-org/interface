@@ -406,7 +406,7 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
         </div>
         {siloToken.isLP ? (
           <div>
-            <div className="pinto-sm-light font-thin sm:font-light text-pinto-secondary">Current % of Dep. LP PDV</div>
+            <div className="pinto-sm-light font-thin sm:font-light text-pinto-secondary">Share of all LP PDV</div>
             <div className="pinto-body sm:pinto-h4 pt-1">
               {siloToken.isWhitelisted ? formatter.pct(liquidityRatio) : "N/A"}
             </div>
@@ -415,7 +415,7 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
         {siloToken.isLP ? (
           <div className="flex flex-col">
             <div className="pinto-sm-light font-thin sm:font-light text-pinto-secondary text-right sm:text-start">
-              Optimal % of Dep. LP PDV
+              Target share of LP PDV
             </div>
             <div className="pinto-body sm:pinto-h4 pt-1 text-right sm:text-start">
               {siloToken.isWhitelisted ? formatter.pct(optimalDepositedRatio) : "N/A"}
@@ -426,7 +426,7 @@ const SiloTokenAbout = ({ siloToken, tokenUsdPrice, siloData }: ISiloTokenAbout)
       {siloToken.isLP && (
         <div className="pinto-sm-light sm:pinto-body-light font-thin sm:font-light text-pinto-lighter sm:text-pinto-lighter leading-2">
           {siloToken.isWhitelisted
-            ? `${siloToken.name} is a liquidity pool token on the Pinto Exchange. You can use a variety of input tokens to add liquidity and deposit the LP token in the Silo.`
+            ? `${siloToken.name} is a liquidity pool token on the Pinto Exchange. The displayed share includes Germinating Deposits. The Seed Gauge excludes them. A Well with less than 1% of non-Germinating whitelisted LP PDV keeps its Gauge Points and earns the minimum Seed rate. Pinto recalculates actual and target shares across qualifying Wells.`
             : `${siloToken.name} is dewhitelisted. Existing deposits can be withdrawn or converted into supported deposits; new deposits of this token are not supported.`}
         </div>
       )}

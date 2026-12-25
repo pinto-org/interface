@@ -1062,8 +1062,8 @@ const LP2LPMinConvertWarning = ({
 
   return (
     <Warning variant="info">
-      Converting more than {formatter.token(maxConvertQueryData, siloToken)} {siloToken.symbol} will result in a loss of
-      Grown Stalk.
+      Converting more than {formatter.token(maxConvertQueryData, siloToken)} {siloToken.symbol} may reduce your Grown
+      Stalk. Capacity recovers across blocks.
     </Warning>
   );
 };
@@ -1106,7 +1106,7 @@ const ConvertWarning = ({
       maxDecimals: siloToken.displayDecimals ?? 6,
       minValue: 0.000001,
     });
-    msg = `Converting any more than ${maxConvertFormatted} ${siloToken.symbol} will result in a loss of Stalk and Seeds`;
+    msg = `Converting any more than ${maxConvertFormatted} ${siloToken.symbol} may reduce your Grown Stalk or cause the Convert to revert. Capacity recovers across blocks.`;
   }
 
   return <Warning variant="info">{msg}</Warning>;

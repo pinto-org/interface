@@ -104,7 +104,7 @@ export function buildPaginationItems(currentPage: number, totalPages: number): A
 }
 
 export function classifyAutoConvertHistoryRow(row: AutoConvertSeasonHistoryRow): Exclude<HistoryFilter, "all"> {
-  if (row.flowStatus === 7 || row.eventLabel?.includes("Peg Restored")) return "completed";
+  if (row.flowStatus === 7 || row.eventLabel?.includes("Minting Resumed")) return "completed";
   if (row.outcome === 3 || row.bdvConverted > 0n) return "executed";
   if (
     row.reason === 1 || // Inactive
@@ -805,7 +805,7 @@ export function describeFlowAllowance(
       explanation: crossedPause
         ? "Rolling 24-hour average adverse outflow exceeded the outflow pause threshold, pausing AutoConvert until flow recovers."
         : crossedAllowance
-          ? "Rolling 24-hour adverse outflow exceeded the qualification allowance (blocking Chill Factor progress), though still below the pause threshold."
+          ? "Rolling outflow exceeded the qualification allowance but stayed within the pause limit. Before a Cycle, this lowers the Chill Factor by one at a valid below-peg Sunrise, down to zero."
           : row.adverseUsd === 0n
             ? "Rolling 24-hour net trading flow was flat or net inflow ($0.00/hr adverse outflow). No threshold was crossed."
             : "Rolling 24-hour average adverse outflow stayed within both the qualification allowance and pause threshold.",
@@ -1001,7 +1001,7 @@ export default function AutoConvertExplorer() {
               <div className="pinto-h4 font-medium text-pinto-primary mt-0.5">{summary.stoppedCount}</div>
             </div>
             <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5">
-              <div className="pinto-xs text-pinto-gray-4">Peg Completions</div>
+              <div className="pinto-xs text-pinto-gray-4">Completed Cycles</div>
               <div className="pinto-h4 font-medium text-sky-700 mt-0.5">{summary.completedCount}</div>
             </div>
             <div className="rounded-xl border border-pinto-gray-2 bg-white p-3.5 col-span-2 sm:col-span-1">

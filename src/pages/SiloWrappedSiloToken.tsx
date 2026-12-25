@@ -369,7 +369,7 @@ const SiloedTokenOverviewStats = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <LabelValue title="Exchange Rate">
+      <LabelValue title="Wrap rate">
         <TextSkeleton loading={loading} height="sm" className="w-60">
           <div className={cn(noWrapRowCn, "gap-2")}>
             <span className={cn(noWrapRowCn, "gap-1")}>
@@ -386,6 +386,10 @@ const SiloedTokenOverviewStats = ({
           </div>
         </TextSkeleton>
       </LabelValue>
+      <p className="text-sm text-pinto-gray-5">
+        When sPinto shares are outstanding, the Wrap price includes unvested Pinto and the value of unsold Flood
+        proceeds. The Unwrap rate can differ. Check the Unwrap preview for the amount you can redeem.
+      </p>
       <LabelValue title={`Total ${token.symbol} Supply`}>
         <TextSkeleton loading={loading} height="sm" className="w-52">
           <div className={cn(noWrapRowCn, "gap-1")}>

@@ -111,7 +111,7 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
     schedule: {
       referenceSeason: 960,
       referencePriceUsd: 960_000n,
-      durationSeasons: 360n,
+      durationSeasons: 1641n,
       hourlyPriceFactor: 1_002_500_000_000_000_000n,
     },
     limits: {
@@ -277,6 +277,10 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("24 / 24");
     expect(container.textContent).toContain("Qualified");
     expect(container.textContent).toContain("1 day of growth at 4.00 Seeds");
+    // The contract's general 16-position limit is larger than the automatic Sunrise batch.
+    expect(container.textContent).toContain("Up to 12 positions per Sunrise");
+    expect(container.textContent).toContain("Target duration of 1,641 Seasons");
+    expect(container.textContent).not.toContain("1641s duration");
     expect(container.textContent).not.toContain("Fee-Free Exit Disabled");
   });
 
@@ -295,7 +299,7 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("Fee-Free Exit Disabled");
   });
 
-  it("renders Stopped (Reset Pause), About to Start, and Completed (Peg Restored) states clearly", () => {
+  it("renders Stopped (Reset Pause), About to Start, and Completed (Minting Resumed) states clearly", () => {
     const base = makeSnapshot();
 
     const resetPaused = makeSnapshot({
@@ -311,6 +315,7 @@ describe("AutoConvertStatusPanel", () => {
     });
     expect(container.textContent).toContain("Stopped — Reset Pause");
     expect(container.textContent).toContain("15 more Seasons");
+    expect(container.textContent).toContain("ordinary Sunrise minting");
     // Suppresses hypothetical positive Next Sunrise Plan USD and queue alerts while paused
     expect(container.textContent).not.toContain("~$975.00");
     expect(container.textContent).not.toContain("Your deposit is next in queue");
@@ -343,7 +348,7 @@ describe("AutoConvertStatusPanel", () => {
         </MemoryRouter>,
       );
     });
-    expect(container.textContent).toContain("Completed — Peg Restored");
+    expect(container.textContent).toContain("Completed — Minting Resumed");
     expect(container.textContent).toContain("50,000 PDV");
     expect(container.textContent).not.toContain("Your deposit is next in queue");
   });

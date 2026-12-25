@@ -371,7 +371,7 @@ describe("deriveAutoConvertStatus", () => {
     });
     expect(completed.phase).toBe("completed");
     expect(completed.isCompleted).toBe(true);
-    expect(completed.badgeLabel).toBe("Completed — Peg Restored");
+    expect(completed.badgeLabel).toBe("Completed — Minting Resumed");
     expect(completed.detail).toContain("125,000 PDV");
 
     // Adverse ExcessiveOutflow (status 4) at eligibility 0 with prior converted PDV must NOT be called Completed
@@ -522,7 +522,7 @@ describe("AutoConvert history decoding and classification", () => {
     expect(s500?.adverseUsd).toBe(250_000_000n);
     expect(s500?.allowanceUsd).toBe(1_500_000_000n);
     expect(s500?.pintoPriceUsd).toBe(985_000n);
-    expect(s500?.eventLabel).toBe("Peg Restored (Pause Cleared)");
+    expect(s500?.eventLabel).toBe("Minting Resumed (Pause Cleared)");
     expect(s501?.eventLabel).toBe("Schedule Started");
     expect(decoded.latestFlowTransition).toEqual({ cycleId: 1, season: 500, status: 3 });
   });

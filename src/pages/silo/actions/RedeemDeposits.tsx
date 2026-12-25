@@ -275,9 +275,9 @@ function DirectRedemption({ siloToken, onBusyChange }: { siloToken: Token; onBus
         impact and network gas still apply.
       </p>
       <p className="text-sm text-pinto-gray-5">
-        Deposits must be non-germinating and meet the protocol’s grown Stalk per BDV threshold. The threshold is based
-        on a moving average of eligible LP Seed rates and the configured Season window. The threshold updates at
-        Sunrise. Pinto may take longer to qualify.
+        Each Deposit must finish Germination and meet the Grown Stalk per PDV threshold. At Sunrise, Pinto updates the
+        threshold using 24 Seasons of growth at the smoothed average Seed rate across Pinto and enabled LP tokens. Some
+        Deposits take longer to qualify.
       </p>
       <fieldset disabled={busy} className="flex flex-col gap-4 disabled:opacity-60">
         {!isPinto && (

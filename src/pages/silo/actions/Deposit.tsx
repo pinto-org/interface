@@ -581,6 +581,13 @@ function Deposit({ siloToken }: { siloToken: Token }) {
             tokenOut={siloToken}
           />
         )}
+        {siloToken.isLP && siloToken.isWhitelisted && (
+          <p className="text-sm text-pinto-gray-5">
+            After Germination, Pinto may automatically Convert some or all of this LP Deposit into Deposited Pinto at
+            Sunrise. This changes your exposure without a separate approval. You keep the Grown Stalk on the portion
+            Converted.
+          </p>
+        )}
         {slippageWarning}
       </div>
       <div className="flex-row gap-2 hidden sm:flex">
