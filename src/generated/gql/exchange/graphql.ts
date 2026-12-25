@@ -1335,6 +1335,622 @@ export enum OrderDirection {
   desc = 'desc'
 }
 
+export type PintoCanonicalFeeWell = {
+  __typename?: 'PintoCanonicalFeeWell';
+  boundFeeBps: Scalars['BigInt']['output'];
+  boundFeeVersion: Scalars['BigInt']['output'];
+  id: Scalars['Bytes']['output'];
+  settings: Scalars['Bytes']['output'];
+};
+
+export type PintoCanonicalFeeWellFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoCanonicalFeeWellFilter>>>;
+  boundFeeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  boundFeeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  boundFeeVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  boundFeeVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  boundFeeVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['Bytes']['input']>;
+  id_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  id_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  id_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  id_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  id_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoCanonicalFeeWellFilter>>>;
+  settings?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  settings_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum PintoCanonicalFeeWellOrderBy {
+  boundFeeBps = 'boundFeeBps',
+  boundFeeVersion = 'boundFeeVersion',
+  id = 'id',
+  settings = 'settings'
+}
+
+export type PintoFeeBurnDailySnapshot = {
+  __typename?: 'PintoFeeBurnDailySnapshot';
+  burnCount: Scalars['Int']['output'];
+  cumulativeBurned: Scalars['BigInt']['output'];
+  day: Scalars['Int']['output'];
+  deltaBurned: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  well: Well;
+};
+
+export type PintoFeeBurnDailySnapshotFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeBurnDailySnapshotFilter>>>;
+  burnCount?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  burnCount_lt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_lte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  cumulativeBurned?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  cumulativeBurned_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  day?: InputMaybe<Scalars['Int']['input']>;
+  day_gt?: InputMaybe<Scalars['Int']['input']>;
+  day_gte?: InputMaybe<Scalars['Int']['input']>;
+  day_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  day_lt?: InputMaybe<Scalars['Int']['input']>;
+  day_lte?: InputMaybe<Scalars['Int']['input']>;
+  day_not?: InputMaybe<Scalars['Int']['input']>;
+  day_not_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  deltaBurned?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  deltaBurned_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_not?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeBurnDailySnapshotFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  well?: InputMaybe<Scalars['String']['input']>;
+  well_?: InputMaybe<WellFilter>;
+  well_contains?: InputMaybe<Scalars['String']['input']>;
+  well_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_gt?: InputMaybe<Scalars['String']['input']>;
+  well_gte?: InputMaybe<Scalars['String']['input']>;
+  well_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_lt?: InputMaybe<Scalars['String']['input']>;
+  well_lte?: InputMaybe<Scalars['String']['input']>;
+  well_not?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum PintoFeeBurnDailySnapshotOrderBy {
+  burnCount = 'burnCount',
+  cumulativeBurned = 'cumulativeBurned',
+  day = 'day',
+  deltaBurned = 'deltaBurned',
+  id = 'id',
+  timestamp = 'timestamp',
+  well = 'well',
+  well__boredWell = 'well__boredWell',
+  well__convertVolumeUSD = 'well__convertVolumeUSD',
+  well__createdTimestamp = 'well__createdTimestamp',
+  well__cumulativeTradeVolumeUSD = 'well__cumulativeTradeVolumeUSD',
+  well__cumulativeTransferVolumeUSD = 'well__cumulativeTransferVolumeUSD',
+  well__id = 'well__id',
+  well__isBeanstalk = 'well__isBeanstalk',
+  well__lastDailySnapshotDay = 'well__lastDailySnapshotDay',
+  well__lastHourlySnapshotHour = 'well__lastHourlySnapshotHour',
+  well__lastUpdateBlockNumber = 'well__lastUpdateBlockNumber',
+  well__lastUpdateTimestamp = 'well__lastUpdateTimestamp',
+  well__lpTokenSupply = 'well__lpTokenSupply',
+  well__name = 'well__name',
+  well__rollingDailyConvertVolumeUSD = 'well__rollingDailyConvertVolumeUSD',
+  well__rollingDailyTradeVolumeUSD = 'well__rollingDailyTradeVolumeUSD',
+  well__rollingDailyTransferVolumeUSD = 'well__rollingDailyTransferVolumeUSD',
+  well__rollingWeeklyConvertVolumeUSD = 'well__rollingWeeklyConvertVolumeUSD',
+  well__rollingWeeklyTradeVolumeUSD = 'well__rollingWeeklyTradeVolumeUSD',
+  well__rollingWeeklyTransferVolumeUSD = 'well__rollingWeeklyTransferVolumeUSD',
+  well__symbol = 'well__symbol',
+  well__totalLiquidityUSD = 'well__totalLiquidityUSD',
+  well__wellFunctionData = 'well__wellFunctionData'
+}
+
+export type PintoFeeBurnHourlySnapshot = {
+  __typename?: 'PintoFeeBurnHourlySnapshot';
+  burnCount: Scalars['Int']['output'];
+  cumulativeBurned: Scalars['BigInt']['output'];
+  deltaBurned: Scalars['BigInt']['output'];
+  hour: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  well: Well;
+};
+
+export type PintoFeeBurnHourlySnapshotFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeBurnHourlySnapshotFilter>>>;
+  burnCount?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  burnCount_lt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_lte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  cumulativeBurned?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  cumulativeBurned_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  deltaBurned?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  deltaBurned_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_not?: InputMaybe<Scalars['BigInt']['input']>;
+  deltaBurned_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  hour?: InputMaybe<Scalars['Int']['input']>;
+  hour_gt?: InputMaybe<Scalars['Int']['input']>;
+  hour_gte?: InputMaybe<Scalars['Int']['input']>;
+  hour_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  hour_lt?: InputMaybe<Scalars['Int']['input']>;
+  hour_lte?: InputMaybe<Scalars['Int']['input']>;
+  hour_not?: InputMaybe<Scalars['Int']['input']>;
+  hour_not_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeBurnHourlySnapshotFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  well?: InputMaybe<Scalars['String']['input']>;
+  well_?: InputMaybe<WellFilter>;
+  well_contains?: InputMaybe<Scalars['String']['input']>;
+  well_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_gt?: InputMaybe<Scalars['String']['input']>;
+  well_gte?: InputMaybe<Scalars['String']['input']>;
+  well_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_lt?: InputMaybe<Scalars['String']['input']>;
+  well_lte?: InputMaybe<Scalars['String']['input']>;
+  well_not?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum PintoFeeBurnHourlySnapshotOrderBy {
+  burnCount = 'burnCount',
+  cumulativeBurned = 'cumulativeBurned',
+  deltaBurned = 'deltaBurned',
+  hour = 'hour',
+  id = 'id',
+  timestamp = 'timestamp',
+  well = 'well',
+  well__boredWell = 'well__boredWell',
+  well__convertVolumeUSD = 'well__convertVolumeUSD',
+  well__createdTimestamp = 'well__createdTimestamp',
+  well__cumulativeTradeVolumeUSD = 'well__cumulativeTradeVolumeUSD',
+  well__cumulativeTransferVolumeUSD = 'well__cumulativeTransferVolumeUSD',
+  well__id = 'well__id',
+  well__isBeanstalk = 'well__isBeanstalk',
+  well__lastDailySnapshotDay = 'well__lastDailySnapshotDay',
+  well__lastHourlySnapshotHour = 'well__lastHourlySnapshotHour',
+  well__lastUpdateBlockNumber = 'well__lastUpdateBlockNumber',
+  well__lastUpdateTimestamp = 'well__lastUpdateTimestamp',
+  well__lpTokenSupply = 'well__lpTokenSupply',
+  well__name = 'well__name',
+  well__rollingDailyConvertVolumeUSD = 'well__rollingDailyConvertVolumeUSD',
+  well__rollingDailyTradeVolumeUSD = 'well__rollingDailyTradeVolumeUSD',
+  well__rollingDailyTransferVolumeUSD = 'well__rollingDailyTransferVolumeUSD',
+  well__rollingWeeklyConvertVolumeUSD = 'well__rollingWeeklyConvertVolumeUSD',
+  well__rollingWeeklyTradeVolumeUSD = 'well__rollingWeeklyTradeVolumeUSD',
+  well__rollingWeeklyTransferVolumeUSD = 'well__rollingWeeklyTransferVolumeUSD',
+  well__symbol = 'well__symbol',
+  well__totalLiquidityUSD = 'well__totalLiquidityUSD',
+  well__wellFunctionData = 'well__wellFunctionData'
+}
+
+export type PintoFeeBurnRecord = {
+  __typename?: 'PintoFeeBurnRecord';
+  amount: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Well;
+};
+
+export type PintoFeeBurnRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  amount?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  amount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeBurnRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeBurnRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['String']['input']>;
+  well_?: InputMaybe<WellFilter>;
+  well_contains?: InputMaybe<Scalars['String']['input']>;
+  well_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_gt?: InputMaybe<Scalars['String']['input']>;
+  well_gte?: InputMaybe<Scalars['String']['input']>;
+  well_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_lt?: InputMaybe<Scalars['String']['input']>;
+  well_lte?: InputMaybe<Scalars['String']['input']>;
+  well_not?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum PintoFeeBurnRecordOrderBy {
+  amount = 'amount',
+  blockNumber = 'blockNumber',
+  id = 'id',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well',
+  well__boredWell = 'well__boredWell',
+  well__convertVolumeUSD = 'well__convertVolumeUSD',
+  well__createdTimestamp = 'well__createdTimestamp',
+  well__cumulativeTradeVolumeUSD = 'well__cumulativeTradeVolumeUSD',
+  well__cumulativeTransferVolumeUSD = 'well__cumulativeTransferVolumeUSD',
+  well__id = 'well__id',
+  well__isBeanstalk = 'well__isBeanstalk',
+  well__lastDailySnapshotDay = 'well__lastDailySnapshotDay',
+  well__lastHourlySnapshotHour = 'well__lastHourlySnapshotHour',
+  well__lastUpdateBlockNumber = 'well__lastUpdateBlockNumber',
+  well__lastUpdateTimestamp = 'well__lastUpdateTimestamp',
+  well__lpTokenSupply = 'well__lpTokenSupply',
+  well__name = 'well__name',
+  well__rollingDailyConvertVolumeUSD = 'well__rollingDailyConvertVolumeUSD',
+  well__rollingDailyTradeVolumeUSD = 'well__rollingDailyTradeVolumeUSD',
+  well__rollingDailyTransferVolumeUSD = 'well__rollingDailyTransferVolumeUSD',
+  well__rollingWeeklyConvertVolumeUSD = 'well__rollingWeeklyConvertVolumeUSD',
+  well__rollingWeeklyTradeVolumeUSD = 'well__rollingWeeklyTradeVolumeUSD',
+  well__rollingWeeklyTransferVolumeUSD = 'well__rollingWeeklyTransferVolumeUSD',
+  well__symbol = 'well__symbol',
+  well__totalLiquidityUSD = 'well__totalLiquidityUSD',
+  well__wellFunctionData = 'well__wellFunctionData'
+}
+
+export type PintoFeeBurnWellTotal = {
+  __typename?: 'PintoFeeBurnWellTotal';
+  burnCount: Scalars['Int']['output'];
+  cumulativeBurned: Scalars['BigInt']['output'];
+  id: Scalars['Bytes']['output'];
+  lastUpdatedBlock: Scalars['BigInt']['output'];
+  lastUpdatedTimestamp: Scalars['BigInt']['output'];
+  well: Well;
+};
+
+export type PintoFeeBurnWellTotalFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeBurnWellTotalFilter>>>;
+  burnCount?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_gte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  burnCount_lt?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_lte?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not?: InputMaybe<Scalars['Int']['input']>;
+  burnCount_not_in?: InputMaybe<Array<Scalars['Int']['input']>>;
+  cumulativeBurned?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  cumulativeBurned_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not?: InputMaybe<Scalars['BigInt']['input']>;
+  cumulativeBurned_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['Bytes']['input']>;
+  id_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  id_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  id_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  id_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  id_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  lastUpdatedBlock?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lastUpdatedBlock_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedBlock_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lastUpdatedTimestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lastUpdatedTimestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lastUpdatedTimestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeBurnWellTotalFilter>>>;
+  well?: InputMaybe<Scalars['String']['input']>;
+  well_?: InputMaybe<WellFilter>;
+  well_contains?: InputMaybe<Scalars['String']['input']>;
+  well_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_gt?: InputMaybe<Scalars['String']['input']>;
+  well_gte?: InputMaybe<Scalars['String']['input']>;
+  well_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_lt?: InputMaybe<Scalars['String']['input']>;
+  well_lte?: InputMaybe<Scalars['String']['input']>;
+  well_not?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains?: InputMaybe<Scalars['String']['input']>;
+  well_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  well_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with?: InputMaybe<Scalars['String']['input']>;
+  well_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum PintoFeeBurnWellTotalOrderBy {
+  burnCount = 'burnCount',
+  cumulativeBurned = 'cumulativeBurned',
+  id = 'id',
+  lastUpdatedBlock = 'lastUpdatedBlock',
+  lastUpdatedTimestamp = 'lastUpdatedTimestamp',
+  well = 'well',
+  well__boredWell = 'well__boredWell',
+  well__convertVolumeUSD = 'well__convertVolumeUSD',
+  well__createdTimestamp = 'well__createdTimestamp',
+  well__cumulativeTradeVolumeUSD = 'well__cumulativeTradeVolumeUSD',
+  well__cumulativeTransferVolumeUSD = 'well__cumulativeTransferVolumeUSD',
+  well__id = 'well__id',
+  well__isBeanstalk = 'well__isBeanstalk',
+  well__lastDailySnapshotDay = 'well__lastDailySnapshotDay',
+  well__lastHourlySnapshotHour = 'well__lastHourlySnapshotHour',
+  well__lastUpdateBlockNumber = 'well__lastUpdateBlockNumber',
+  well__lastUpdateTimestamp = 'well__lastUpdateTimestamp',
+  well__lpTokenSupply = 'well__lpTokenSupply',
+  well__name = 'well__name',
+  well__rollingDailyConvertVolumeUSD = 'well__rollingDailyConvertVolumeUSD',
+  well__rollingDailyTradeVolumeUSD = 'well__rollingDailyTradeVolumeUSD',
+  well__rollingDailyTransferVolumeUSD = 'well__rollingDailyTransferVolumeUSD',
+  well__rollingWeeklyConvertVolumeUSD = 'well__rollingWeeklyConvertVolumeUSD',
+  well__rollingWeeklyTradeVolumeUSD = 'well__rollingWeeklyTradeVolumeUSD',
+  well__rollingWeeklyTransferVolumeUSD = 'well__rollingWeeklyTransferVolumeUSD',
+  well__symbol = 'well__symbol',
+  well__totalLiquidityUSD = 'well__totalLiquidityUSD',
+  well__wellFunctionData = 'well__wellFunctionData'
+}
+
+export type PintoTradingFlowInvalidationRecord = {
+  __typename?: 'PintoTradingFlowInvalidationRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  invalidity: Scalars['BigInt']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  reason: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type PintoTradingFlowInvalidationRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoTradingFlowInvalidationRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  invalidity?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  invalidity_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_not?: InputMaybe<Scalars['BigInt']['input']>;
+  invalidity_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoTradingFlowInvalidationRecordFilter>>>;
+  reason?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  reason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum PintoTradingFlowInvalidationRecordOrderBy {
+  blockNumber = 'blockNumber',
+  id = 'id',
+  invalidity = 'invalidity',
+  logIndex = 'logIndex',
+  reason = 'reason',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
 export type Pump = {
   __typename?: 'Pump';
   /** Pump address */
@@ -1393,6 +2009,18 @@ export type Query = {
   convertCandidates: Array<ConvertCandidate>;
   implementation?: Maybe<Implementation>;
   implementations: Array<Implementation>;
+  pintoCanonicalFeeWell?: Maybe<PintoCanonicalFeeWell>;
+  pintoCanonicalFeeWells: Array<PintoCanonicalFeeWell>;
+  pintoFeeBurnDailySnapshot?: Maybe<PintoFeeBurnDailySnapshot>;
+  pintoFeeBurnDailySnapshots: Array<PintoFeeBurnDailySnapshot>;
+  pintoFeeBurnHourlySnapshot?: Maybe<PintoFeeBurnHourlySnapshot>;
+  pintoFeeBurnHourlySnapshots: Array<PintoFeeBurnHourlySnapshot>;
+  pintoFeeBurnRecord?: Maybe<PintoFeeBurnRecord>;
+  pintoFeeBurnRecords: Array<PintoFeeBurnRecord>;
+  pintoFeeBurnWellTotal?: Maybe<PintoFeeBurnWellTotal>;
+  pintoFeeBurnWellTotals: Array<PintoFeeBurnWellTotal>;
+  pintoTradingFlowInvalidationRecord?: Maybe<PintoTradingFlowInvalidationRecord>;
+  pintoTradingFlowInvalidationRecords: Array<PintoTradingFlowInvalidationRecord>;
   pump?: Maybe<Pump>;
   pumps: Array<Pump>;
   season?: Maybe<Season>;
@@ -1537,6 +2165,114 @@ export type QueryImplementationsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   subgraphError?: SubgraphErrorPolicy;
   where?: InputMaybe<ImplementationFilter>;
+};
+
+
+export type QueryPintoCanonicalFeeWellArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoCanonicalFeeWellsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoCanonicalFeeWellOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoCanonicalFeeWellFilter>;
+};
+
+
+export type QueryPintoFeeBurnDailySnapshotArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeBurnDailySnapshotsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeBurnDailySnapshotOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeBurnDailySnapshotFilter>;
+};
+
+
+export type QueryPintoFeeBurnHourlySnapshotArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeBurnHourlySnapshotsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeBurnHourlySnapshotOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeBurnHourlySnapshotFilter>;
+};
+
+
+export type QueryPintoFeeBurnRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeBurnRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeBurnRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeBurnRecordFilter>;
+};
+
+
+export type QueryPintoFeeBurnWellTotalArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeBurnWellTotalsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeBurnWellTotalOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeBurnWellTotalFilter>;
+};
+
+
+export type QueryPintoTradingFlowInvalidationRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoTradingFlowInvalidationRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoTradingFlowInvalidationRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoTradingFlowInvalidationRecordFilter>;
 };
 
 
