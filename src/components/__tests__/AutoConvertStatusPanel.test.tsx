@@ -111,7 +111,7 @@ function makeSnapshot(overrides: Partial<AutoConvertSnapshot> = {}): AutoConvert
     schedule: {
       referenceSeason: 960,
       referencePriceUsd: 960_000n,
-      durationSeasons: 360n,
+      durationSeasons: 1641n,
       hourlyPriceFactor: 1_002_500_000_000_000_000n,
     },
     limits: {
@@ -279,8 +279,8 @@ describe("AutoConvertStatusPanel", () => {
     expect(container.textContent).toContain("1 day of growth at 4.00 Seeds");
     // The contract's general 16-position limit is larger than the automatic Sunrise batch.
     expect(container.textContent).toContain("Up to 12 positions per Sunrise");
-    expect(container.textContent).toContain("360 Seasons");
-    expect(container.textContent).not.toContain("360s duration");
+    expect(container.textContent).toContain("Target duration of 1,641 Seasons");
+    expect(container.textContent).not.toContain("1641s duration");
     expect(container.textContent).not.toContain("Fee-Free Exit Disabled");
   });
 

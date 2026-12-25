@@ -308,7 +308,8 @@ export default function AutoConvertStatusPanel({ variant = "silo", snapshotOverr
                 </div>
                 {schedule.hourlyPriceFactor > 0n && (
                   <div className="text-xs text-pinto-gray-4">
-                    {schedule.durationSeasons.toString()} {schedule.durationSeasons === 1n ? "Season" : "Seasons"} ·{" "}
+                    Target duration of {schedule.durationSeasons.toLocaleString("en-US")}{" "}
+                    {schedule.durationSeasons === 1n ? "Season" : "Seasons"} ·{" "}
                     {snapshot.pricePolicy.maxStepBps > 0 &&
                     limits.maxPriceImpactBps > 0 &&
                     limits.maxPriceImpactBps < snapshot.pricePolicy.maxStepBps
