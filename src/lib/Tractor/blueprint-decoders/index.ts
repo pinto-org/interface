@@ -3,10 +3,11 @@ import {
   SOW_BLUEPRINT_REFERRAL_V0_SELECTOR,
   SOW_BLUEPRINT_V0_SELECTOR,
 } from "@/constants/address";
-import { SOW_RELEASE_SELECTOR } from "@/utils/tractorSowABI";
+import { SOW_RELEASE_SELECTOR, SOW_TIMESTAMP_REFERRAL_SELECTOR, SOW_TIMESTAMP_SELECTOR } from "@/utils/tractorSowABI";
 import { extractTractorBlueprintCall } from "../requisitions/tractor-requisition";
 import { convertUpBlueprintDecoder } from "./convert-up-decoder";
 import { genericBlueprintDecoder } from "./generic-decoder";
+import { mowPlantHarvestBlueprintDecoder } from "./mow-plant-harvest-decoder";
 import { sowBlueprintDecoder } from "./sow-decoder";
 import { sowBlueprintReferralDecoder } from "./sow-referral-decoder";
 
@@ -18,7 +19,7 @@ export interface BlueprintDecoder {
 }
 
 export interface DecodedBlueprintResult {
-  type: "sow" | "convertUp" | "generic";
+  type: "sow" | "convertUp" | "mowPlantHarvest" | "generic";
   functionName: string;
   params: any;
 }
@@ -26,8 +27,11 @@ export interface DecodedBlueprintResult {
 export const BLUEPRINT_REGISTRY: Record<string, BlueprintDecoder> = {
   [SOW_BLUEPRINT_V0_SELECTOR]: sowBlueprintDecoder,
   [SOW_RELEASE_SELECTOR]: sowBlueprintDecoder,
+  [SOW_TIMESTAMP_SELECTOR]: sowBlueprintDecoder,
   [SOW_BLUEPRINT_REFERRAL_V0_SELECTOR]: sowBlueprintReferralDecoder,
+  [SOW_TIMESTAMP_REFERRAL_SELECTOR]: sowBlueprintReferralDecoder,
   [CONVERT_UP_BLUEPRINT_V0_SELECTOR]: convertUpBlueprintDecoder,
+  [mowPlantHarvestBlueprintDecoder.selector]: mowPlantHarvestBlueprintDecoder,
 } as const;
 
 export function getBlueprintDecoder(selector: string): BlueprintDecoder | null {
