@@ -130,8 +130,17 @@ export function PlowDetails({ requisition, isOpen, onClose, onSuccess }: PlowDet
               <div className="text-sm text-gray-500">Max Stalk per PDV</div>
               <div>{requisition.decodedData.maxGrownStalkPerBdvAsString}</div>
 
-              <div className="text-sm text-gray-500">Run Blocks After Sunrise</div>
-              <div>{requisition.decodedData.runBlocksAfterSunriseAsString}</div>
+              {requisition.decodedData.runSecondsAfterSunrise !== undefined ? (
+                <>
+                  <div className="text-sm text-gray-500">Run Seconds After Sunrise</div>
+                  <div>{requisition.decodedData.runSecondsAfterSunrise.toString()}</div>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm text-gray-500">Run Blocks After Sunrise</div>
+                  <div>{requisition.decodedData.runBlocksAfterSunriseAsString}</div>
+                </>
+              )}
 
               <div className="text-sm text-gray-500">Operator Tip</div>
               <div>{`${requisition.decodedData.operatorParams.operatorTipAmountAsString} PINTO`}</div>

@@ -11,10 +11,10 @@ interface HighlightedCallDataProps {
   blueprintType?: BlueprintType;
 }
 
-function SowBlueprintDisplay({ params }: { params: any }) {
+function SowBlueprintDisplay({ params, functionName }: { params: any; functionName: string }) {
   return (
     <div className="space-y-2">
-      <div className="text-gray-500">Function: sowBlueprintv0</div>
+      <div className="text-gray-500">Function: {functionName}</div>
       <div className="pl-4 space-y-1 text-gray-600">
         <div>sourceTokenIndices: [{params.sowParams.sourceTokenIndices.join(", ")}]</div>
         <div>
@@ -28,7 +28,11 @@ function SowBlueprintDisplay({ params }: { params: any }) {
         <div>minTemp: {params.sowParams.minTemp.toString()}</div>
         <div>maxPodlineLength: {params.sowParams.maxPodlineLength.toString()}</div>
         <div>maxGrownStalkPerBdv: {params.sowParams.maxGrownStalkPerBdv.toString()}</div>
-        <div>runBlocksAfterSunrise: {params.sowParams.runBlocksAfterSunrise.toString()}</div>
+        {params.sowParams.runSecondsAfterSunrise !== undefined ? (
+          <div>runSecondsAfterSunrise: {params.sowParams.runSecondsAfterSunrise.toString()}</div>
+        ) : (
+          <div>runBlocksAfterSunrise: {params.sowParams.runBlocksAfterSunrise.toString()}</div>
+        )}
         <div>
           operatorParams:
           <div className="pl-4">
@@ -67,6 +71,44 @@ function ConvertUpBlueprintDisplay({ params }: { params: any }) {
             <div>operatorTipAmount: {params.opParams.operatorTipAmount.toString()}</div>
             <div>tipAddress: {params.opParams.tipAddress}</div>
             <div>whitelistedOperators: [{params.opParams.whitelistedOperators.join(", ")}]</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MowPlantHarvestBlueprintDisplay({ params }: { params: any }) {
+  const { mowPlantHarvestParams, opParams } = params;
+  return (
+    <div className="space-y-2">
+      <div className="text-gray-500">Function: mowPlantHarvestBlueprint</div>
+      <div className="pl-4 space-y-1 text-gray-600">
+        <div>minMowAmount: {mowPlantHarvestParams.minMowAmount.toString()}</div>
+        <div>minTwaDeltaB: {mowPlantHarvestParams.minTwaDeltaB.toString()}</div>
+        <div>minPlantAmount: {mowPlantHarvestParams.minPlantAmount.toString()}</div>
+        <div>
+          fieldHarvestConfigs:
+          <div className="pl-4">
+            {mowPlantHarvestParams.fieldHarvestConfigs.map((config: any, index: number) => (
+              <div key={index}>
+                fieldId: {config.fieldId.toString()}, minHarvestAmount: {config.minHarvestAmount.toString()}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>sourceTokenIndices: [{mowPlantHarvestParams.sourceTokenIndices.join(", ")}]</div>
+        <div>maxGrownStalkPerBdv: {mowPlantHarvestParams.maxGrownStalkPerBdv.toString()}</div>
+        <div>slippageRatio: {mowPlantHarvestParams.slippageRatio.toString()}</div>
+        <div>
+          operatorParams:
+          <div className="pl-4">
+            <div>operatorTipAmount: {opParams.baseOpParams.operatorTipAmount.toString()}</div>
+            <div>mowTipAmount: {opParams.mowTipAmount.toString()}</div>
+            <div>plantTipAmount: {opParams.plantTipAmount.toString()}</div>
+            <div>harvestTipAmount: {opParams.harvestTipAmount.toString()}</div>
+            <div>tipAddress: {opParams.baseOpParams.tipAddress}</div>
+            <div>whitelistedOperators: [{opParams.baseOpParams.whitelistedOperators.join(", ")}]</div>
           </div>
         </div>
       </div>
@@ -173,9 +215,11 @@ export function HighlightedCallData({
         const displayContent = () => {
           switch (decodedResult.type) {
             case "sow":
-              return <SowBlueprintDisplay params={decodedResult.params} />;
+              return <SowBlueprintDisplay params={decodedResult.params} functionName={decodedResult.functionName} />;
             case "convertUp":
               return <ConvertUpBlueprintDisplay params={decodedResult.params} />;
+            case "mowPlantHarvest":
+              return <MowPlantHarvestBlueprintDisplay params={decodedResult.params} />;
             case "generic":
               return (
                 <GenericParameterDisplay

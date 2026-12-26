@@ -45,7 +45,9 @@ interface TractorAPISowOrderBlueprint {
   minTemp: string;
   maxPodlineLength: string;
   maxGrownStalkPerBdv: string;
-  runBlocksAfterSunrise: string;
+  /** Missing on timestamp orders, which have runSecondsAfterSunrise instead. */
+  runBlocksAfterSunrise?: string;
+  runSecondsAfterSunrise?: string;
   slippageRatio: string;
 }
 

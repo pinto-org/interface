@@ -14,7 +14,12 @@ export const sowBlueprintDecoder: BlueprintDecoder = {
         data: callData as `0x${string}`,
       });
 
-      if ((decoded.functionName === "sowBlueprintv0" || decoded.functionName === "sowBlueprint") && decoded.args[0]) {
+      if (
+        (decoded.functionName === "sowBlueprintv0" ||
+          decoded.functionName === "sowBlueprint" ||
+          decoded.functionName === "sowBlueprintTimestamp") &&
+        decoded.args[0]
+      ) {
         return {
           type: "sow",
           functionName: decoded.functionName,

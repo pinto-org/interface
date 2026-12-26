@@ -12,6 +12,7 @@ import {
   SOW_BLUEPRINT_V0_SELECTOR,
   TRACTOR_HELPERS_ADDRESS,
 } from "@/constants/address";
+import { TIME_TO_BLOCKS } from "@/constants/blocks";
 import { PODS } from "@/constants/internalTokens";
 import { SOW_BLUEPRINT_DEPLOYMENTS } from "@/constants/tractorDeployments";
 import { beanstalkAbi } from "@/generated/contractHooks";
@@ -22,7 +23,14 @@ import { TEMPERATURE_DECIMALS } from "@/state/protocol/field";
 import { sanitizeNumericInputValue } from "@/utils/string";
 import { assertTractorDeploymentReady } from "@/utils/tractorDeployment";
 import { sowOrderProgress } from "@/utils/tractorDisplay";
-import { SOW_RELEASE_SELECTOR, sowCompatibleABI, sowEntryPoint } from "@/utils/tractorSowABI";
+import {
+  SOW_RELEASE_SELECTOR,
+  SOW_TIMESTAMP_REFERRAL_SELECTOR,
+  SOW_TIMESTAMP_SELECTOR,
+  sowCompatibleABI,
+  sowEntryPoint,
+  sowReferralCompatibleABI,
+} from "@/utils/tractorSowABI";
 import { AdvancedPipeCall, FarmFromMode, Token, TokenDepositData } from "@/utils/types";
 import { PublicClient, decodeFunctionData, encodeFunctionData } from "viem";
 import { base } from "viem/chains";
@@ -326,7 +334,7 @@ export function handleDecodeSowReferralBlueprintFromAdvancedPipe(
 
   try {
     const sowDecoded = decodeFunctionData({
-      abi: sowBlueprintReferralV0ABI,
+      abi: sowReferralCompatibleABI,
       data: sowBlueprintData,
     });
 
@@ -365,6 +373,10 @@ export function transformSowRequisitionEvent(params: unknown | null, chainId: nu
     }
 
     const { sowParams: sp, opParams: op } = params;
+    const runBlocksAfterSunrise =
+      sp.runSecondsAfterSunrise !== undefined
+        ? sp.runSecondsAfterSunrise * TIME_TO_BLOCKS.second
+        : sp.runBlocksAfterSunrise;
 
     return {
       sourceTokenIndices: sp.sourceTokenIndices,
@@ -382,8 +394,9 @@ export function transformSowRequisitionEvent(params: unknown | null, chainId: nu
       maxPodlineLengthAsString: TokenValue.fromBlockchain(sp.maxPodlineLength, 6).toHuman(),
       maxGrownStalkPerBdv: sp.maxGrownStalkPerBdv,
       maxGrownStalkPerBdvAsString: TokenValue.fromBlockchain(sp.maxGrownStalkPerBdv, 6).toHuman(),
-      runBlocksAfterSunrise: sp.runBlocksAfterSunrise,
-      runBlocksAfterSunriseAsString: sp.runBlocksAfterSunrise.toString(),
+      runBlocksAfterSunrise,
+      runBlocksAfterSunriseAsString: runBlocksAfterSunrise.toString(),
+      runSecondsAfterSunrise: sp.runSecondsAfterSunrise,
       slippageRatio: sp.slippageRatio,
       slippageRatioAsString: TokenValue.fromBlockchain(sp.slippageRatio, 18).toHuman(),
       operatorParams: {
@@ -421,7 +434,7 @@ export function unwrapSowBlueprintData(
 
 /**
  * Decodes sow data from encoded function call
- * Supports both v0 and referralV0 blueprints
+ * Supports the v0, release and timestamp blueprints, with or without a referral
  */
 export function decodeSowTractorData(
   encodedData: `0x${string}`,
@@ -436,10 +449,14 @@ export function decodeSowTractorData(
       // Check the function selector (first 4 bytes) to determine which ABI to use
       const selector = callData.slice(0, 10) as `0x${string}`;
 
-      if (selector === SOW_BLUEPRINT_REFERRAL_V0_SELECTOR) {
+      if (selector === SOW_BLUEPRINT_REFERRAL_V0_SELECTOR || selector === SOW_TIMESTAMP_REFERRAL_SELECTOR) {
         // Use referral blueprint ABI
         return handleDecodeSowReferralBlueprintFromAdvancedPipe(calls, chainId);
-      } else if (selector === SOW_BLUEPRINT_V0_SELECTOR || selector === SOW_RELEASE_SELECTOR) {
+      } else if (
+        selector === SOW_BLUEPRINT_V0_SELECTOR ||
+        selector === SOW_RELEASE_SELECTOR ||
+        selector === SOW_TIMESTAMP_SELECTOR
+      ) {
         // Use v0 blueprint ABI
         return handleDecodeSowV0BlueprintFromAdvancedPipe(calls, chainId);
       } else {

@@ -19,8 +19,11 @@ export interface SowBlueprintData {
   maxPodlineLengthAsString: string;
   maxGrownStalkPerBdv: bigint;
   maxGrownStalkPerBdvAsString: string;
+  /** Wait after Sunrise in blocks. Converted at the current block time for orders that were signed in seconds. */
   runBlocksAfterSunrise: bigint;
   runBlocksAfterSunriseAsString: string;
+  /** Only set for timestamp orders, which are signed in seconds. */
+  runSecondsAfterSunrise?: bigint;
   slippageRatio: bigint;
   slippageRatioAsString: string;
   operatorParams: {
@@ -44,6 +47,8 @@ export type TractorSowOrderParams = {
     maxPodlineLength: bigint;
     maxGrownStalkPerBdv: bigint;
     runBlocksAfterSunrise: bigint;
+    /** Timestamp orders have this field in place of runBlocksAfterSunrise. */
+    runSecondsAfterSunrise?: bigint;
     slippageRatio: bigint;
   };
   opParams: {

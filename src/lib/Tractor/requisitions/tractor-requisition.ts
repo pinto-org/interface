@@ -1,5 +1,4 @@
 import { TV, TokenValue } from "@/classes/TokenValue";
-import { sowBlueprintReferralV0ABI } from "@/constants/abi/SowBlueprintReferralV0ABI";
 import { convertUpBlueprintV0ABI } from "@/constants/abi/convertUpBlueprintV0ABI";
 import { diamondABI } from "@/constants/abi/diamondABI";
 import { estimateBaseBlockTimestampMs, reconstructBaseBlockTimestampMs } from "@/constants/blocks";
@@ -7,7 +6,7 @@ import { SEEDS, STALK } from "@/constants/internalTokens";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import { getChainConstant } from "@/utils/chain";
 import { stringEq } from "@/utils/string";
-import { sowCompatibleABI } from "@/utils/tractorSowABI";
+import { sowCompatibleABI, sowReferralCompatibleABI } from "@/utils/tractorSowABI";
 import { AdvancedFarmCall, AdvancedPipeCall, MinimumViableBlock } from "@/utils/types";
 import { MayArray } from "@/utils/types.generic";
 import { arrayify } from "@/utils/utils";
@@ -190,7 +189,7 @@ type SelectRequisitionTypeArgs = {
   data: Awaited<ReturnType<typeof fetchTractorEvents>>;
 };
 
-const combinedABI = [...sowCompatibleABI, ...sowBlueprintReferralV0ABI, ...convertUpBlueprintV0ABI] as const;
+const combinedABI = [...sowCompatibleABI, ...sowReferralCompatibleABI, ...convertUpBlueprintV0ABI] as const;
 
 type BaseDecodedTractorRequisition = {
   type: RequisitionType;
@@ -208,6 +207,14 @@ type DecodedConvertUpRequisition = BaseDecodedTractorRequisition & {
 
 type DecodedTractorRequisition = DecodedSowRequisition | DecodedConvertUpRequisition;
 
+// The referral blueprints wrap the params in a referral struct. Extract them for the same transformer.
+const transformSowReferralRequisitionEvent = (args: any, chainId: number) => {
+  if (typeof args === "object" && args !== null && "params" in args) {
+    return transformSowRequisitionEvent(args.params, chainId);
+  }
+  return null;
+};
+
 const blueprintTransformerLookup = {
   sowBlueprint: {
     transformer: transformSowRequisitionEvent,
@@ -217,15 +224,16 @@ const blueprintTransformerLookup = {
     transformer: transformSowRequisitionEvent,
     type: "sowBlueprintv0",
   },
+  sowBlueprintTimestamp: {
+    transformer: transformSowRequisitionEvent,
+    type: "sowBlueprintv0",
+  },
   sowBlueprintReferral: {
-    transformer: (args: any, chainId: number) => {
-      // The referral blueprint wraps the params in a referral struct
-      // Extract the params and pass to the same transformer
-      if (typeof args === "object" && args !== null && "params" in args) {
-        return transformSowRequisitionEvent(args.params, chainId);
-      }
-      return null;
-    },
+    transformer: transformSowReferralRequisitionEvent,
+    type: "sowBlueprintv0",
+  },
+  sowBlueprintTimestampReferral: {
+    transformer: transformSowReferralRequisitionEvent,
     type: "sowBlueprintv0",
   },
   convertUpBlueprint: {
