@@ -4,7 +4,6 @@ import { scaleTemperatureWithMaxTemperature } from "@/state/protocol/field";
 import { getBlockchainNow } from "@/state/protocol/sun";
 import { useTemperature } from "@/state/useFieldData";
 import { useMorning, useSunData, useTimeOffset } from "@/state/useSunData";
-import { DateTime } from "luxon";
 import { useEffect, useMemo, useState } from "react";
 import { normalizeTV } from "./../utils/number";
 
@@ -83,78 +82,27 @@ export function useScaledTemperature(intervalMs: number = 2000): { max: TV; scal
   const timeOffsetMs = useTimeOffset();
   const contractTemperature = useTemperature();
 
-  const [scaledTemp, setScaledTemp] = useState<TV>(normalizeTV(contractTemperature.scaled));
-
-  const isMorning = morning.isMorning;
-  const maxTemperature = contractTemperature.max;
-
-  // Use stable reference for sunrise timestamp (only changes when the actual timestamp value changes)
-  const sunriseTimestampSeconds = useMemo(() => {
-    return season.timestamp?.toSeconds() ?? 0;
-  }, [season.timestamp?.toMillis()]);
-
-  /**
-   * Set the scaled temperature to the normalized value if it is less than 0
-   * Initial value is set to 0, so we need to set it to the normalized value if it is less than 0
-   */
+  const { max, scaled, isLoading } = contractTemperature;
+  const sunrise = season.timestamp?.toSeconds() ?? 0;
+  const calculate = morning.isMorning && sunrise > 0 && !isLoading && !max.lt(0);
+  // Only the clock needs local state. Mirroring the contract value here can
+  // leave the loading sentinel in place after an asynchronous read completes.
+  const [now, setNow] = useState<number>();
   useEffect(() => {
-    if (contractTemperature.scaled.lt(0)) {
-      setScaledTemp(normalizeTV(contractTemperature.scaled));
-    }
-  }, [contractTemperature.scaled]);
-
-  useEffect(() => {
-    // If scaled temperature is already set, don't recalculate
-    if (scaledTemp.lt(0)) {
+    if (!calculate) {
+      setNow(undefined);
       return;
     }
-    // If not morning, use contract scaled temperature
-    if (!isMorning) {
-      setScaledTemp(contractTemperature.scaled);
-      return;
-    }
+    const update = () => setNow(getBlockchainNow(timeOffsetMs).toSeconds());
+    update();
+    const timer = setInterval(update, intervalMs);
+    return () => clearInterval(timer);
+  }, [calculate, intervalMs, timeOffsetMs]);
 
-    // If no sunrise timestamp, can't calculate
-    if (!sunriseTimestampSeconds) {
-      setScaledTemp(contractTemperature.scaled);
-      return;
-    }
-
-    // During morning, calculate scaled temperature at intervals
-    const updateScaledTemperature = () => {
-      // Use blockchain-synchronized time
-      const blockchainNow = getBlockchainNow(timeOffsetMs);
-      const nowSecs = blockchainNow.toSeconds();
-
-      // Calculate seconds elapsed since sunrise
-      const elapsed = nowSecs - sunriseTimestampSeconds;
-
-      // Clamp between 0 and MORNING_AUCTION_DURATION (600 seconds)
-      const clampedElapsed = Math.max(0, Math.min(elapsed, MORNING_AUCTION_DURATION));
-
-      // Calculate scaled temperature using the logarithmic formula
-      const calculated = scaleTemperatureWithMaxTemperature(maxTemperature, clampedElapsed);
-      setScaledTemp(calculated);
-    };
-
-    // Initial calculation
-    updateScaledTemperature();
-
-    // Set up interval for periodic updates
-    const intervalId = setInterval(updateScaledTemperature, intervalMs);
-
-    // Cleanup on unmount or when dependencies change
-    return () => {
-      clearInterval(intervalId);
-    };
-  }, [isMorning, maxTemperature, sunriseTimestampSeconds, contractTemperature.scaled, intervalMs, timeOffsetMs]);
-
-  return useMemo(
-    () => ({
-      max: maxTemperature,
-      scaled: scaledTemp,
-      isLoading: contractTemperature.isLoading,
-    }),
-    [maxTemperature, scaledTemp, contractTemperature.isLoading],
-  );
+  return useMemo(() => {
+    if (!calculate) return { max, scaled: normalizeTV(scaled), isLoading };
+    const elapsed = (now ?? getBlockchainNow(timeOffsetMs).toSeconds()) - sunrise;
+    const clamped = Math.max(0, Math.min(elapsed, MORNING_AUCTION_DURATION));
+    return { max, scaled: scaleTemperatureWithMaxTemperature(max, clamped), isLoading };
+  }, [calculate, max, scaled, isLoading, sunrise, timeOffsetMs, now]);
 }
