@@ -11,7 +11,8 @@ import { useCallback, useMemo } from "react";
 
 const defaultData = {
   germinatingStalk: TV.ZERO,
-  germinatingSeasons: 0,
+  oneSeasonStalk: TV.ZERO,
+  twoSeasonStalk: TV.ZERO,
   totalAmountOut: TV.ZERO,
   toTotalStalk: TV.ZERO,
   toInitialStalk: TV.ZERO,
@@ -135,7 +136,6 @@ export function useSiloConvertResult(
 
 const reduceSummary = (summary: SiloConvertSummary<SiloConvertType>, targetTokenData: SiloTokenData) => {
   const targetRewards = targetTokenData.rewards;
-  const targetStemTip = targetTokenData.stemTip;
 
   return summary.results.reduce<typeof defaultData>(
     (prev, result, i) => {
@@ -147,16 +147,12 @@ const reduceSummary = (summary: SiloConvertSummary<SiloConvertType>, targetToken
         withdrawalAmount = quote.summary.target.withdrawalAmount;
       }
 
-      const resultToStem = result.toStem;
-      const willGerminate = resultToStem.gte(targetStemTip);
-      const germinatingSeasons = willGerminate ? (resultToStem.eq(targetStemTip) ? 2 : 1) : 0;
-
-      const targetDeltaStem = targetStemTip.sub(result.toStem);
-      const grownStalkBigInt = willGerminate ? 0n : targetDeltaStem.toBigInt() * result.toBdv.toBigInt();
-
+      const oneSeasonStalk = result.oneSeasonBdv.reDecimal(STALK.decimals);
+      const twoSeasonStalk = result.twoSeasonBdv.reDecimal(STALK.decimals);
+      const germinating = oneSeasonStalk.add(twoSeasonStalk);
       const toInitialStalk = result.toBdv.reDecimal(STALK.decimals);
-      const toGrownStalk = TV.fromBigInt(grownStalkBigInt, STALK.decimals);
-      const toTotalStalk = toInitialStalk.add(toGrownStalk);
+      const toGrownStalk = result.grownStalk;
+      const toTotalStalk = toInitialStalk.sub(germinating).add(toGrownStalk);
       const toSeed = targetRewards.seeds.mul(result.toBdv);
       const fromBdv = picked.totalBDV;
 
@@ -164,10 +160,11 @@ const reduceSummary = (summary: SiloConvertSummary<SiloConvertType>, targetToken
       const deltaBdv = toBdv.sub(fromBdv);
 
       const struct: typeof defaultData = {
-        germinatingStalk: willGerminate ? prev.germinatingStalk.add(toInitialStalk) : TV.ZERO,
-        germinatingSeasons: willGerminate && !prev.germinatingSeasons ? germinatingSeasons : prev.germinatingSeasons,
+        germinatingStalk: prev.germinatingStalk.add(germinating),
+        oneSeasonStalk: prev.oneSeasonStalk.add(oneSeasonStalk),
+        twoSeasonStalk: prev.twoSeasonStalk.add(twoSeasonStalk),
         totalAmountOut: prev.totalAmountOut.add(result.toAmount),
-        toTotalStalk: willGerminate ? prev.toTotalStalk : prev.toTotalStalk.add(toTotalStalk),
+        toTotalStalk: prev.toTotalStalk.add(toTotalStalk),
         toInitialStalk: prev.toInitialStalk.add(toInitialStalk),
         toGrownStalk: prev.toGrownStalk.add(toGrownStalk),
         toSeed: prev.toSeed.add(toSeed),

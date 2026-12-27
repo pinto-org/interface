@@ -1,6 +1,7 @@
 import { Clipboard } from "@/classes/Clipboard";
 import { ITTLCache, InMemoryTTLCache } from "@/classes/TTLCache";
 import { TV } from "@/classes/TokenValue";
+import { STALK } from "@/constants/internalTokens";
 import { MAIN_TOKEN } from "@/constants/tokens";
 import encoders from "@/encoders";
 import { PriceContractPriceResult } from "@/encoders/ecosystem/price";
@@ -15,6 +16,7 @@ import { Config } from "@wagmi/core";
 import { Address } from "viem";
 import { SiloConvertPriceCache } from "./SiloConvert.cache";
 import { MaxConvertResult, SiloConvertMaxConvertQuoter } from "./SiloConvert.maxConvertQuoter";
+import { type SettledConvertResult, buildConvertPreview, decodeConvertPreview } from "./convertSettlement";
 import { quoteAlternativeRoutes } from "./quoteAlternativeRoutes";
 import { SiloConvertRoute, SiloConvertStrategizer } from "./siloConvert.strategizer";
 import { ConvertStrategyQuote } from "./strategies/core";
@@ -22,7 +24,6 @@ import { SiloConvertType } from "./strategies/core";
 import { DefaultConvertStrategy, SiloConvertLP2MainWithdrawPairStrategy } from "./strategies/implementations";
 import { ConversionQuotationError, SiloConvertError, SimulationError } from "./strategies/validation/SiloConvertErrors";
 import { SiloConvertContext } from "./types";
-import { decodeConvertResults } from "./utils";
 
 /**
  * Architecture notes:
@@ -117,7 +118,7 @@ export type SiloConvertQuoteOptions = {
 export interface SiloConvertSummary<T extends SiloConvertType> {
   route: SiloConvertRoute<T>;
   quotes: ConvertStrategyQuote<T>[];
-  results: ConvertResultStruct<TV>[];
+  results: SettledConvertResult<TV>[];
   workflow: AdvancedFarmWorkflow;
   totalAmountOut: TV;
   reducedResults: Omit<ConvertResultStruct<TV>, "toStem">;
@@ -301,7 +302,7 @@ export class SiloConvert {
         const quotes: ConvertStrategyQuote<SiloConvertType>[] = [];
 
         const crates = this.selectCratesFromRoute(route, farmerDeposits);
-        const decodeIndicies: number[] = [];
+        const convertIndexes: number[] = [];
 
         // Has to be run sequentially.
         for (const [i, strategy] of route.strategies.entries()) {
@@ -322,14 +323,22 @@ export class SiloConvert {
           const { calls, decodeIndex } = strategy.strategy.encodeFromQuote(quote);
           // Add the calls to the advanced farm workflow
           advFarm.add(calls);
-          // Push the decode index to the decode indicies array
-          decodeIndicies.push(len + decodeIndex);
+          // Track the Convert call, skipping any preparatory transfers.
+          convertIndexes.push(len + decodeIndex);
           // Push the quote to the quotes array
           quotes.push(quote);
         }
 
+        const preview = buildConvertPreview(
+          advFarm.getSteps(),
+          convertIndexes,
+          this.context.account,
+          route.target.address,
+        );
+        const simulation = new AdvancedFarmWorkflow(this.context.chainId, this.context.wagmiConfig).add(preview.calls);
         return {
-          decodeIndicies,
+          convertIndexes: preview.indexes,
+          simulation,
           route,
           routeIndex,
           quotes,
@@ -359,7 +368,7 @@ export class SiloConvert {
             })
             .filter((t): t is Token => t !== undefined);
 
-          return route.workflow
+          return route.simulation
             .simulate({
               account: this.context.account,
               after: getPrices ? this.priceCache.constructPriceAdvPipe({ noTokenPrices: true }) : undefined,
@@ -419,7 +428,7 @@ export class SiloConvert {
         decoded = this.decodeRouteAndPriceResults(
           staticCallResult,
           route.route,
-          route.decodeIndicies,
+          route.convertIndexes,
           simulationsRawResults.didSucceedWithPrices,
         );
       } catch (e) {
@@ -473,7 +482,7 @@ export class SiloConvert {
   private decodeRouteAndPriceResults(
     rawResponse: HashString[],
     route: SiloConvertRoute<SiloConvertType>,
-    decodeIndicies: number[],
+    convertIndexes: number[],
     priceCallSuccess: boolean,
   ): Pick<SiloConvertSummary<SiloConvertType>, "results" | "reducedResults" | "postPriceData"> {
     const mainToken = getChainConstant(this.context.chainId, MAIN_TOKEN);
@@ -484,9 +493,7 @@ export class SiloConvert {
       // price result is the last element in the static call result
       const priceResult = !priceCallSuccess ? undefined : staticCallResult.pop();
 
-      const decodeResults = decodeIndicies.map((decodeIdx) => staticCallResult[decodeIdx]);
-
-      const decodedConvertResults = decodeConvertResults(decodeResults, route.convertType);
+      const decodedConvertResults = decodeConvertPreview(staticCallResult, convertIndexes, route.convertType);
 
       const decodedPriceCalls = priceResult ? AdvancedPipeWorkflow.decodeResult(priceResult) : undefined;
       const postPriceData =
@@ -504,7 +511,16 @@ export class SiloConvert {
             const toBdv = TV.fromBigInt(curr.toBdv, mainToken.decimals);
             const toStem = TV.fromBigInt(curr.toStem, mainToken.decimals);
 
-            prev.results.push({ toStem, fromAmount, toAmount, fromBdv, toBdv });
+            prev.results.push({
+              toStem,
+              fromAmount,
+              toAmount,
+              fromBdv,
+              toBdv,
+              oneSeasonBdv: TV.fromBigInt(curr.oneSeasonBdv, mainToken.decimals),
+              twoSeasonBdv: TV.fromBigInt(curr.twoSeasonBdv, mainToken.decimals),
+              grownStalk: TV.fromBigInt(curr.grownStalk, STALK.decimals),
+            });
             prev.reducedResults.fromAmount = prev.reducedResults.fromAmount.add(fromAmount);
             prev.reducedResults.toAmount = prev.reducedResults.toAmount.add(toAmount);
             prev.reducedResults.fromBdv = prev.reducedResults.fromBdv.add(fromBdv);

@@ -207,7 +207,7 @@ function ConvertForm({
   const priceImpactSummary2 =
     exists(routeIndex) && exists(priceImpactSummaires2) ? priceImpactSummaires2[routeIndex] : undefined;
 
-  const amountOut = quote?.[0]?.totalAmountOut ?? TV.ZERO;
+  const amountOut = selectedRoute?.totalAmountOut ?? TV.ZERO;
 
   const depositsMowAmount = deposits?.stalk.grown;
   const targetDepositsMowAmount = targetDeposits?.stalk.grown;
@@ -527,8 +527,8 @@ function ConvertForm({
                 <>
                   <GerminatingStalkWarning
                     enabled={!!renderGerminatingStalkWarning}
-                    germinatingStalk={convertResult.germinatingStalk}
-                    germinatingSeasons={convertResult.germinatingSeasons}
+                    oneSeasonStalk={convertResult.oneSeasonStalk}
+                    twoSeasonStalk={convertResult.twoSeasonStalk}
                   />
                   {siloLabels && (
                     <SiloOutputDisplay
@@ -1114,15 +1114,21 @@ const ConvertWarning = ({
 
 const GerminatingStalkWarning = ({
   enabled,
-  germinatingStalk,
-  germinatingSeasons,
-}: { enabled: boolean; germinatingStalk: TV; germinatingSeasons: number }) => {
+  oneSeasonStalk,
+  twoSeasonStalk,
+}: { enabled: boolean; oneSeasonStalk: TV; twoSeasonStalk: TV }) => {
   if (!enabled) return null;
 
   return (
     <Warning variant="info" className="text-pinto-off-green bg-pinto-off-green-bg border border-pinto-off-green">
-      {formatter.number(germinatingStalk)} Stalk will become germinating and will be available in {germinatingSeasons}{" "}
-      season{germinatingSeasons === 1 ? "" : "s"}.
+      <div>
+        {oneSeasonStalk.gt(0) && (
+          <div>{formatter.number(oneSeasonStalk)} Germinating Stalk will activate in 1 Season.</div>
+        )}
+        {twoSeasonStalk.gt(0) && (
+          <div>{formatter.number(twoSeasonStalk)} Germinating Stalk will activate in 2 Seasons.</div>
+        )}
+      </div>
     </Warning>
   );
 };
