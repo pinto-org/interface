@@ -3,10 +3,8 @@ import sunIcon from "@/assets/protocol/Sun.png";
 import pintoIcon from "@/assets/tokens/PINTO.png";
 import { TokenValue } from "@/classes/TokenValue";
 import Panel from "@/components/ui/Panel";
-import { diamondABI } from "@/constants/abi/diamondABI";
 import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import useIsExtraSmall from "@/hooks/display/useIsExtraSmall";
-import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import useSafeTokenValue from "@/hooks/useSafeTokenValue";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useDiamondEvalulationParameters } from "@/state/useDiamondEvaluationParameters";
@@ -14,6 +12,7 @@ import useFieldSnapshots from "@/state/useFieldSnapshots";
 import { useSeedGauge } from "@/state/useSeedGauge";
 import useSiloSnapshots from "@/state/useSiloSnapshots";
 import { useSunData } from "@/state/useSunData";
+import { useSunriseTemperature } from "@/state/useSunriseTemperature";
 import useSupplySnapshots from "@/state/useSupplySnapshots";
 import { withTracking } from "@/utils/analytics";
 import {
@@ -29,7 +28,6 @@ import { cn, isDev } from "@/utils/utils";
 import clsx from "clsx";
 import React, { HTMLAttributes, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useReadContracts } from "wagmi";
 import { renderAnnouncement } from "../AnnouncementBanner";
 import AutoConvertStatusBadge from "../AutoConvert/AutoConvertStatusBadge";
 import TooltipSimple from "../TooltipSimple";
@@ -100,25 +98,6 @@ export function buildAutoConvertBySeason(
     });
   }
   return bySeason;
-}
-
-function useSunriseTemperature(isOpen: boolean, season: number, sunriseBlock: number) {
-  const address = useProtocolAddress();
-  const blockNumber = Number.isSafeInteger(sunriseBlock) && sunriseBlock > 0 ? BigInt(sunriseBlock) : undefined;
-  const enabled = Boolean(isOpen && address && season > 0 && blockNumber);
-  const { data } = useReadContracts({
-    contracts: [
-      { address, abi: diamondABI, functionName: "time" },
-      { address, abi: diamondABI, functionName: "maxTemperature" },
-    ],
-    blockNumber,
-    allowFailure: false,
-    query: { enabled, retry: false, staleTime: 60_000 },
-  });
-
-  // A new live reading must never be applied to a lagging or mismatched indexed Season.
-  if (!enabled || !data || data[0].current !== season || data[0].sunriseBlock !== blockNumber) return undefined;
-  return { block: sunriseBlock, temperature: TokenValue.fromBigInt(data[1], 6).toNumber() };
 }
 
 interface SeasonsButtonPanel {

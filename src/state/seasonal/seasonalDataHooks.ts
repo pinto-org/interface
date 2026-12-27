@@ -4,6 +4,8 @@ import { PODS, STALK } from "@/constants/internalTokens";
 import { MAIN_TOKEN, PINTO, S_MAIN_TOKEN } from "@/constants/tokens";
 import { SiloHourlySnapshot } from "@/generated/gql/pintostalk/graphql";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
+import { useSunData } from "@/state/useSunData";
+import { useSunriseTemperature } from "@/state/useSunriseTemperature";
 import { useChainConstant } from "@/utils/chain";
 import { Token, UseSeasonalResult } from "@/utils/types";
 import { HashString, MayArray } from "@/utils/types.generic";
@@ -630,7 +632,7 @@ function useSeasonalTemperatureCacheInternal(fromSeason: number, toSeason: numbe
   }));
 }
 
-export function useSeasonalTemperatureCache(fromSeason: number, toSeason: number): UseSeasonalResult {
+export function useSeasonalTemperatureCache(fromSeason: number, toSeason: number) {
   const cacheResult = useSeasonalTemperatureCacheInternal(fromSeason, toSeason);
   const shouldUseSG = useShouldUseSGFallback(cacheResult);
   const sgResult = useSeasonalBeanstalkFieldSG(
@@ -643,7 +645,22 @@ export function useSeasonalTemperatureCache(fromSeason: number, toSeason: number
     }),
     shouldUseSG,
   );
-  return useCacheWithSGFallback(cacheResult, sgResult);
+  const result = useCacheWithSGFallback(cacheResult, sgResult);
+  const { current, sunriseBlock } = useSunData();
+  const latest = result.data?.at(-1);
+  const hasCurrent = toSeason === current && latest?.season === current;
+  const sunrise = useSunriseTemperature(hasCurrent, current, sunriseBlock);
+
+  // Both chart sources are ascending and store percentages as fractions.
+  const data = useMemo(() => {
+    if (!result.data || !latest || sunrise?.temperature === undefined) return result.data;
+    const value = sunrise.temperature / 100;
+    if (value === latest.value) return result.data;
+    return [...result.data.slice(0, -1), { ...latest, value }];
+  }, [result.data, latest, sunrise?.temperature]);
+
+  // SeasonalChart otherwise retains the old display when only the last value changes.
+  return { ...result, data, chartKey: `${latest?.season}:${data?.at(-1)?.value}` };
 }
 
 export function useSeasonalPodIndex(fromSeason: number, toSeason: number): UseSeasonalResult {

@@ -102,6 +102,7 @@ const MaxTempChart = React.memo(({ season }: ISeason) => {
 
   return (
     <SeasonalChart
+      key={tempData.chartKey}
       title="Max Temperature"
       tooltip="The maximum interest rate for Sowing Pinto."
       size="small"
