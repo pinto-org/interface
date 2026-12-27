@@ -20,6 +20,18 @@ let mockSupplyPrices: Record<number, number> = {
   17285: 0.0391,
   17284: 0.0393,
 };
+let mockSunrise: readonly [{ current: number; sunriseBlock: bigint }, bigint] | undefined;
+const mockRead = vi.fn();
+vi.mock("wagmi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("wagmi")>()),
+  useReadContracts: (options: unknown) => {
+    mockRead(options);
+    return { data: mockSunrise };
+  },
+}));
+vi.mock("@/hooks/pinto/useProtocolAddress", () => ({
+  useProtocolAddress: () => "0x0000000000000000000000000000000000000001",
+}));
 let mockRainSeason: number | undefined;
 let mockRewardBeansBySeason: Record<number, number> = {};
 
@@ -28,6 +40,7 @@ vi.mock("@/state/useAutoConvertData", () => ({
 }));
 vi.mock("@/state/useSunData", () => ({
   useSeason: () => 17286,
+  useSunData: () => ({ current: 17286, sunriseBlock: 75_750_100 }),
 }));
 vi.mock("@/state/useFieldSnapshots", () => ({
   default: () => ({
@@ -35,6 +48,7 @@ vi.mock("@/state/useFieldSnapshots", () => ({
       season,
       podRate: TokenValue.fromHuman(10, 18),
       issuedSoil: TokenValue.fromHuman(100, 6),
+      seasonBlock: season === 17286 ? 75_750_100 : 75_732_100,
       temperature: 100,
       deltaTemperature: 0,
     })),
@@ -89,6 +103,8 @@ describe("SeasonsButton AutoConvert column", () => {
       17285: 0.0391,
       17284: 0.0393,
     };
+    mockSunrise = undefined;
+    mockRead.mockClear();
     mockRainSeason = undefined;
     mockRewardBeansBySeason = {};
     container = document.createElement("div");
@@ -99,6 +115,56 @@ describe("SeasonsButton AutoConvert column", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  function renderTemperatures(isOpen = true) {
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen={isOpen} togglePanel={() => {}} />
+        </MemoryRouter>,
+      ),
+    );
+    return Array.from(container.querySelectorAll("tbody tr")).map(
+      (row) => row.querySelector("td:last-child")?.textContent,
+    );
+  }
+
+  it("pins the current Max Temperature to Sunrise even if the indexed rows arrive out of order", () => {
+    mockFieldSeasons = [17285, 17286];
+    mockSunrise = [{ current: 17286, sunriseBlock: 75_750_100n }, 5_213_000_000n];
+    const values = renderTemperatures();
+    expect(values[0]).toContain("100.00%");
+    expect(values[1]).toContain("5,213.00%");
+    expect(mockRead).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blockNumber: 75_750_100n,
+        allowFailure: false,
+        contracts: [
+          expect.objectContaining({ functionName: "time" }),
+          expect.objectContaining({ functionName: "maxTemperature" }),
+        ],
+      }),
+    );
+  });
+
+  it("does not apply a stale Season, wrong block or absent response to the current row", () => {
+    for (const [current, sunriseBlock] of [
+      [17285, 75_750_100n],
+      [17286, 75_732_100n],
+    ] as const) {
+      mockSunrise = [{ current, sunriseBlock }, 5_213_000_000n];
+      expect(renderTemperatures()[0]).toContain("100.00%");
+    }
+    mockSunrise = undefined;
+    expect(renderTemperatures()[0]).toContain("100.00%");
+  });
+
+  it("retains a verified zero and disables the extra read when the panel is closed", () => {
+    mockSunrise = [{ current: 17286, sunriseBlock: 75_750_100n }, 0n];
+    expect(renderTemperatures()[0]).toMatch(/^0[.]00%/);
+    renderTemperatures(false);
+    expect(mockRead.mock.lastCall?.[0].query.enabled).toBe(false);
   });
 
   it("aggregates multi-cycle rows for the same season including USD value and price impact", () => {

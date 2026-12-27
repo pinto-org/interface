@@ -24,6 +24,7 @@ const TemperatureChart = ({ chartWrapperClassName, className }: ITemperatureChar
 
   return (
     <SeasonalChart
+      key={tempData.chartKey}
       title="Max Temperature"
       size="large"
       fillArea

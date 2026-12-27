@@ -11,7 +11,8 @@ import { useDiamondEvalulationParameters } from "@/state/useDiamondEvaluationPar
 import useFieldSnapshots from "@/state/useFieldSnapshots";
 import { useSeedGauge } from "@/state/useSeedGauge";
 import useSiloSnapshots from "@/state/useSiloSnapshots";
-import { useSeason } from "@/state/useSunData";
+import { useSunData } from "@/state/useSunData";
+import { useSunriseTemperature } from "@/state/useSunriseTemperature";
 import useSupplySnapshots from "@/state/useSupplySnapshots";
 import { withTracking } from "@/utils/analytics";
 import {
@@ -100,6 +101,7 @@ export function buildAutoConvertBySeason(
 }
 
 interface SeasonsButtonPanel {
+  sunrise: ReturnType<typeof useSunriseTemperature>;
   season: number;
   fieldSnapshots: ReturnType<typeof useFieldSnapshots>;
   siloSnapshots: ReturnType<typeof useSiloSnapshots>;
@@ -119,6 +121,7 @@ const deriveTextColor = textConfig.methods.color;
 const smTextStyles = clsx(...deriveTextStyles("sm"), deriveTextColor("secondary"));
 
 const PanelContent = ({
+  sunrise,
   season,
   fieldSnapshots,
   siloSnapshots,
@@ -351,6 +354,10 @@ const PanelContent = ({
                           <div className="pinto-sm text-pinto-light text-left">
                             Sown Pinto are burned, reducing the Pinto supply.
                           </div>
+                          <div className="pinto-sm text-pinto-light text-left">
+                            The current Season uses the contract at Sunrise when available. Past values and changes come
+                            from the index.
+                          </div>
                         </div>
                       }
                     />
@@ -360,6 +367,7 @@ const PanelContent = ({
             </TableHeader>
             <TableBody>
               {fieldSnapshots.data?.map((snapshot, i) => {
+                const atSunrise = sunrise && snapshot.season === season && snapshot.seasonBlock === sunrise.block;
                 const supplySnapshot = supplyBySeason.get(snapshot.season);
                 const siloSnapshot = siloBySeason.get(snapshot.season);
                 const mints = siloSnapshot?.deltaBeanMints ?? TokenValue.ZERO;
@@ -577,7 +585,7 @@ const PanelContent = ({
                     <TableCell className="text-right p-0">
                       <div className="flex flex-col items-end gap-y-0.5">
                         <div className="pinto-body leading-tight whitespace-nowrap">
-                          {formatter.pct(snapshot.temperature, {
+                          {formatter.pct(atSunrise ? sunrise.temperature : snapshot.temperature, {
                             minDecimals: 2,
                             maxDecimals: 2,
                           })}
@@ -610,7 +618,8 @@ export interface ISeasonsButton extends HTMLAttributes<HTMLButtonElement> {
 }
 
 export default function SeasonsButton({ isOpen = false, togglePanel, ...props }: ISeasonsButton) {
-  const season = useSeason();
+  const { current: season, sunriseBlock } = useSunData();
+  const sunrise = useSunriseTemperature(isOpen, season, sunriseBlock);
   const fieldSnapshots = useFieldSnapshots();
   const siloSnapshots = useSiloSnapshots();
   const newPintoSupplySnapshots = useSupplySnapshots();
@@ -686,6 +695,7 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
       toggle={handleTogglePanel}
     >
       <PanelContent
+        sunrise={sunrise}
         season={season}
         fieldSnapshots={fieldSnapshots}
         siloSnapshots={siloSnapshots}
