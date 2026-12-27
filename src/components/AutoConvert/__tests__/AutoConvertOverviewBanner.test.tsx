@@ -1,6 +1,6 @@
 import AutoConvertOverviewBanner from "@/components/AutoConvert/AutoConvertOverviewBanner";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StaticRouter } from "react-router-dom/server";
+import { StaticRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 const headline = "AutoConvert is active — targeting $0.0376 next Sunrise";
