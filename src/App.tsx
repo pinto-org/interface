@@ -49,7 +49,7 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <BrowserRouter useTransitions={false}>
       <MobileActionBarProvider>
         <AppLayout>
           <Routes>
