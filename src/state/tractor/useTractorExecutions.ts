@@ -11,6 +11,7 @@ import {
   TractorEventMapping,
   fetchPublisherTractorExecutionEvents,
 } from "@/lib/Tractor";
+import { fetchMowPlantHarvestHistory } from "@/lib/Tractor/events/mow-plant-harvest";
 import { queryKeys } from "@/state/queryKeys";
 import { getChainConstant } from "@/utils/chain";
 import { resolveChainId } from "@/utils/chain";
@@ -65,6 +66,22 @@ export const getLookbackBlocks = (
   }
   return requiredLookback;
 };
+
+// These executions have no Sow or Convert progress. Keep their loading and error states independent.
+export function useMowPlantHarvestHistory(publisher: HashString | undefined, enabled: boolean) {
+  const client = usePublicClient();
+  const chainId = useChainId();
+  const diamond = useProtocolAddress();
+  return useQuery({
+    queryKey: [...queryKeys.tractor.tractorExecutions(publisher), "mowPlantHarvest", chainId, diamond],
+    queryFn: async () => {
+      if (!publisher || !client) throw new Error("Missing publisher or client");
+      return fetchMowPlantHarvestHistory(client, diamond, publisher);
+    },
+    enabled: Boolean(enabled && publisher && client),
+    ...defaultQuerySettingsMedium,
+  });
+}
 
 export default function usePublisherTractorExecutions(
   publisher: HashString | undefined,

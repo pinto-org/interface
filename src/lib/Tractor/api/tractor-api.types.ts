@@ -117,7 +117,8 @@ export interface TractorAPIResponseExecution<Blueprint> {
 }
 
 export interface TractorAPIExecutionOrderInfo {
-  orderType: TractorAPIOrderType;
+  orderType: TractorAPIOrderType | null;
+  blueprintType?: "MOW_PLANT_HARVEST" | null;
   publisher: HashString;
 }
 

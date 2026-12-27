@@ -161,7 +161,7 @@ const getExecutionDedupeKey = (execution: TractorAPIResponseExecution<unknown>):
 
 const fetchTypedExecutions = async (
   baseURL: string,
-  orderType: TractorAPIOrderType,
+  orderType: TractorAPIOrderType | "UNKNOWN",
   options: Omit<TractorAPIExecutionsOptions, "isConvert">,
 ): Promise<TractorAPIExecutionResponse<unknown>> => {
   const results = await paginateTractorApiRequest(
@@ -190,7 +190,7 @@ const fetchTypedExecutions = async (
       if (!prev.totalRecords) prev.totalRecords = curr.totalRecords;
       for (const execution of curr.executions) {
         if (
-          execution.orderInfo?.orderType !== orderType ||
+          execution.orderInfo?.orderType !== (orderType === "UNKNOWN" ? null : orderType) ||
           typeof execution.blueprintHash !== "string" ||
           !execution.blueprintHash ||
           typeof execution.executedTxn !== "string" ||
@@ -287,6 +287,9 @@ const tractorAPIFetchExecutions = async (
 const TractorAPI = {
   getOrders,
   getExecutions: tractorAPIFetchExecutions,
+  // Read-only history uses its own cursor. UNKNOWN includes custom orders as well as Mow, Plant and Harvest.
+  getUntypedExecutions: (publisher: HashString) =>
+    fetchTypedExecutions(getTractorBaseURL(), "UNKNOWN", { publisher: normalizePublisherAddress(publisher) }),
 } as const;
 
 export default TractorAPI;
