@@ -411,22 +411,7 @@ const SoilDemandMultiLineChart = React.memo(
                   return "";
                 }
 
-                const indicesToShowTicks = [0, 300, 600, 900, 1200, 1500, 1799];
-                const tickMap = {
-                  0: "XX:00",
-                  300: "XX:10",
-                  600: "XX:20",
-                  900: "XX:30",
-                  1200: "XX:40",
-                  1500: "XX:50",
-                  1799: "XY:00",
-                };
-
-                if (indicesToShowTicks.includes(index)) {
-                  return tickMap[index];
-                } else {
-                  return "";
-                }
+                return index % 300 === 0 ? String(xValue).slice(0, -3) : "";
               },
             },
           },

@@ -1,10 +1,11 @@
 import { diamondABI } from "@/constants/abi/diamondABI";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 
 export interface UseSowEventDataReturn {
   isFetching: boolean;
+  isError: boolean;
   data: SowEvent[];
 }
 
@@ -29,34 +30,22 @@ export interface SowEvent {
 }
 
 export default function useSowEventData(fromBlock: number, toBlock: number): UseSowEventDataReturn {
-  const [sowEvents, setSowEvents] = useState<SowEvent[]>([]);
-  const [isFetching, setIsFetching] = useState(false);
   const protocolAddress = useProtocolAddress();
   const publicClient = usePublicClient();
-  const getSowEvents = async () => {
-    if (!fromBlock || !toBlock) {
-      setSowEvents([]);
-      setIsFetching(false);
-      return;
-    }
-    setIsFetching(true);
-    const sowEvents = (await publicClient?.getContractEvents({
-      address: protocolAddress,
-      abi: diamondABI,
-      eventName: "Sow",
-      fromBlock: BigInt(fromBlock),
-      toBlock: BigInt(toBlock),
-    })) as SowEvent[];
-    setSowEvents(sowEvents);
-    setIsFetching(false);
-  };
-
-  useEffect(() => {
-    getSowEvents();
-  }, [fromBlock, toBlock]);
-
-  return {
-    isFetching,
-    data: sowEvents,
-  };
+  const { data, isFetching, isError } = useQuery({
+    queryKey: ["sowEvents", publicClient?.chain?.id, protocolAddress, fromBlock, toBlock],
+    enabled: !!publicClient && fromBlock > 0 && toBlock >= fromBlock,
+    staleTime: 60_000,
+    queryFn: async () => {
+      if (!publicClient) throw new Error("Missing Base client");
+      return (await publicClient.getContractEvents({
+        address: protocolAddress,
+        abi: diamondABI,
+        eventName: "Sow",
+        fromBlock: BigInt(fromBlock),
+        toBlock: BigInt(toBlock),
+      })) as SowEvent[];
+    },
+  });
+  return { isFetching, isError, data: data ?? [] };
 }

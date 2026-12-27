@@ -20,6 +20,7 @@ let mockSupplyPrices: Record<number, number> = {
   17285: 0.0391,
   17284: 0.0393,
 };
+let mockRainSeason: number | undefined;
 let mockRewardBeansBySeason: Record<number, number> = {};
 
 vi.mock("@/state/useAutoConvertData", () => ({
@@ -53,6 +54,7 @@ vi.mock("@/state/useSupplySnapshots", () => ({
     data: mockFieldSeasons.map((season) => ({
       season,
       price: mockSupplyPrices[season],
+      raining: season === mockRainSeason,
       rewardBeans: TokenValue.fromHuman(mockRewardBeansBySeason[season] ?? 0, 6),
       floodSiloBeans: TokenValue.ZERO,
       floodFieldBeans: TokenValue.ZERO,
@@ -87,6 +89,7 @@ describe("SeasonsButton AutoConvert column", () => {
       17285: 0.0391,
       17284: 0.0393,
     };
+    mockRainSeason = undefined;
     mockRewardBeansBySeason = {};
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -202,6 +205,20 @@ describe("SeasonsButton AutoConvert column", () => {
     expect(headers).toContain("Pinto Price");
     expect(headers).toContain("New Pinto");
     expect(container.textContent).toContain("500");
+  });
+
+  it("shows the recorded Rain flag even when no rewards were shipped and the Pod Rate exceeds 5%", () => {
+    mockRainSeason = 17285;
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    const rows = Array.from(container.querySelectorAll("tr")).filter((row) => row.textContent?.includes("(Rain)"));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain("17285");
   });
 
   it("formats season prices and signed delta percentages cleanly", () => {
