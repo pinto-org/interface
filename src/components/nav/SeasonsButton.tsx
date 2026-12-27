@@ -166,11 +166,10 @@ const PanelContent = ({
     }[] = [];
 
     if (!getEvaluationParametersWithSeason) {
-      return ratios;
+      return new Map<number, (typeof ratios)[number]>();
     }
 
     const orderedSnapshots = [...siloSnapshots.data].reverse();
-    const orderedFieldSnapshots = [...fieldSnapshots.data].reverse();
 
     orderedSnapshots.forEach((snapshot, i) => {
       const seasonalParams = getEvaluationParametersWithSeason(snapshot.season);
@@ -178,8 +177,7 @@ const PanelContent = ({
       const _min = TokenValue.fromBigInt(seasonalParams.minBeanMaxLpGpPerBdvRatio, 18);
       const _minRain = TokenValue.fromBigInt(seasonalParams.rainingMinBeanMaxLpGpPerBdvRatio, 18);
 
-      const twaDeltaPBeans = supplyBySeason.get(snapshot.season)?.rewardBeans ?? TokenValue.ZERO;
-      const isRaining = twaDeltaPBeans.gt(0) && orderedFieldSnapshots[i]?.podRate.lt(5);
+      const isRaining = supplyBySeason.get(snapshot.season)?.raining;
 
       const min = isRaining && snapshot.season >= 175 ? _minRain : _min;
 
@@ -212,8 +210,8 @@ const PanelContent = ({
       }
     });
 
-    return [...ratios].reverse();
-  }, [siloSnapshots.data, supplyBySeason, fieldSnapshots.data]);
+    return new Map(orderedSnapshots.map((snapshot, i) => [snapshot.season, ratios[i]]));
+  }, [siloSnapshots.data, supplyBySeason, getEvaluationParametersWithSeason]);
 
   const optionalColumnCount = (hasNewSupply ? 1 : 0) + (hasFloodOrRain ? 1 : 0) + (hasAutoConvert ? 1 : 0);
   const tableMinWidthClass =
@@ -362,8 +360,8 @@ const PanelContent = ({
             </TableHeader>
             <TableBody>
               {fieldSnapshots.data?.map((snapshot, i) => {
-                const supplySnapshot = supplyBySeason.get(snapshot.season) ?? supplySnapshots.data[i];
-                const siloSnapshot = siloBySeason.get(snapshot.season) ?? siloSnapshots.data[i];
+                const supplySnapshot = supplyBySeason.get(snapshot.season);
+                const siloSnapshot = siloBySeason.get(snapshot.season);
                 const mints = siloSnapshot?.deltaBeanMints ?? TokenValue.ZERO;
                 const totalMint =
                   supplySnapshot?.rewardBeans.add(supplySnapshot.floodSiloBeans.add(supplySnapshot.floodFieldBeans)) ??
@@ -371,7 +369,7 @@ const PanelContent = ({
 
                 const floodBeans =
                   supplySnapshot?.floodSiloBeans.add(supplySnapshot.floodFieldBeans) ?? TokenValue.ZERO;
-                const twaDeltaPBeans = supplySnapshot?.rewardBeans ?? TokenValue.ZERO;
+                const rewardBeans = supplySnapshot?.rewardBeans ?? TokenValue.ZERO;
 
                 const seasonPrice = getSeasonPrice(snapshot.season);
                 const prevSeasonPrice = getSeasonPrice(snapshot.season - 1);
@@ -414,17 +412,13 @@ const PanelContent = ({
                             />
                           </div>
                         ) : (
-                          twaDeltaPBeans.gt(0) &&
-                          snapshot.podRate.lt(5) && (
+                          supplySnapshot?.raining && (
                             <div className="pinto-xs text-pinto-green-4 flex flex-row gap-x-1">
                               (Rain)
                               <TooltipSimple
                                 variant="green"
                                 content={
-                                  <div className="pinto-sm">
-                                    At the beginning of a Season where TWAΔP {">"} 0 and Pod Rate {"<"} 3%, it is
-                                    Raining.
-                                  </div>
+                                  <div className="pinto-sm">Pinto recorded Rain at the start of this Season.</div>
                                 }
                               />
                             </div>
@@ -483,7 +477,7 @@ const PanelContent = ({
                               </div>
                               <div className="pinto-xs text-pinto-green-4 flex flex-row items-center gap-x-1">
                                 <IconImage size={3} src={pintoIcon} />
-                                {formatter.noDec(twaDeltaPBeans)}: TWAΔP
+                                {formatter.noDec(rewardBeans)}: Rewards
                               </div>
                             </div>
                           </div>
@@ -496,10 +490,10 @@ const PanelContent = ({
                     <TableCell className="text-black font-[400] text-right p-0">
                       <div className="flex flex-col items-end gap-y-0.5">
                         <div className="pinto-body leading-tight whitespace-nowrap">
-                          {formatter.pct(cropRatios?.[i]?.ratio, { minDecimals: 2, maxDecimals: 2 })}
+                          {formatter.pct(cropRatios.get(snapshot.season)?.ratio, { minDecimals: 2, maxDecimals: 2 })}
                         </div>
                         <div className="pinto-sm leading-tight text-pinto-light whitespace-nowrap">
-                          {`(${formatter.pct(cropRatios?.[i]?.delta, {
+                          {`(${formatter.pct(cropRatios.get(snapshot.season)?.delta, {
                             showPositiveSign: true,
                             showPlusOnZero: true,
                             minDecimals: 2,
@@ -632,16 +626,16 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
 
   const hasNewSupply = useMemo(
     () =>
-      fieldSnapshots.data.some((snapshot, i) => {
-        const supply = supplyBySeason.get(snapshot.season) ?? newPintoSupplySnapshots.data[i];
-        const silo = siloBySeason.get(snapshot.season) ?? siloSnapshots.data[i];
+      fieldSnapshots.data.some((snapshot) => {
+        const supply = supplyBySeason.get(snapshot.season);
+        const silo = siloBySeason.get(snapshot.season);
         const totalMint = supply
           ? supply.rewardBeans.add(supply.floodSiloBeans).add(supply.floodFieldBeans)
           : TokenValue.ZERO;
         const mints = silo?.deltaBeanMints ?? TokenValue.ZERO;
         return totalMint.gt(0) || mints.gt(0);
       }),
-    [fieldSnapshots.data, supplyBySeason, newPintoSupplySnapshots.data, siloBySeason, siloSnapshots.data],
+    [fieldSnapshots.data, supplyBySeason, siloBySeason],
   );
 
   const hasFloodOrRain = !!newPintoSupplySnapshots.data.find(

@@ -78,10 +78,11 @@ describe("useSeasonsData podRate calculation", () => {
   it("derives podRate from unharvestablePods / bean supply when beanData is enabled", () => {
     beanFixtures.rows = [
       {
-        season: { season: 17028, timestamp: "1793415657" },
         beanHourlySnapshot: {
+          season: { season: 17028, timestamp: "1793415657" },
           crosses: 10,
-          supply: "10781410132222",
+          supplyInPegLP: "1234000000",
+          supply: "9081410132222",
           marketCap: "10781410",
           l2sr: 0.5,
           instPrice: "1",
@@ -91,9 +92,10 @@ describe("useSeasonsData podRate calculation", () => {
         },
       },
       {
-        season: { season: 17027, timestamp: "1793412057" },
         beanHourlySnapshot: {
+          season: { season: 17027, timestamp: "1793412057" },
           crosses: 10,
+          supplyInPegLP: "1234000000",
           supply: "10781410132222",
           marketCap: "10781410",
           l2sr: 0.5,
@@ -105,6 +107,8 @@ describe("useSeasonsData podRate calculation", () => {
       },
     ];
 
+    // The token index can return a different ordering from Pintostalk.
+    beanFixtures.rows.reverse();
     let result: ReturnType<typeof useSeasonsData> | undefined;
     function Probe() {
       result = useSeasonsData(17028, 17028, {
@@ -123,6 +127,7 @@ describe("useSeasonsData podRate calculation", () => {
     expect(result?.data).toHaveLength(1);
     const row = result?.data[0];
     const expected = (Number(stalkData.fieldHourlySnapshots[1].unharvestablePods) / 10_781_410_132_222) * 100;
+    expect(row?.supplyInPegLP.toNumber()).toBe(1234);
     expect(row?.podRate.toNumber()).toBeCloseTo(expected, 4);
   });
 });

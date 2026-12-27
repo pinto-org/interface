@@ -3,7 +3,6 @@ import IconImage from "@/components/ui/IconImage";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { SEASON_TABLE_PAGE_SIZE, seasonColumns } from "@/pages/explorer/SeasonsExplorer";
 import { SeasonsTableData } from "@/state/useSeasonsData";
-import useSowEventData, { SowEvent } from "@/state/useSowEventData";
 import { trulyTheBestTimeFormat } from "@/utils/format";
 import { calculateCropScales, caseIdToDescriptiveText, convertDeltaDemandToPercentage } from "@/utils/season";
 import { DateTime } from "luxon";
@@ -70,12 +69,6 @@ export const SeasonsTable = ({ seasonsData, page, hiddenFields, hideColumn }: Se
     }
   }, [blockQuery.data]);
 
-  // Go back an additional 2000 blocks to make sure we pull events for the season preceding the final index
-  // in the table. ex: seasons 1000-900 are shown, pull sow events for 899 to be able to show soil demand chart for 900
-  const minBlock = Math.max(displaySeasonsData[displaySeasonsData.length - 1]?.sunriseBlock - 2000, 0);
-  const maxBlock = Math.min(displaySeasonsData[0]?.sunriseBlock + 2000, currentBlockNumber);
-  const sowEvents = useSowEventData(minBlock, maxBlock);
-
   useEffect(() => {
     window.addEventListener("resize", calculateHeight);
     return () => {
@@ -94,26 +87,6 @@ export const SeasonsTable = ({ seasonsData, page, hiddenFields, hideColumn }: Se
     const cropRatio = data.cropRatio;
     const deltaCropScalar = (data.deltaBeanToMaxLpGpPerBdvRatio / 1e18).toFixed(1);
     const priceDescriptiveText = caseIdToDescriptiveText(data.caseId, "price");
-    const filteredSowEvents = sowEvents.data.reduce(
-      (acc, event) => {
-        //next season or current block events
-        if (
-          event.blockNumber >= BigInt(data.sunriseBlock) &&
-          event.blockNumber <= BigInt(seasonsData[seasonsIndexOffset - 1]?.sunriseBlock || currentBlockNumber)
-        ) {
-          acc[data.season].push(event);
-        }
-        //previous season
-        if (
-          event.blockNumber <= BigInt(data?.sunriseBlock) &&
-          event.blockNumber >= BigInt(seasonsData[seasonsIndexOffset + 1]?.sunriseBlock)
-        ) {
-          acc[seasonsData[seasonsIndexOffset + 1].season].push(event);
-        }
-        return acc;
-      },
-      { [data.season]: [], [seasonsData[seasonsIndexOffset + 1]?.season]: [] } as Record<number, SowEvent[]>,
-    );
     return (
       <TableRow key={data.season} style={style} noHoverMute>
         <SeasonsTableCell
@@ -185,12 +158,12 @@ export const SeasonsTable = ({ seasonsData, page, hiddenFields, hideColumn }: Se
           value={caseIdToDescriptiveText(seasonsData[seasonsIndexOffset + 1]?.caseId, "soil_demand")}
           hiddenFields={hiddenFields}
           hoverContent={
-            data.season > 3 && (
+            data.season > 3 &&
+            seasonsData[seasonsIndexOffset + 1]?.season === data.season - 1 && (
               <SoilDemandChart
                 currentSeason={data}
                 previousSeason={seasonsData[seasonsIndexOffset + 1]}
-                nextBlock={seasonsData[seasonsIndexOffset - 1]?.sunriseBlock || currentBlockNumber}
-                filteredSowEvents={filteredSowEvents}
+                nextBlock={seasonsData[seasonsIndexOffset - 1]?.sunriseBlock || currentBlockNumber + 1}
               />
             )
           }

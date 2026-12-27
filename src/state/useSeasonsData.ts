@@ -13,6 +13,7 @@ import {
   Season as BeanstalkSeason,
 } from "@/generated/gql/pintostalk/graphql";
 import { PaginationSettings, paginateMultiQuerySubgraph, paginateSubgraph } from "@/utils/paginateSubgraph";
+import { indexTokenSeasons, soilElapsedMs } from "@/utils/seasonHistory";
 import { Duration } from "luxon";
 import { useCallback, useMemo } from "react";
 import { useChainId } from "wagmi";
@@ -381,8 +382,9 @@ export default function useSeasonsData(
     ) {
       return [];
     }
-    const stalkResults = useStalkQuery?.data || { fieldHourlySnapshots: [], siloHourlySnapshots: [], stalkSeasons: [] };
+    const stalkResults = useStalkQuery?.data || { fieldHourlySnapshots: [], siloHourlySnapshots: [], seasons: [] };
     const beanResults = useBeanQuery?.data || ([] as any);
+    const tokenSeasons = indexTokenSeasons(beanResults as BeanAdvancedChartQuery["seasons"]);
     const basinResults = useBasinQuery?.data || ([] as any);
     const {
       [APYWindow.MONTHLY]: apy30d,
@@ -413,6 +415,7 @@ export default function useSeasonsData(
     for (let idx = 0; idx < maxLength; ++idx) {
       const allData: Partial<SeasonsTableData> = {};
       const countSubgraphSeasons = stalkResults.seasons.length;
+      if (beanstalkData && beanData && idx + syncOffset >= countSubgraphSeasons) continue;
 
       // Subgraph data optionally has a +1 season offset applied to the datapoints, such that
       // the result indicates the value at the start rather than end of the season.
@@ -422,7 +425,12 @@ export default function useSeasonsData(
         const currStalkSeasons = stalkResults.seasons[idx + syncOffset];
         const currGaugeInfoSnapshots = stalkResults.gaugesInfoHourlySnapshots[idx + syncOffset];
         const timeSown = currFieldHourlySnapshots.blocksToSoldOutSoil
-          ? Duration.fromMillis(currFieldHourlySnapshots.blocksToSoldOutSoil * 2 * 1000).toFormat("mm:ss")
+          ? Duration.fromMillis(
+              soilElapsedMs(
+                Number(currStalkSeasons.sunriseBlock),
+                Number(currFieldHourlySnapshots.blocksToSoldOutSoil),
+              ),
+            ).toFormat("mm:ss")
           : "-";
 
         allData.caseId = Number(currFieldHourlySnapshots.caseId || 0);
@@ -506,29 +514,32 @@ export default function useSeasonsData(
         }
       }
 
-      if (beanData && idx + syncOffset < countSubgraphSeasons) {
-        const beanHourly = beanResults[idx + syncOffset].beanHourlySnapshot;
-        allData.crosses = beanHourly.crosses;
-        allData.supply = TokenValue.fromBlockchain(beanHourly.supply, tokenData.mainToken.decimals);
-        allData.supplyInPegLP = TokenValue.fromBlockchain(beanHourly.supply, tokenData.mainToken.decimals);
-        // Derive Pod Rate from unharvestablePods / bean subgraph supply since pintostalk season.beans drifted.
+      if (beanData) {
+        // Pintostalk can omit an entire Season. Array positions then differ for every older row.
+        const season = beanstalkData ? allData.season : beanResults[idx]?.beanHourlySnapshot?.season?.season;
+        if (season == null) continue;
+        if (beanstalkData && Number(stalkResults.seasons[idx + syncOffset].season) !== Number(season) - syncOffset) {
+          continue;
+        }
+        const current = tokenSeasons.get(Number(season));
+        const snapshot = tokenSeasons.get(Number(season) - syncOffset);
+        if (!snapshot || !current) continue;
+        allData.crosses = snapshot.crosses;
+        allData.supply = TokenValue.fromBlockchain(snapshot.supply, tokenData.mainToken.decimals);
+        allData.supplyInPegLP = TokenValue.fromBlockchain(snapshot.supplyInPegLP, tokenData.mainToken.decimals);
         if (allData.unharvestablePods && allData.supply.gt(0)) {
           allData.podRate = allData.unharvestablePods.div(allData.supply, 18).mul(100);
         }
 
-        // No sync offset needed for some of these
-        const beanHourlyNoSync = beanResults[idx].beanHourlySnapshot;
-        allData.marketCap = Number(beanHourlyNoSync.marketCap);
-        allData.l2sr = TokenValue.fromHuman(beanHourlyNoSync.l2sr * 100, 2);
-        allData.instPrice = TokenValue.fromHuman(beanHourlyNoSync.instPrice, tokenData.mainToken.decimals);
-        allData.instDeltaB = TokenValue.fromHuman(beanHourlyNoSync.instDeltaB, tokenData.mainToken.decimals);
-        allData.twaDeltaB = TokenValue.fromHuman(beanHourlyNoSync.twaDeltaB, 2);
-        allData.twaPrice = TokenValue.fromHuman(beanHourlyNoSync.twaPrice, 4);
-
+        allData.marketCap = Number(current.marketCap);
+        allData.l2sr = TokenValue.fromHuman(current.l2sr * 100, 2);
+        allData.instPrice = TokenValue.fromHuman(current.instPrice, tokenData.mainToken.decimals);
+        allData.instDeltaB = TokenValue.fromHuman(current.instDeltaB, tokenData.mainToken.decimals);
+        allData.twaDeltaB = TokenValue.fromHuman(current.twaDeltaB, 2);
+        allData.twaPrice = TokenValue.fromHuman(current.twaPrice, 4);
         if (!allData.season) {
-          const season = beanResults[idx].season;
-          allData.season = season.season;
-          allData.timestamp = Number(season.timestamp || 0);
+          allData.season = current.season.season;
+          allData.timestamp = Number(current.season.timestamp || 0);
         }
       }
 

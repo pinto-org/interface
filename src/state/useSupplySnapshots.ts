@@ -12,6 +12,7 @@ const LOCAL_FORK_CHAIN_IDS = new Set([1337, 31337, 41337]);
 interface SeasonalSupplyWithPriceQuery {
   seasons: Array<{
     season: number;
+    raining: boolean;
     price?: string | null;
     deltaBeans?: string | null;
     rewardBeans?: string | null;
@@ -25,6 +26,7 @@ const SUPPLY_SNAPSHOTS_QUERY = gql`
   query SeasonalNewPintoSnapshotsWithPrice($first: Int!) {
     seasons(first: $first, orderBy: season, orderDirection: desc) {
       season
+      raining
       price
       deltaBeans
       rewardBeans
@@ -39,6 +41,7 @@ const SUPPLY_SNAPSHOTS_FORK_QUERY = gql`
   query SeasonalNewPintoSnapshotsFork($first: Int!, $season: Int!) {
     seasons(first: $first, orderBy: season, orderDirection: desc, where: { season_lte: $season }) {
       season
+      raining
       price
       deltaBeans
       rewardBeans
@@ -51,6 +54,7 @@ const SUPPLY_SNAPSHOTS_FORK_QUERY = gql`
 
 export interface SupplySnapshot {
   season: number;
+  raining: boolean;
   price?: number;
   rewardBeans: TokenValue;
   floodSiloBeans: TokenValue;
@@ -90,6 +94,7 @@ export default function useSupplySnapshots() {
         const parsedPrice = supplySnapshot.price != null ? Number(supplySnapshot.price) : Number.NaN;
         const _supplySnapshot: SupplySnapshot = {
           season: supplySnapshot.season,
+          raining: supplySnapshot.raining,
           price: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : undefined,
           rewardBeans: TokenValue.fromBlockchain(supplySnapshot.rewardBeans || 0n, tokenData.mainToken.decimals),
           floodSiloBeans: TokenValue.fromBlockchain(supplySnapshot.floodSiloBeans || 0n, tokenData.mainToken.decimals),
