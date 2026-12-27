@@ -68,7 +68,15 @@ describe("current Field Temperature", () => {
     expect(render()).toBe("0");
   });
 
-  it("keeps the Morning curve, then stops the timer and follows the contract", () => {
+  it("does not substitute the maximum before the auction has elapsed", () => {
+    timestamp = DateTime.now().minus({ seconds: 599 });
+    reading = { max, scaled: TV.fromHuman(5212.5, 6), isLoading: false };
+    expect(render()).toBe("5212.5");
+    timestamp = DateTime.now().plus({ seconds: 2 });
+    expect(render()).toBe("5212.5");
+  });
+
+  it("uses the maximum when Morning ends even if the last contract sample is still from Sunrise", () => {
     morning = true;
     timestamp = DateTime.now();
     expect(render()).toBe("loading");
@@ -77,8 +85,8 @@ describe("current Field Temperature", () => {
     act(() => vi.advanceTimersByTime(4000));
     expect(Number(container.textContent)).toBeGreaterThan(52.13);
     expect(Number(container.textContent)).toBeLessThan(5213);
+    act(() => vi.advanceTimersByTime(596_000));
     morning = false;
-    reading = { max, scaled: max, isLoading: false };
     expect(render()).toBe("5213");
     expect(vi.getTimerCount()).toBe(0);
   });

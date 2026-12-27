@@ -74,7 +74,7 @@ export function useContinuousMorningTime(): number {
  * @returns {{ max: TV, scaled: TV, isLoading: boolean }} Object containing max and scaled temperatures with loading state
  *
  * During morning: Calculates scaled temperature based on elapsed time using the logarithmic formula
- * Outside morning: Returns the current temperature from contract state
+ * After the Morning Auction: The contract maximum applies, even if the scaled read predates the boundary.
  */
 export function useScaledTemperature(intervalMs: number = 2000): { max: TV; scaled: TV; isLoading: boolean } {
   const morning = useMorning();
@@ -100,7 +100,16 @@ export function useScaledTemperature(intervalMs: number = 2000): { max: TV; scal
   }, [calculate, intervalMs, timeOffsetMs]);
 
   return useMemo(() => {
-    if (!calculate) return { max, scaled: normalizeTV(scaled), isLoading };
+    if (!calculate) {
+      // The stored temperature() sample may still be from the first seconds of Morning.
+      // Match the contract's inclusive cutoff without requiring a read at exactly that second.
+      const ended =
+        !isLoading &&
+        !max.lt(0) &&
+        sunrise > 0 &&
+        getBlockchainNow(timeOffsetMs).toSeconds() - sunrise >= MORNING_AUCTION_DURATION;
+      return { max, scaled: ended ? max : normalizeTV(scaled), isLoading };
+    }
     const elapsed = (now ?? getBlockchainNow(timeOffsetMs).toSeconds()) - sunrise;
     const clamped = Math.max(0, Math.min(elapsed, MORNING_AUCTION_DURATION));
     return { max, scaled: scaleTemperatureWithMaxTemperature(max, clamped), isLoading };
