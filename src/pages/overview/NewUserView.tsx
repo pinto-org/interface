@@ -11,6 +11,7 @@ import { PODS, SEEDS, STALK } from "@/constants/internalTokens";
 import { PINTO } from "@/constants/tokens";
 import useIsTablet from "@/hooks/display/useIsTablet";
 import useFarmerStatus from "@/hooks/useFarmerStatus";
+import { apySeasonLabel } from "@/state/siloYields";
 import { usePodLine, useTemperature, useTotalSoil } from "@/state/useFieldData";
 import { usePriceQuery } from "@/state/usePriceData";
 import { SiloTokenYield, useAverageBDVWeightedSiloAPYs } from "@/state/useSiloAPYs";
@@ -306,7 +307,8 @@ const SiloInfo = ({ containerRef, avgSiloYields }: SiloInfoProps) => {
   const ref = useRef<HTMLDivElement>(null);
   useSetComponentPosition(ref, "silo-info", containerRef);
   const selected = useAtomValue(selectedAtom);
-  const season = useSeason();
+  const currentSeason = useSeason();
+  const season = avgSiloYields?.season ?? currentSeason;
   const price = usePriceQuery();
   const isTablet = useIsTablet();
 
@@ -375,7 +377,12 @@ const SiloInfo = ({ containerRef, avgSiloYields }: SiloInfoProps) => {
         <div className="pinto-sm text-pinto-light">
           Stalk entitles the holder to yield. Seed grows Stalk every hour.
         </div>
-        <InlineStats title="Variable APY:" stats={stats} mode={"apy"} styleAsRow={!has24h} />
+        <div className="flex flex-col gap-1">
+          <InlineStats title="Variable APY:" stats={stats} mode={"apy"} styleAsRow={!has24h} />
+          {avgSiloYields && (
+            <span className="pinto-sm text-pinto-light">{apySeasonLabel(avgSiloYields.season, currentSeason)}</span>
+          )}
+        </div>
         <Button asChild size="xxl" rounded="full" width="full">
           <Link
             to={`/silo`}

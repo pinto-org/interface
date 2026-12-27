@@ -9,6 +9,7 @@ import InlineStats from "@/components/InlineStats";
 import TooltipSimple from "@/components/TooltipSimple";
 import { Button } from "@/components/ui/Button";
 import IconImage from "@/components/ui/IconImage";
+import { apySeasonLabel } from "@/state/siloYields";
 import { SiloTokenYield } from "@/state/useSiloAPYs";
 import { useSeason } from "@/state/useSunData";
 import { formatter } from "@/utils/format";
@@ -122,7 +123,8 @@ export const SiloTokenPageSubHeader = ({
   isMobile,
   hideAPYs = false,
 }: SiloTokenPageSubHeaderProps) => {
-  const season = useSeason();
+  const currentSeason = useSeason();
+  const season = apys?.season ?? currentSeason;
   const stalkRewards = siloTokenData?.rewards.stalk;
   const seedRewards = siloTokenData?.rewards.seeds;
 
@@ -185,6 +187,9 @@ export const SiloTokenPageSubHeader = ({
               className={`pinto-sm-light text-pinto-green-4 text-left sm:text-right ${stats[0].notApplicable ? "opacity-50" : ""}`}
             >
               Variable APY
+              {apys?.season && (
+                <span className="block pinto-xs text-pinto-light">{apySeasonLabel(apys.season, currentSeason)}</span>
+              )}
             </div>
             <InlineStats variant={isMobile ? "sm-alt" : "sm"} mode={"apy"} stats={stats} />
           </div>

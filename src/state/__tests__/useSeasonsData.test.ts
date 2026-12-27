@@ -60,6 +60,22 @@ beforeEach(() => {
   api.prices = {};
 });
 
+it("distinguishes zero Soil at Sunrise from a missing exhaustion block", () => {
+  const snapshots = stalkData.fieldHourlySnapshots;
+  const previous = snapshots.map((row) => row.blocksToSoldOutSoil);
+  try {
+    expect(readSeasons().data[0].blocksToSoldOutSoil).toBe("-");
+    for (const row of snapshots) Object.assign(row, { blocksToSoldOutSoil: 0 });
+    expect(readSeasons().data[0].blocksToSoldOutSoil).toBe("00:00");
+    for (const row of snapshots) Object.assign(row, { blocksToSoldOutSoil: "30" });
+    expect(readSeasons().data[0].blocksToSoldOutSoil).toBe("01:00");
+  } finally {
+    snapshots.forEach((row, i) => {
+      row.blocksToSoldOutSoil = previous[i];
+    });
+  }
+});
+
 describe("All explorer during a Pinto API outage", () => {
   it("does not report errors for disabled API sources on the Seasons page", () => {
     const result = readSeasons({ apyData: false, tractorData: false, inflowData: false });

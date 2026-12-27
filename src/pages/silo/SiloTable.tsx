@@ -15,6 +15,7 @@ import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import { PINTO } from "@/constants/tokens";
 import { useDenomination } from "@/hooks/useAppSettings";
 import useFarmerActions from "@/hooks/useFarmerActions";
+import { apySeasonLabel } from "@/state/siloYields";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
 import { useFarmerBalances } from "@/state/useFarmerBalances";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
@@ -45,6 +46,7 @@ function SiloTable({ hovering }: { hovering: boolean }) {
   const priceData = usePriceData();
   const farmerActions = useFarmerActions();
   const { data: apys } = useSiloTableAPYs();
+  const apySeason = apySeasonLabel(apys?.[getTokenIndex(mainToken)]?.season, useSeason());
   const { data: autoConvert } = useAutoConvertData();
 
   const autoConvertWellMap = useMemo(() => {
@@ -125,7 +127,12 @@ function SiloTable({ hovering }: { hovering: boolean }) {
               Token
             </TableHead>
             <TableHead className="text-black font-[400] text-[1rem] w-[35%] min-[1600px]:w-[40%] hidden sm:table-cell">
-              <APYHeader hide24h={hideFlags.hide24hEma} hide7d={hideFlags.hide7dEma} hide30d={hideFlags.hide30dEma} />
+              <APYHeader
+                seasonLabel={apySeason}
+                hide24h={hideFlags.hide24hEma}
+                hide7d={hideFlags.hide7dEma}
+                hide30d={hideFlags.hide30dEma}
+              />
             </TableHead>
             <TableHead className="text-black font-[400] text-right text-[1rem] w-[10%] min-[1600px]:whitespace-nowrap hidden sm:table-cell">
               Total Value Deposited
@@ -135,7 +142,12 @@ function SiloTable({ hovering }: { hovering: boolean }) {
               My Deposits
             </TableHead>
             <TableHead className="text-black text-right font-[400] text-[1rem] w-[40%] pl-1 pr-2 py-2.5 sm:hidden">
-              <APYHeader hide24h={hideFlags.hide24hEma} hide7d={hideFlags.hide7dEma} hide30d={hideFlags.hide30dEma} />
+              <APYHeader
+                seasonLabel={apySeason}
+                hide24h={hideFlags.hide24hEma}
+                hide7d={hideFlags.hide7dEma}
+                hide30d={hideFlags.hide30dEma}
+              />
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -362,42 +374,39 @@ export default SiloTable;
 type ExtendSiloTokenYield = EMAWindows<{
   apy: number | undefined;
   notApplicable: boolean;
-}>;
+}> & { season?: number };
 
 const useSiloTableAPYs = () => {
-  const season = useSeason();
+  const selectAPYs = useCallback((data: SiloYieldsByToken): AddressLookup<ExtendSiloTokenYield> => {
+    const map: AddressLookup<ExtendSiloTokenYield> = {};
 
-  const selectAPYs = useCallback(
-    (data: SiloYieldsByToken): AddressLookup<ExtendSiloTokenYield> => {
-      const map: AddressLookup<ExtendSiloTokenYield> = {};
+    const entries = Object.entries(data);
 
-      const entries = Object.entries(data);
+    for (const [token, apys] of entries) {
+      const season = apys.season ?? 0;
+      map[token] = {
+        season,
+        ema24: {
+          notApplicable: season <= 24,
+          apy: apys.ema24,
+        },
+        ema168: {
+          notApplicable: season <= 168,
+          apy: apys.ema168,
+        },
+        ema720: {
+          notApplicable: season <= 720,
+          apy: apys.ema720,
+        },
+        ema2160: {
+          notApplicable: false,
+          apy: apys.ema2160,
+        },
+      };
+    }
 
-      for (const [token, apys] of entries) {
-        map[token] = {
-          ema24: {
-            notApplicable: season <= 24,
-            apy: apys.ema24,
-          },
-          ema168: {
-            notApplicable: season <= 168,
-            apy: apys.ema168,
-          },
-          ema720: {
-            notApplicable: season <= 720,
-            apy: apys.ema720,
-          },
-          ema2160: {
-            notApplicable: false,
-            apy: apys.ema2160,
-          },
-        };
-      }
-
-      return map;
-    },
-    [season],
-  );
+    return map;
+  }, []);
 
   return useSiloYieldsByToken<AddressLookup<ExtendSiloTokenYield>>({
     select: selectAPYs,
@@ -551,10 +560,18 @@ export const TotalDepositedValue = ({
 
 const SeparatorVertical = () => <Separator orientation="vertical" className="bg-pinto-green-4/30 w-[1px] h-4" />;
 
-const APYHeader = ({ hide24h, hide7d, hide30d }: { hide24h: boolean; hide7d: boolean; hide30d: boolean }) => {
+const APYHeader = ({
+  hide24h,
+  hide7d,
+  hide30d,
+  seasonLabel,
+}: { hide24h: boolean; hide7d: boolean; hide30d: boolean; seasonLabel: string }) => {
   return (
     <InlineCenterSpan className="gap-2 flex-col sm:flex-row">
-      <span className="place-self-start self-center">Reward</span>
+      <span className="place-self-start self-center">
+        Reward
+        {seasonLabel && <span className="block pinto-xs text-pinto-light">{seasonLabel}</span>}
+      </span>
       <TooltipSimple content={<APYTooltip />}>
         <span className="flex flex-row gap-2 items-center rounded-full bg-pinto-green-1 px-2 py-1">
           <span className="pinto-xs text-pinto-green-4 items-center leading-none hidden sm:inline-flex">

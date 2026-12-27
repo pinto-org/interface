@@ -258,7 +258,7 @@ const CultivationTempChart = React.memo(({ season }: ISeason) => {
   return (
     <SeasonalChart
       title="Cultivation Temperature"
-      tooltip="The Max Temperature when Soil is selling out and demand for Soil is increasing."
+      tooltip="The Max Temperature when Soil was sold out or mostly sold out and demand for Soil was steady or increasing."
       size="small"
       activeTab={cultivationTempTab}
       onChangeTab={setCultivationTempTab}

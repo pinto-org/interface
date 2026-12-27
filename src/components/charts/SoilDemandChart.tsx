@@ -77,26 +77,20 @@ export const SoilDemandChart = ({ currentSeason, nextBlock, previousSeason }: So
       <div className="flex flex-col">
         <span className="text-base">Demand for Soil</span>
         <span className="text-xl">{descriptiveText}</span>
-        {currentSeason.blocksToSoldOutSoil === "-" ? (
-          <span className="text-base mt-4 text-pinto-gray-4">
-            Amount of Soil Sown in {currentSeason.season}: {currentSeason.deltaSownBeans.toNumber().toFixed(2)}
+        {[currentSeason, previousSeason].map((row, i) => (
+          <span
+            key={row.season}
+            className={i === 0 ? "text-base mt-4 text-pinto-gray-4" : "text-base text-pinto-gray-4"}
+          >
+            {row.blocksToSoldOutSoil === "-"
+              ? `Amount of Soil Sown in Season ${row.season}: ${row.deltaSownBeans.toNumber().toFixed(2)}`
+              : `Time to zero Soil in Season ${row.season}: ${row.blocksToSoldOutSoil} after Sunrise (mm:ss)`}
           </span>
-        ) : (
-          <span className="text-base mt-4 text-pinto-gray-4">
-            Soil - {currentSeason.issuedSoil.toNumber().toFixed(2)} Sown in Season {currentSeason.season}: XX:
-            {currentSeason.blocksToSoldOutSoil}
-          </span>
-        )}
-        {previousSeason.blocksToSoldOutSoil === "-" ? (
-          <span className="text-base text-pinto-gray-4">
-            Amount of Soil Sown in {previousSeason.season}: {previousSeason.deltaSownBeans.toNumber().toFixed(2)}
-          </span>
-        ) : (
-          <span className="text-base text-pinto-gray-4">
-            Soil - {previousSeason.issuedSoil.toNumber().toFixed(2)} Sown in Season {previousSeason.season}: XX:
-            {previousSeason.blocksToSoldOutSoil}
-          </span>
-        )}
+        ))}
+        <span className="mt-2 text-sm text-pinto-gray-4">
+          Time to zero Soil tracks when a Sow uses the last Soil. The protocol considers Soil sold out when the
+          remaining Soil is at or below the lesser of 50 Soil and 10% of the initial Soil.
+        </span>
       </div>
     </div>
   );
