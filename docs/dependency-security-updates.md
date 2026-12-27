@@ -1,11 +1,60 @@
-# Dependency security maintenance — 2026-10-30
+# Dependency security maintenance
+
+## Update of 2026-12-26
+
+This round closes most of the advisories that were published or left open after the
+update of 2026-10-30 described below. Where the two disagree, this section is current.
+
+| `yarn npm audit --all --recursive`, severity | Before | After |
+| --- | ---: | ---: |
+| Critical | 2 | 0 |
+| High | 35 | 2 |
+| Moderate | 17 | 3 |
+| Low | 3 | 0 |
+
+**Code that is part of the website.** Only two packages in the production bundle change:
+
+- React Router 6.30.6 to 7.18.8. Version 6 has no fixed release. `BrowserRouter` is given
+  `useTransitions={false}`, which keeps the way version 6 applied navigation updates.
+  All links and `navigate` calls in the app are absolute, so the new handling of relative
+  links below a `/*` route does not affect them. A link whose target starts with a slash
+  and a backslash is now refused instead of leading to another site.
+- semver 7.6.3 to 7.8.6, used by a helper package of the wallet libraries.
+
+wagmi, viem, ConnectKit, Privy and WalletConnect stay at the same versions.
+
+**Resolutions that were added or changed.** None of these packages is in the bundle:
+
+| Resolution | Reason |
+| --- | --- |
+| `node-gyp` 13.2.0 | Uses tar 8, the only fixed line, and no longer needs `http-cache-semantics`. It asks for Node 22.22.2 or newer, but it only runs when a package has no prebuilt binary; on Linux x64, which CI uses, all of them have one. |
+| `cross-spawn` 7.1.2, `vite` 6.4.6, `ws` 8.23 | Fixed releases within the same major version. |
+| `es-toolkit` 1.53.2 | WalletConnect pins two older versions but does not import them. |
+| `@walletconnect/utils/query-string` 9.5.1 | Brings the fixed `decode-uri-component`. WalletConnect lists query-string but does not import it. |
+| `@metamask/sdk` 0.33.1 | The advisory is about a release of `debug` that this lockfile never selected. The app does not use the MetaMask SDK connector. |
+| `@reown/appkit/semver` | Replaces an exact pin on 7.7.2. |
+| `external-editor/tmp` 0.2.7 | Only used by interactive prompts of the GraphQL code generator. |
+| `@graphql-tools/utils` 12.1.0 | Used by the GraphQL code generator. The generated files are unchanged. |
+
+**What is left, and why:**
+
+- [zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5): fixed only in version 4, while the
+  forms of this app and the wallet libraries use version 3. The app uses it to check what
+  the user types into a form.
+- [uuid](https://github.com/advisories/GHSA-w5hq-g745-h8pq): fixed only in version 11. The bundle
+  contains `v4()` only; the advisory is about `v3()`, `v5()` and `v6()`.
+- [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4) (two advisories): used by
+  graphql-config during code generation, with patterns from this repository only.
+- [parse5](https://github.com/advisories/GHSA-wp8c-jm64-5g84): used by jsdom in the tests.
+
+## Update of 2026-10-30
 
 This update addresses registry advisories in the interface's browser, build, test,
 and code-generation dependencies. It is not an exhaustive application or protocol
 security audit. Source review of dependency consumers did not establish a working
 production exploit; that does not make the remaining advisory matches harmless.
 
-## Audit result
+### Audit result
 
 Run with the checked-in Yarn release:
 
@@ -25,7 +74,7 @@ Counts are Yarn advisory/version matches with numeric advisory IDs; deprecation
 notices are excluded. They include development dependencies and are not counts of
 independently confirmed application vulnerabilities. Registry results can change.
 
-## Included updates
+### Included updates
 
 - Vite 6.4.5, Vitest 4.1.12, and React plugin 4.7.0 replace vulnerable build/test
   versions. Vitest uses the same patched Vite 6 release through a scoped resolution.
@@ -54,7 +103,7 @@ major versions throughout the tree:
 Revisit these resolutions when upgrading the parent packages; remove them when
 normal upstream ranges resolve to supported patched versions.
 
-## Recommended follow-up upgrades
+### Recommended follow-up upgrades
 
 1. **Wallet dependencies:** upgrade Privy, wagmi/connectors, WalletConnect/Reown,
    and their compatible viem/ox versions together. Current candidates include
@@ -85,7 +134,7 @@ The resulting lockfile selects debug 4.3.6, 4.4.1, and 4.4.3, not 4.4.2. Those
 package-level matches alone are not evidence that this checkout contains the
 malicious release. Keep the wallet-stack upgrade on the follow-up list.
 
-## Validation and limits
+### Validation and limits
 
 - Immutable Yarn installation, all 108 tests, and the production build pass.
 - A minimal offline GraphQL schema/query generates successfully. Live generation

@@ -127,7 +127,7 @@ jobs:
         run: yarn install
 
       - name: Run Claude PR Review & Fix
-        uses: anthropics/claude-code-action@v1.0.29
+        uses: anthropics/claude-code-action@v1.0.74
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
