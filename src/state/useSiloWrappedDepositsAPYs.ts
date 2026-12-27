@@ -32,7 +32,7 @@ const toEMAs = (data: BeanstalkSeasonalWrappedDepositErc20Query["wrappedDepositE
 
 type SiloWrappedDepositsAPYsResult = {
   delta24h: Partial<EMAWindows<number>>;
-  current: Partial<EMAWindows<number>>;
+  current: Partial<EMAWindows<number>> & { season: number };
 };
 
 const transformAPYs = (
@@ -55,7 +55,7 @@ const transformAPYs = (
   };
 
   return {
-    current,
+    current: { ...current, season: data[data.length - 1].season },
     delta24h,
   };
 };

@@ -287,7 +287,7 @@ const createFieldCharts = (mainToken: Token): ChartSetupBase[] => [
     name: "Cultivation Factor",
     tooltipTitle: "Cultivation Factor",
     tooltipHoverText:
-      "The Cultivation Factor scales the amount of Soil issuance every Season. This factor fluctuates every Season based on whether all Soil was sold out in the prior Season.",
+      "The Cultivation Factor scales Soil issuance below peg. It adjusts based on demand for Soil and whether Soil was sold out, mostly sold out or neither in the prior Season.",
     shortDescription: "The Cultivation Factor scales the amount of Soil issuance every Season.",
     icon: podIcon,
     timeScaleKey: "timestamp",

@@ -7,6 +7,7 @@ import { ConstrainedUseQueryArgs, Token } from "@/utils/types";
 import { AddressLookup } from "@/utils/types.generic";
 import { QueryKey, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { fetchSiloYields, siloYieldQueryKey } from "./siloYields";
 import { useTotalDepositedBdvPerTokenQuery } from "./useSiloData";
 import { useSeason } from "./useSunData";
 import useTokenData, { useWhitelistedTokens } from "./useTokenData";
@@ -32,10 +33,12 @@ export type EMAWindows<T> = {
 /**
  * Yields for a single token, across different EMA windows.
  */
-export interface SiloTokenYield extends EMAWindows<number> {}
+export interface SiloTokenYield extends EMAWindows<number> {
+  season: number;
+}
 
 /**
- * API response from /silo/yields
+ * API response from /silo/yield
  */
 export interface SiloYieldsAPIResponse {
   ema: {
@@ -53,66 +56,21 @@ export interface SiloYieldsAPIResponse {
   };
 }
 
-const normalizeYields = (yields: SiloYieldsAPIResponse["yields"][EmaWindow]) => {
-  // we use lowercase addresses as a token index, so we need to normalize them in case they're not
-  const entries = Object.entries(yields).map(([key, value]) => [key.toLowerCase(), value]);
-  return Object.fromEntries(entries) as SiloYieldsAPIResponse["yields"][EmaWindow];
-};
-
 export function useSiloYieldsQuery<TSelect = SiloYieldsAPIResponse>(
   arg?: ConstrainedUseQueryArgs<SiloYieldsAPIResponse, TSelect>,
 ) {
+  const season = useSeason();
   return useQuery<SiloYieldsAPIResponse, Error, TSelect, QueryKey>({
-    queryKey: ["api", "silo", "yields"],
-    queryFn: async () => {
-      // First fetch with standard windows
-      const res = await fetch(`${API_SERVICES.pinto}/silo/yield`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          emaWindows: [24, 168, 720],
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-
-      const result = await res.json();
-
-      result.yields[24] = normalizeYields(result.yields[24]);
-      result.yields[168] = normalizeYields(result.yields[168]);
-      result.yields[720] = normalizeYields(result.yields[720]);
-
-      // Check if 720 APY is 0 for all tokens, if so fetch 2160
-      const has720Data = Object.values(result.yields[720] || {}).some((tokenYield: any) => tokenYield?.bean > 0);
-
-      if (!has720Data) {
-        // Fetch 2160 window data
-        const res2160 = await fetch(`${API_SERVICES.pinto}/silo/yield`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            emaWindows: [2160],
-          }),
-        });
-
-        if (res2160.ok) {
-          const result2160 = await res2160.json();
-          result.yields[2160] = normalizeYields(result2160.yields[2160]);
-          result.ema[2160] = result2160.ema[2160];
-        }
-      }
-
-      return result;
-    },
+    queryKey: siloYieldQueryKey(season),
+    queryFn: ({ signal }) => fetchSiloYields(`${API_SERVICES.pinto}/silo/yield`, signal),
     ...defaultQuerySettings,
+    refetchInterval: ({ state }) =>
+      state.data && state.data.season < season ? 60_000 : defaultQuerySettings.refetchInterval,
     retry(failureCount, _error) {
       return failureCount < 2;
     },
     ...(arg || {}),
-    enabled: !!API_SERVICES.pinto,
+    enabled: !!API_SERVICES.pinto && (arg?.enabled ?? true),
   });
 }
 
@@ -133,9 +91,10 @@ export function useSiloYieldsByToken<T = SiloYieldsByToken>(args?: {
         const ema24 = data.yields[24]?.[tokenIndex]?.bean ?? 0;
         const ema168 = data.yields[168]?.[tokenIndex]?.bean ?? 0;
         const ema720 = data.yields[720]?.[tokenIndex]?.bean ?? 0;
-        const ema2160 = data.yields[2160]?.[tokenIndex]?.bean ?? 0;
+        const ema2160 = data.yields[2160]?.[tokenIndex]?.bean;
 
         const obj = {
+          season: data.season,
           ema24,
           ema168,
           ema720,
@@ -161,6 +120,7 @@ export const useSiloTokenAPYs = (token: Token | string | undefined) => {
   const selectSiloYields = useCallback(
     (data: SiloYieldsAPIResponse) => {
       const apys: Partial<SiloTokenYield> = {
+        season: data.season,
         ema24: undefined,
         ema168: undefined,
         ema720: undefined,
@@ -228,6 +188,7 @@ export const useAverageBDVWeightedSiloAPYs = () => {
     }
 
     return {
+      season: apyResponse.season,
       ema24: totalWeightedYield24 / totalDepositedBDV.toNumber(),
       ema168: totalWeightedYield168 / totalDepositedBDV.toNumber(),
       ema720: totalWeightedYield720 / totalDepositedBDV.toNumber(),

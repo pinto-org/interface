@@ -5,7 +5,6 @@ import { subgraphs } from "@/constants/subgraph";
 import { beanstalkAbi } from "@/generated/contractHooks";
 import { SiloYieldsDocument } from "@/generated/gql/pintostalk/graphql";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
-import { stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
 import { SiloTokenData, Token } from "@/utils/types";
 import { Lookup } from "@/utils/types.generic";
@@ -17,6 +16,8 @@ import { useMemo } from "react";
 import { useCallback } from "react";
 import { MulticallResponse, Omit } from "viem";
 import { useChainId, useReadContract, useReadContracts } from "wagmi";
+import { findTokenYield } from "./siloYields";
+import { useSeason } from "./useSunData";
 import useTokenData, { useWhitelistedTokens } from "./useTokenData";
 
 const settings = {
@@ -222,8 +223,9 @@ export function useSiloData() {
   const comboSiloData = useComboSiloDataQuery();
   const { whitelistedTokens, deWhitelistedTokens, mayBeWhitelistedTokens } = useTokenData();
 
+  const season = useSeason();
   const { data: yields } = useQuery({
-    queryKey: ["siloYields", { chainId: chainId }],
+    queryKey: ["siloYields", { chainId, season }],
     queryFn: () => request(subgraphs[chainId].beanstalk, SiloYieldsDocument),
     ...settings.query,
   });
@@ -238,8 +240,7 @@ export function useSiloData() {
     const wl = [...(whitelistedTokensData ?? []), ...(deWhitelistedTokensData ?? [])];
 
     for (const [token, wlTokenData] of wl) {
-      const index = yields?.siloYields[0]?.tokenAPYS?.findIndex((apys) => stringEq(apys?.token, token?.address));
-      const yieldData = index ? yields?.siloYields[0]?.tokenAPYS?.[index] : undefined;
+      const yieldData = findTokenYield(yields?.siloYields[0], token.address);
 
       data.set(token, {
         ...wlTokenData,

@@ -424,17 +424,18 @@ export default function useSeasonsData(
         const currSiloHourlySnapshots = stalkResults.siloHourlySnapshots[idx + syncOffset];
         const currStalkSeasons = stalkResults.seasons[idx + syncOffset];
         const currGaugeInfoSnapshots = stalkResults.gaugesInfoHourlySnapshots[idx + syncOffset];
-        const timeSown = currFieldHourlySnapshots.blocksToSoldOutSoil
-          ? Duration.fromMillis(
-              soilElapsedMs(
-                Number(currStalkSeasons.sunriseBlock),
-                Number(currFieldHourlySnapshots.blocksToSoldOutSoil),
-              ),
-            ).toFormat("mm:ss")
-          : "-";
+        const timeSown =
+          currFieldHourlySnapshots.blocksToSoldOutSoil != null
+            ? Duration.fromMillis(
+                soilElapsedMs(
+                  Number(currStalkSeasons.sunriseBlock),
+                  Number(currFieldHourlySnapshots.blocksToSoldOutSoil),
+                ),
+              ).toFormat("mm:ss")
+            : "-";
 
         allData.caseId = Number(currFieldHourlySnapshots.caseId || 0);
-        allData.blocksToSoldOutSoil = timeSown ?? "0";
+        allData.blocksToSoldOutSoil = timeSown;
         allData.issuedSoil = TokenValue.fromBlockchain(
           currFieldHourlySnapshots.issuedSoil,
           tokenData.mainToken.decimals,
