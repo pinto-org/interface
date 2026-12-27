@@ -418,9 +418,7 @@ const PanelContent = ({
                               <TooltipSimple
                                 variant="green"
                                 content={
-                                  <div className="pinto-sm">
-                                    Pinto recorded Rain at the start of this Season.
-                                  </div>
+                                  <div className="pinto-sm">Pinto recorded Rain at the start of this Season.</div>
                                 }
                               />
                             </div>

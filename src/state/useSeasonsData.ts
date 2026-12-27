@@ -426,7 +426,10 @@ export default function useSeasonsData(
         const currGaugeInfoSnapshots = stalkResults.gaugesInfoHourlySnapshots[idx + syncOffset];
         const timeSown = currFieldHourlySnapshots.blocksToSoldOutSoil
           ? Duration.fromMillis(
-              soilElapsedMs(Number(currStalkSeasons.sunriseBlock), Number(currFieldHourlySnapshots.blocksToSoldOutSoil)),
+              soilElapsedMs(
+                Number(currStalkSeasons.sunriseBlock),
+                Number(currFieldHourlySnapshots.blocksToSoldOutSoil),
+              ),
             ).toFormat("mm:ss")
           : "-";
 

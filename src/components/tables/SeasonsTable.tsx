@@ -158,7 +158,8 @@ export const SeasonsTable = ({ seasonsData, page, hiddenFields, hideColumn }: Se
           value={caseIdToDescriptiveText(seasonsData[seasonsIndexOffset + 1]?.caseId, "soil_demand")}
           hiddenFields={hiddenFields}
           hoverContent={
-            data.season > 3 && seasonsData[seasonsIndexOffset + 1]?.season === data.season - 1 && (
+            data.season > 3 &&
+            seasonsData[seasonsIndexOffset + 1]?.season === data.season - 1 && (
               <SoilDemandChart
                 currentSeason={data}
                 previousSeason={seasonsData[seasonsIndexOffset + 1]}
