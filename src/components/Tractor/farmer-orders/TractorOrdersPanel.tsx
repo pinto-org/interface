@@ -14,7 +14,7 @@ import {
   usePendingOrderModifications,
 } from "@/state/tractor/pendingOrderModifications";
 import { useTractorConvertUpOrderbook } from "@/state/tractor/useTractorConvertUpOrders";
-import usePublisherTractorExecutions from "@/state/tractor/useTractorExecutions";
+import usePublisherTractorExecutions, { useMowPlantHarvestHistory } from "@/state/tractor/useTractorExecutions";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
 import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
 import { tryExtractErrorMessage } from "@/utils/error";
@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { useAccount } from "wagmi";
 import ModifyConvertUpOrderDialog from "../ModifyConvertUpOrderDialog";
 import ModifyTractorOrderDialog from "../ModifySowOrderDialog";
+import { MowPlantHarvestHistory } from "../executions/MowPlantHarvestHistory";
 import FarmerTractorConvertUpOrderCard from "./FarmerTractorConvertUpOrderCard";
 import FarmerTractorSowOrderCard from "./FarmerTractorSowOrderCard";
 import {
@@ -143,6 +144,9 @@ function TractorOrdersPanelGeneric({
 
   // Fetch executions for the farmer's orders
   const { data: executions, ...executionsQuery } = usePublisherTractorExecutions(address, !!address);
+
+  const showHistory = orderTypes.length > 1;
+  const history = useMowPlantHarvestHistory(address, showHistory);
 
   // Direct hook composition - call both hooks always
   const { data: sowOrders, ...sowOrdersQuery } = useTractorSowOrderbook({
@@ -524,7 +528,7 @@ function TractorOrdersPanelGeneric({
   }
 
   let bodyContent: React.ReactNode;
-  if (loading) {
+  if (loading || (showHistory && !unifiedOrders.length && history.isLoading)) {
     bodyContent = (
       <EmptyContainer>
         <div className="pinto-body-light text-pinto-light">Loading Tractor Orders...</div>
@@ -541,7 +545,10 @@ function TractorOrdersPanelGeneric({
       </EmptyContainer>
     );
   } else if (!unifiedOrders.length) {
-    bodyContent = <EmptyTable type="tractor" onTractorClick={onCreateOrder} />;
+    bodyContent =
+      showHistory && history.data?.executions.length ? null : (
+        <EmptyTable type="tractor" onTractorClick={onCreateOrder} />
+      );
   } else {
     bodyContent = (
       <div className="flex flex-col gap-4 w-full">
@@ -631,6 +638,12 @@ function TractorOrdersPanelGeneric({
   return (
     <>
       {bodyContent}
+      {showHistory && (
+        <MowPlantHarvestHistory
+          executions={history.data?.executions ?? []}
+          incomplete={history.isError || !!history.data?.incomplete}
+        />
+      )}
 
       {/* Review Dialog */}
       {selectedOrder && (selectedOrder.requisition as any).decodedData && (

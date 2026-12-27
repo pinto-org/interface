@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
+import { TractorMixedOrdersPanel, TractorSowOrdersPanel } from "@/components/Tractor/farmer-orders/TractorOrdersPanel";
 import { diamondABI } from "@/constants/abi/diamondABI";
 import {
   reserveOrderModification,
@@ -133,6 +133,12 @@ vi.mock("@/hooks/useTransaction", () => ({
 }));
 
 vi.mock("@/state/tractor/useTractorExecutions", () => ({
+  useMowPlantHarvestHistory: () => ({
+    data: {
+      executions: [{ blueprintHash: NEW_HASH, transactionHash: OLD_HASH, nonce: "1", blockNumber: 74_700_000 }],
+      incomplete: false,
+    },
+  }),
   default: () => ({
     data: [],
     isLoading: false,
@@ -240,6 +246,22 @@ const renderPanel = () =>
   });
 
 describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
+  test("shows read-only Mow, Plant and Harvest history only in the combined Overview panel", () => {
+    renderPanel();
+    expect(container.textContent).not.toContain("Mow, Plant and Harvest");
+    panelFixture.sowOrders = [];
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <TractorMixedOrdersPanel orderTypes={["sow", "convertUp"]} />
+        </QueryClientProvider>,
+      );
+    });
+    expect(container.textContent).toContain("Mow, Plant and Harvest");
+    expect(container.querySelector("a")?.href).toBe(`https://basescan.org/tx/${OLD_HASH}`);
+    expect(container.querySelector("button")).toBeNull();
+  });
+
   test("keeps Modify dialog mounted across background loading refreshes", () => {
     renderPanel();
 
