@@ -58,14 +58,22 @@ const publication = (data: Hex) => ({
   args: { requisition: { blueprintHash, blueprint: { ...blueprint, data } } },
 });
 
-function fixture(executions: unknown[], logs: unknown[], published: unknown[], totalRecords = executions.length) {
+function fixture(
+  executions: unknown[],
+  logs: unknown[],
+  published: unknown[],
+  totalRecords = executions.length,
+  head = latest,
+) {
   const request = vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ lastUpdated, totalRecords, executions }),
   });
   vi.stubGlobal("fetch", request);
-  const getContractEvents = vi.fn(async ({ eventName }) => (eventName === "Tractor" ? logs : published));
-  const client = { getBlockNumber: async () => latest, getContractEvents } as unknown as PublicClient;
+  const getContractEvents = vi.fn(async ({ eventName }: { eventName: string; fromBlock: bigint; toBlock: bigint }) =>
+    eventName === "Tractor" ? logs : published,
+  );
+  const client = { getBlockNumber: async () => head, getContractEvents } as unknown as PublicClient;
   return { request, getContractEvents, history: () => fetchMowPlantHarvestHistory(client, diamond, publisher) };
 }
 
@@ -150,4 +158,26 @@ test("recovers a verified chain execution when the API is unavailable", async ()
   } finally {
     error.mockRestore();
   }
+});
+
+test("scans disjoint bounded ranges and retries a rejected log range without skipping blocks", async () => {
+  const head = MOW_PLANT_HARVEST_DEPLOYMENT_BLOCK + 1_000_000n;
+  const { history, getContractEvents } = fixture([], [], [publication(blueprint.data)], 1, head);
+  getContractEvents
+    .mockRejectedValueOnce(new Error("too many blocks"))
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([chainExecution(9n)])
+    .mockResolvedValueOnce([]);
+  const result = await history();
+  expect(result).toMatchObject({ incomplete: false, executions: [{ nonce: "9" }] });
+  const ranges = getContractEvents.mock.calls
+    .map(([args]) => args)
+    .filter((args) => args.eventName === "Tractor")
+    .map((args) => [args.fromBlock, args.toBlock]);
+  expect(ranges).toEqual([
+    [head - 999_999n, head],
+    [head - 499_999n, head],
+    [head - 999_999n, head - 500_000n],
+    [head - 1_000_000n, head - 1_000_000n],
+  ]);
 });
