@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { getExplorerLink, getOverrideAllowanceStateOverride } from "@/utils/chain";
+import { applyGasBuffer, formatTransactionError, getMaxTxGasLimit } from "@/utils/transaction";
 import { Token } from "@/utils/types";
 import { HashString, Prettify } from "@/utils/types.generic";
 import { exists } from "@/utils/utils";
@@ -67,17 +68,7 @@ export interface UseTransactionParams {
   onEstimateGas?: (gas: bigint) => void;
 }
 
-const parseError = (error: any, errMessage?: string) => {
-  if ("shortMessage" in error) {
-    return error.shortMessage;
-  } else if (error instanceof Error || "message" in error) {
-    return error.message;
-  } else if (errMessage) {
-    return errMessage;
-  } else {
-    return "Transaction failed";
-  }
-};
+const parseError = (error: unknown, errMessage?: string) => formatTransactionError(error, errMessage);
 
 const sendErrorToast = (error: any, errMessage?: string, dismissLoadingToast?: () => void) => {
   const errorMessage = parseError(error, errMessage);
@@ -110,6 +101,10 @@ export default function useTransaction({
   const account = useAccount();
 
   const clearAllowances = useClearTokenAllowances();
+
+  // Keep the latest successMessage readable inside the confirmation effect without re-running it.
+  const successMessageRef = useRef(successMessage);
+  successMessageRef.current = successMessage;
 
   // Set of hashes that are waiting for confirmation.
   // Keep a reference of hashes to prevent toasts being shown more than once.
@@ -178,7 +173,7 @@ export default function useTransaction({
       const explorerLink = getExplorerLink(confirmedHash, confirmationChainId ?? chainId);
       toast.success(
         <div className="flex flex-row items-center gap-4">
-          <span className="text-pinto-sm">{successMessage ?? "Transaction successful"}</span>
+          <span className="text-pinto-sm">{successMessageRef.current ?? "Transaction successful"}</span>
           <div className="flex flex-row items-center gap-2">
             <div className="h-auto text-s text-pinto-green-4 hover:underline">
               <a href={explorerLink} target="_blank" rel="noopener noreferrer">
@@ -250,12 +245,10 @@ export default function useTransaction({
           chainId,
           stateOverride: getOverrideAllowanceStateOverride(chainId, token, account.address),
         });
-        if (gas <= 0n) throw new Error("Gas estimation returned no usable estimate; transaction not sent");
-
-        onEstimateGas?.(gas);
-
         // A revert or RPC failure must never turn into a blind fallback send.
-        const gasWithBuffer = (gas * 160n) / 100n;
+        // Cap the buffered limit at EIP-7825's per-tx ceiling on networks that enforce it.
+        const gasWithBuffer = applyGasBuffer(gas, { maxGasLimit: getMaxTxGasLimit(chainId) });
+        onEstimateGas?.(gas);
 
         const value = args.value;
         const rest = { ...args } as any; // Not sure how to type this
@@ -277,8 +270,8 @@ export default function useTransaction({
         } else {
           toast.dismiss();
         }
-        toast.error(errorMessage ?? "Transaction failed");
         const parsedError = parseError(e, errorMessage);
+        toast.error(errorMessage ?? parsedError);
         const enrichedError = new Error(`Failed to write contract with gas estimation: ${parsedError}`, { cause: e });
         console.error(enrichedError);
         throw enrichedError;
