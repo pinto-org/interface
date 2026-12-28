@@ -53,6 +53,7 @@ const piAudits: TimelineEvent[] = [
     auditHash: "",
     auditor: "bean",
     type: ["parametrization"],
+    customLines: { before: 3, after: 10 },
   },
   {
     name: "PI-18",
