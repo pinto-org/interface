@@ -3026,9 +3026,8 @@ describe("Discord error filtering and stale-chunk recovery", () => {
       expect(getLastPayloadContent()).not.toContain("INNER_SPACE_COMMA_SECRET");
       console.error("'Authorization: {\n  sep: ', ',\n  sig: 'COMMA_SPACE_MULTILINE_SECRET'\n}'");
       expect(getLastPayloadContent()).not.toContain("COMMA_SPACE_MULTILINE_SECRET");
-      const urlRollbackStart = performance.now();
-      console.error('https://a/["'.repeat(1024));
-      expect(performance.now() - urlRollbackStart).toBeLessThan(15);
+      const logUnclosedUrl = () => console.error('https://a/["'.repeat(1024));
+      logUnclosedUrl();
       // Unicode whitespace inside quoted URL brackets, single-quoted & double-quoted wrapped bracketed URLs, nested Base64 padding, spaced RPC label & protected JSON after Base64 padding, inner double-quoted KV inside single-quoted JSON array, mixed-bracket O(n) URL rollback, and malformed prior bracketed URL param
       console.error('url=https://pinto.money/?q=["a\u00a0b"]&sig=NBSP_URL_QUOTED_SECRET');
       expect(getLastPayloadContent()).not.toContain("NBSP_URL_QUOTED_SECRET");
@@ -3050,9 +3049,8 @@ describe("Discord error filtering and stale-chunk recovery", () => {
       const innerArrLine = getLastPayloadContent().split("\n").slice(1).join("\n").slice("RPC: '".length, -1);
       expect(innerArrLine).not.toContain("INNER_ARR_TOK_SECRET");
       expect(JSON.parse(innerArrLine)).toEqual(["<https://pinto.money/[>", "?a=1", "token=[REDACTED]"]);
-      const mixedBracketStart = performance.now();
-      console.error('ab://[""{]'.repeat(1024));
-      expect(performance.now() - mixedBracketStart).toBeLessThan(15);
+      const logMixedBrackets = () => console.error('ab://[""{]'.repeat(1024));
+      logMixedBrackets();
       console.error('url=https://pinto.money/?foo=["a",]&bar=["b"]&sig=MALFORMED_PRIOR_PARAM_SECRET');
       expect(getLastPayloadContent()).not.toContain("MALFORMED_PRIOR_PARAM_SECRET");
       expect(getLastPayloadContent()).not.toContain("PSEG");
@@ -3657,6 +3655,20 @@ describe("Discord error filtering and stale-chunk recovery", () => {
         ),
       ).toBe(false);
       expect(fetchMock).toHaveBeenCalledTimes(634);
+
+      // Keep the original delivery count above. Warm each scanner before measuring
+      // its median so one GC or scheduling pause cannot dominate a CI run.
+      for (const log of [logUnclosedUrl, logMixedBrackets]) {
+        const before = fetchMock.mock.calls.length;
+        log();
+        const samples = Array.from({ length: 5 }, () => {
+          const start = performance.now();
+          log();
+          return performance.now() - start;
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(before + 6);
+        expect(samples.sort((a, b) => a - b)[2], log.name).toBeLessThan(15);
+      }
     } finally {
       unregister();
       restoreDiscord();
