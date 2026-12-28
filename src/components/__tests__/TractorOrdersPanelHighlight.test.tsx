@@ -10,7 +10,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
-import { type Log, encodeAbiParameters, encodeEventTopics } from "viem";
+import { type Log, encodeAbiParameters, encodeEventTopics, encodeFunctionData } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const USER_ADDRESS = "0x0000000000000000000000000000000000000001" as `0x${string}`;
@@ -650,4 +650,22 @@ describe("TractorOrdersPanel dialog lifecycle and highlight behavior", () => {
     expect(panelFixture.toastDismiss).toHaveBeenCalledWith("toast-unmounted-1");
     expect(panelFixture.toastError).toHaveBeenCalledWith("Order modification transaction reverted onchain");
   });
+});
+
+test("an unfilled retired order remains readable and cancellable", () => {
+  const pipe = encodeFunctionData({
+    abi: diamondABI,
+    functionName: "advancedPipe",
+    args: [[{ target: "0xbb0a41927895F8ca2b4ECCc659ba158735fCF28B", callData: "0x3ca8e1b2", clipboard: "0x0000" }], 0n],
+  });
+  panelFixture.sowOrders[0].requisition.blueprint.data = encodeFunctionData({
+    abi: diamondABI,
+    functionName: "advancedFarm",
+    args: [[{ callData: pipe, clipboard: "0x" }]],
+  });
+  renderPanel();
+  const buttons = Array.from(container.querySelectorAll("button"));
+  expect(container.textContent).toContain("Retired route");
+  expect(buttons.find((b) => b.textContent?.includes("Cancel"))?.disabled).toBe(false);
+  expect(buttons.find((b) => b.textContent?.includes("Modify"))?.disabled).toBe(true);
 });

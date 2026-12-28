@@ -181,7 +181,7 @@ function Sow({ isMorning, onShowOrder }: SowProps) {
   );
 
   const pods = useMemo(() => {
-    if (amountInTV.lte(0)) return;
+    if (amountInTV.lte(0) || currentTemperature.lte(0)) return;
 
     const multiplier = currentTemperature.add(100).div(100);
 

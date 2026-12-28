@@ -12,6 +12,7 @@ import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { getChainConstant } from "@/utils/chain";
 import { assertTractorDeploymentReady } from "@/utils/tractorDeployment";
 import { convertUpOrderProgress } from "@/utils/tractorDisplay";
+import { includeTractorRoute } from "@/utils/tractorRetirement";
 import { AdvancedPipeCall } from "@/utils/types";
 import { PublicClient, decodeFunctionData, encodeFunctionData } from "viem";
 import { multicall } from "viem/actions";
@@ -279,6 +280,7 @@ export async function loadConvertUpOrderbookData(
 
   // Exclude API entries cancelled on-chain after the API cursor when loading active orders
   const updatedApiEntries = _activeApiEntries
+    .filter((entry) => includeTractorRoute(entry.requisition.blueprint.data, loadOptions))
     .filter((entry) => loadOptions.cancelled || !cancelledHashes.has(entry.requisition.blueprintHash.toLowerCase()))
     .map((entry) => {
       const meetsConditions = {
@@ -317,6 +319,7 @@ export async function loadConvertUpOrderbookData(
     });
 
   const activeRequisitions = requisitions.filter((req) => {
+    if (!includeTractorRoute(req.requisition.blueprint.data, loadOptions)) return false;
     const hash = req.requisition.blueprintHash;
     if (knownBlueprintHashes.has(hash.toLowerCase())) {
       return false;

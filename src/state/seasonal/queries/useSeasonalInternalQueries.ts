@@ -21,6 +21,8 @@ export type SeasonalQueryConfig<T> = {
   historicalQueryFnFactory: QueryFnFactory<T>;
   currentQueryFnFactory: QueryFnFactory<T>;
   resultTimestamp: ResultTimestampFn<T>;
+  // Dense snapshots whose final row can lag behind the requested Season.
+  snapshotSeason?: (entry: T) => number;
   convertResult: ConvertEntryFn<T>;
   orderBy?: "asc" | "desc";
   enabled?: boolean;
@@ -75,7 +77,10 @@ export default function useSeasonalQueries<T>(
           // Use each season's actual timestamp + 1 hour to represent season completion time instead of the next season's.
           // This ensures consistent 1-hour season duration regardless of data sparseness.
           let seasonEnd: Date;
-          if (idx < data.length - 1) {
+          if (
+            idx < data.length - 1 ||
+            (queryConfig.snapshotSeason && queryConfig.snapshotSeason(v) < queryConfig.toSeason)
+          ) {
             seasonEnd = queryConfig.resultTimestamp(data[idx]);
             seasonEnd.setHours(seasonEnd.getHours() + 1);
             return queryConfig.convertResult(v, seasonEnd);
@@ -139,6 +144,13 @@ export default function useSeasonalQueries<T>(
   const current = useQuery({
     queryKey: currentQueryKey,
     queryFn: queryConfig.currentQueryFnFactory(currentVars),
+    refetchInterval: ({ state }) =>
+      queryConfig.snapshotSeason &&
+      currentSeason === queryConfig.toSeason &&
+      state.status === "success" &&
+      state.data?.length === 0
+        ? 60_000
+        : false,
     select: (data: T[]) => {
       return data.map((v) => {
         const queryInfo = queryClient.getQueryCache().find({ queryKey: currentQueryKey });

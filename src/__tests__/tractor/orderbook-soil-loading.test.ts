@@ -18,7 +18,7 @@ const readContract = vi.fn();
 const getContractEvents = vi.fn();
 const client = { readContract, getContractEvents } as unknown as PublicClient;
 
-function entry(hashByte: string, tip: bigint): OrderbookEntry {
+function entry(hashByte: string, tip: bigint, target: `0x${string}` = diamond): OrderbookEntry {
   const callData = encodeFunctionData({
     abi: sowReleaseABI,
     functionName: "sowBlueprint",
@@ -44,7 +44,7 @@ function entry(hashByte: string, tip: bigint): OrderbookEntry {
   const pipe = encodeFunctionData({
     abi: diamondABI,
     functionName: "advancedPipe",
-    args: [[{ target: diamond, callData, clipboard: "0x0000" }], 0n],
+    args: [[{ target, callData, clipboard: "0x0000" }], 0n],
   });
   const data = encodeFunctionData({
     abi: diamondABI,
@@ -118,4 +118,18 @@ test("a default empty orderbook avoids the historical read without inventing a f
 test("opting out does not change the existing completed-order filter", async () => {
   const result = await load([{ ...entry("11", 100_000n), isComplete: true }], { includeSoilForecast: false });
   expect(result).toEqual([]);
+});
+
+test("a retired funded API order cannot consume forecast Soil, but history keeps its original balance", async () => {
+  const retired = entry("11", 200_000n, "0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9");
+  const live = entry("22", 100_000n);
+  const active = await load([retired, live]);
+  expect(active).toHaveLength(1);
+  expect(active[0].requisition.blueprintHash).toBe(live.requisition.blueprintHash);
+  expect(active[0].amountSowableNextSeasonConsideringAvailableSoil.toHuman()).toBe("4");
+  const history = await load([retired, live], { includeSoilForecast: false, filterOutCompleted: false });
+  expect(history).toHaveLength(2);
+  expect(
+    history.find((o) => o.requisition.blueprintHash === retired.requisition.blueprintHash)?.pintosLeftToSow.toHuman(),
+  ).toBe("10");
 });

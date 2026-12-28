@@ -49,6 +49,7 @@ export default function useSeasonalBeanstalkFieldSG(
       return new Date(Number(entry.createdAt) * 1000);
     },
     convertResult,
+    snapshotSeason: (entry) => Number(entry.season),
     enabled,
   });
 }

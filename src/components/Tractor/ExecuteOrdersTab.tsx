@@ -10,6 +10,7 @@ import useTransaction from "@/hooks/useTransaction";
 import { RequisitionData, prepareRequisitionEventForTxn, prepareRequisitionForTxn } from "@/lib/Tractor";
 import { formatter } from "@/utils/format";
 import { refreshAfterTractorExecution } from "@/utils/tractorQueryRefresh";
+import { usesRetiredTractorRoute } from "@/utils/tractorRetirement";
 import { Token } from "@/utils/types";
 import { cn } from "@/utils/utils";
 import { InfoCircledIcon } from "@radix-ui/react-icons";
@@ -205,8 +206,8 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
 
   // Filter orders based on provided logic
   const filteredOrders = useMemo(() => {
-    if (!filterOrders) return orders;
-    return filterOrders(orders);
+    const current = orders.filter((order) => !usesRetiredTractorRoute(order.requisition.blueprint.data));
+    return filterOrders ? filterOrders(current) : current;
   }, [orders, filterOrders]);
 
   const currentFilteredHashes = useMemo(
@@ -467,6 +468,11 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
       const runProtocolAddress = protocolAddress;
       const runGeneration = scopeGenerationRef.current;
       const orderHashLower = order.requisition.blueprintHash.toLowerCase();
+      if (
+        !currentFilteredHashesRef.current.has(orderHashLower) ||
+        usesRetiredTractorRoute(order.requisition.blueprint.data)
+      )
+        return;
       const isOrderStillValid = () =>
         mountedRef.current &&
         scopeGenerationRef.current === runGeneration &&
@@ -553,6 +559,11 @@ export function ExecuteOrdersTab<T extends BaseOrderType>({
   const handleExecute = useCallback(
     async (order: T) => {
       if (!protocolAddress || !address || isRefreshing || pendingExecution.current || simulatingAll || simulatingReq)
+        return;
+      if (
+        !currentFilteredHashesRef.current.has(order.requisition.blueprintHash.toLowerCase()) ||
+        usesRetiredTractorRoute(order.requisition.blueprint.data)
+      )
         return;
       const pending = { hash: order.requisition.blueprintHash, chainId, diamond: protocolAddress };
       pendingExecution.current = pending;

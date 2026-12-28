@@ -23,6 +23,7 @@ export default function useSeasonalBeanstalkFieldCache(
     resultKey: "fieldHourlySnapshots",
     resultTimestamp: parseSGResultTimestamp,
     convertResult,
+    snapshotSeason: (entry) => Number(entry.season),
     orderBy: "season",
     orderDirection: "asc",
   });
