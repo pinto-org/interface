@@ -81,7 +81,7 @@ describe("useSeasonsData podRate calculation", () => {
         beanHourlySnapshot: {
           season: { season: 17028, timestamp: "1793415657" },
           crosses: 10,
-          supplyInPegLP: "1234000000",
+          supplyInPegLP: "0.077731",
           supply: "9081410132222",
           marketCap: "10781410",
           l2sr: 0.5,
@@ -95,7 +95,7 @@ describe("useSeasonsData podRate calculation", () => {
         beanHourlySnapshot: {
           season: { season: 17027, timestamp: "1793412057" },
           crosses: 10,
-          supplyInPegLP: "1234000000",
+          supplyInPegLP: "0.077731",
           supply: "10781410132222",
           marketCap: "10781410",
           l2sr: 0.5,
@@ -127,7 +127,7 @@ describe("useSeasonsData podRate calculation", () => {
     expect(result?.data).toHaveLength(1);
     const row = result?.data[0];
     const expected = (Number(stalkData.fieldHourlySnapshots[1].unharvestablePods) / 10_781_410_132_222) * 100;
-    expect(row?.supplyInPegLP.toNumber()).toBe(1234);
+    expect(row?.supplyInPegLP.toNumber()).toBeCloseTo(0.077731, 6);
     expect(row?.podRate.toNumber()).toBeCloseTo(expected, 4);
   });
 });

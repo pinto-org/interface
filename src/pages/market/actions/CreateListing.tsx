@@ -24,6 +24,7 @@ import { trackSimpleEvent } from "@/utils/analytics";
 import { formatter } from "@/utils/format";
 import { calculatePodScore } from "@/utils/podScore";
 import { sanitizeNumericInputValue } from "@/utils/string";
+import { isTransactionErrorReported, markTransactionErrorReported } from "@/utils/transaction";
 import { FarmToMode, Plot } from "@/utils/types";
 import { cn } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -587,16 +588,19 @@ export default function CreateListing({ onSelectionChange }: CreateListingProps 
       }
 
       // Use farm to batch all listings in one transaction
-      writeWithEstimateGas({
+      return await writeWithEstimateGas({
         address: diamondAddress,
         abi: beanstalkAbi,
         functionName: "farm",
         args: [farmData],
       });
     } catch (e: unknown) {
-      console.error(e);
-      toast.dismiss();
-      toast.error("Create Listing Failed");
+      if (!isTransactionErrorReported(e)) {
+        console.error(e);
+        toast.dismiss();
+        toast.error("Create Listing Failed");
+        markTransactionErrorReported(e);
+      }
       throw e;
     } finally {
       setSubmitting(false);

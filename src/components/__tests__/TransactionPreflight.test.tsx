@@ -1,9 +1,15 @@
 // @vitest-environment jsdom
 
 import { TokenValue } from "@/classes/TokenValue";
+import ClaimRewards from "@/components/ClaimRewards";
 import { useClaimRewards } from "@/hooks/useClaimRewards";
 import useTransaction, { type UseTransactionParams } from "@/hooks/useTransaction";
-import { MAX_SAFE_TX_CALLDATA_BYTES, MAX_TX_GAS_LIMIT, getHexByteLength } from "@/utils/transaction";
+import {
+  MAX_SAFE_TX_CALLDATA_BYTES,
+  MAX_TX_GAS_LIMIT,
+  getHexByteLength,
+  isTransactionErrorReported,
+} from "@/utils/transaction";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { HttpRequestError, InternalRpcError, RpcRequestError, encodeFunctionData, parseAbi } from "viem";
@@ -81,7 +87,37 @@ vi.mock("@/state/useFarmerSilo", () => ({
 }));
 vi.mock("@/state/useSiloData", () => ({ useSiloData: () => ({ queryKeys: [] }) }));
 vi.mock("@/state/useSunData", () => ({ useSunData: () => ({ raining: false }), useInvalidateSun: () => vi.fn() }));
-vi.mock("@/state/useTokenData", () => ({ default: () => ({ whitelistedTokens: [], mayBeWhitelistedTokens: [] }) }));
+vi.mock("@/state/useTokenData", () => ({
+  default: () => ({
+    mainToken: { address: "0x0000000000000000000000000000000000000003", symbol: "PINTO", logoURI: "" },
+    whitelistedTokens: [],
+    mayBeWhitelistedTokens: [],
+  }),
+}));
+vi.mock("@/hooks/useFarmerActions", () => ({
+  default: () => ({
+    claimRewards: {
+      enabled: true,
+      outputs: {
+        beanGain: TokenValue.ZERO,
+        bdvGain: TokenValue.ZERO,
+        stalkGain: TokenValue.ONE,
+        seedGain: TokenValue.ZERO,
+        podGain: TokenValue.ZERO,
+      },
+    },
+    updateDeposits: {
+      enabled: false,
+      totalGains: {
+        beanGain: TokenValue.ZERO,
+        bdvGain: TokenValue.ZERO,
+        stalkGain: TokenValue.ZERO,
+        seedGain: TokenValue.ZERO,
+        podGain: TokenValue.ZERO,
+      },
+    },
+  }),
+}));
 vi.mock("@/lib/claim/depositUtils", () => ({
   generateCombineAndL2LCallData: () => fixture.combineCalls(),
 }));
@@ -392,6 +428,7 @@ test("claim shows a single formatted error toast (no double-toast) when MetaMask
 
   expect(fixture.toast.error).toHaveBeenCalledTimes(1);
   expect(fixture.toast.error.mock.calls[0][0]).toMatch(/rpc endpoint returned an http client error/i);
+  expect(console.error).toHaveBeenCalledTimes(1);
 });
 
 test("useTransaction honors caller errorMessage override on writeWithEstimateGas preflight failure", async () => {
@@ -403,4 +440,308 @@ test("useTransaction honors caller errorMessage override on writeWithEstimateGas
   });
 
   expect(fixture.toast.error).toHaveBeenCalledWith("Combine failed");
+});
+
+test("ClaimRewards click handler logs once, toasts once, and causes zero unhandled rejections on async wallet failure", async () => {
+  const rpcErr = new InternalRpcError(
+    new RpcRequestError({
+      body: {},
+      error: { code: -32603, message: "RPC endpoint returned HTTP client error." },
+      url: "https://metamask.example",
+    }),
+  );
+  const viemError = getContractError(rpcErr, {
+    abi: farmAbi,
+    address: "0x0000000000000000000000000000000000000002",
+    functionName: "farm",
+    args: [[]],
+  });
+
+  fixture.estimate.mockResolvedValue(200_000n);
+  fixture.write.mockRejectedValueOnce(viemError);
+
+  const unhandledRejections: unknown[] = [];
+  const onNodeUnhandled = (reason: unknown) => {
+    unhandledRejections.push(reason);
+  };
+  const onWindowUnhandled = (event: PromiseRejectionEvent) => {
+    unhandledRejections.push(event.reason);
+  };
+  process.on("unhandledRejection", onNodeUnhandled);
+  window.addEventListener("unhandledrejection", onWindowUnhandled);
+
+  const uiContainer = document.createElement("div");
+  document.body.appendChild(uiContainer);
+  const uiRoot = createRoot(uiContainer);
+
+  try {
+    act(() => {
+      uiRoot.render(<ClaimRewards trigger={<button type="button">Open Claim Modal</button>} />);
+    });
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const triggerButton = Array.from(uiContainer.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Open Claim Modal"),
+    );
+    expect(triggerButton).toBeTruthy();
+    act(() => {
+      triggerButton?.click();
+    });
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+
+    const submitButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+      (b) => b.textContent?.includes("Claim"),
+    );
+    expect(submitButton).toBeTruthy();
+
+    await act(async () => {
+      submitButton?.click();
+      // Drain microtasks + macrotask so any unhandled rejection would surface.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(unhandledRejections).toEqual([]);
+    expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+    expect(fixture.toast.error.mock.calls[0][0]).toMatch(/rpc endpoint returned an http client error/i);
+    expect(console.error).toHaveBeenCalledTimes(1);
+  } finally {
+    process.off("unhandledRejection", onNodeUnhandled);
+    window.removeEventListener("unhandledrejection", onWindowUnhandled);
+    act(() => uiRoot.unmount());
+    uiContainer.remove();
+  }
+});
+
+test("ClaimRewards click handler still logs, dismisses loading toast, and shows fallback toast if error formatting throws", async () => {
+  const hostileErr = Object.assign(new Error("Wallet write failed"), { code: -32000 });
+  Object.defineProperty(hostileErr, "data", {
+    get() {
+      throw new Error("getter exploded");
+    },
+  });
+
+  fixture.estimate.mockResolvedValue(200_000n);
+  fixture.write.mockRejectedValueOnce(hostileErr);
+
+  const unhandledRejections: unknown[] = [];
+  const onNodeUnhandled = (reason: unknown) => {
+    unhandledRejections.push(reason);
+  };
+  const onWindowUnhandled = (event: PromiseRejectionEvent) => {
+    unhandledRejections.push(event.reason);
+  };
+  process.on("unhandledRejection", onNodeUnhandled);
+  window.addEventListener("unhandledrejection", onWindowUnhandled);
+
+  const uiContainer = document.createElement("div");
+  document.body.appendChild(uiContainer);
+  const uiRoot = createRoot(uiContainer);
+
+  try {
+    act(() => {
+      uiRoot.render(<ClaimRewards trigger={<button type="button">Open Claim Modal</button>} />);
+    });
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const triggerButton = Array.from(uiContainer.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Open Claim Modal"),
+    );
+    expect(triggerButton).toBeTruthy();
+    act(() => {
+      triggerButton?.click();
+    });
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+
+    const submitButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+      (b) => b.textContent?.includes("Claim"),
+    );
+    expect(submitButton).toBeTruthy();
+
+    await act(async () => {
+      submitButton?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(unhandledRejections).toEqual([]);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(fixture.toast.dismiss).toHaveBeenCalled();
+    expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+  } finally {
+    process.off("unhandledRejection", onNodeUnhandled);
+    window.removeEventListener("unhandledrejection", onWindowUnhandled);
+    act(() => uiRoot.unmount());
+    uiContainer.remove();
+  }
+});
+
+test("ClaimRewards click handler still logs, dismisses loading toast, and shows fallback toast if gas estimation rejects with a throwing getter", async () => {
+  const hostileErr = Object.assign(new Error("Gas estimation failed"), { code: -32000 });
+  Object.defineProperty(hostileErr, "data", {
+    get() {
+      throw new Error("getter exploded");
+    },
+  });
+
+  fixture.estimate.mockRejectedValueOnce(hostileErr);
+
+  const unhandledRejections: unknown[] = [];
+  const onNodeUnhandled = (reason: unknown) => {
+    unhandledRejections.push(reason);
+  };
+  const onWindowUnhandled = (event: PromiseRejectionEvent) => {
+    unhandledRejections.push(event.reason);
+  };
+  process.on("unhandledRejection", onNodeUnhandled);
+  window.addEventListener("unhandledrejection", onWindowUnhandled);
+
+  const uiContainer = document.createElement("div");
+  document.body.appendChild(uiContainer);
+  const uiRoot = createRoot(uiContainer);
+
+  try {
+    act(() => {
+      uiRoot.render(<ClaimRewards trigger={<button type="button">Open Claim Modal</button>} />);
+    });
+
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const triggerButton = Array.from(uiContainer.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Open Claim Modal"),
+    );
+    expect(triggerButton).toBeTruthy();
+    act(() => {
+      triggerButton?.click();
+    });
+
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+
+    const submitButton = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+      (b) => b.textContent?.includes("Claim"),
+    );
+    expect(submitButton).toBeTruthy();
+
+    await act(async () => {
+      submitButton?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(unhandledRejections).toEqual([]);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(fixture.toast.dismiss).toHaveBeenCalled();
+    expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+  } finally {
+    process.off("unhandledRejection", onNodeUnhandled);
+    window.removeEventListener("unhandledrejection", onWindowUnhandled);
+    act(() => uiRoot.unmount());
+    uiContainer.remove();
+  }
+});
+
+test("useTransaction still logs once and shows fallback error toast if custom onError callback throws", async () => {
+  renderHarness({
+    errorMessage: "Swap failed",
+    onError: () => {
+      throw new TypeError("Cannot use 'in' operator to search for 'message' in primitive");
+    },
+  });
+
+  fixture.estimate.mockResolvedValue(200_000n);
+  fixture.write.mockRejectedValueOnce("primitive rpc rejection");
+
+  await act(async () => {
+    await expect(transaction.writeWithEstimateGas(args)).rejects.toBe("primitive rpc rejection");
+  });
+
+  expect(console.error).toHaveBeenCalledTimes(1);
+  expect(console.error).toHaveBeenCalledWith("primitive rpc rejection");
+  expect(fixture.toast.dismiss).toHaveBeenCalled();
+  expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+});
+
+test("useTransaction guards throwing onError during receipt validation failure", async () => {
+  renderHarness({
+    errorMessage: "Receipt validation failed",
+    validateReceipt: () => {
+      throw new Error("Invalid receipt");
+    },
+    onError: () => {
+      throw new Error("onError callback crashed");
+    },
+  });
+
+  fixture.receiptSuccess = true;
+  fixture.estimate.mockResolvedValue(200_000n);
+  fixture.write.mockResolvedValueOnce("0x1111111111111111111111111111111111111111111111111111111111111111");
+
+  await act(async () => {
+    await transaction.writeWithEstimateGas(args);
+  });
+
+  expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+});
+
+test("useTransaction marks asynchronous writeContractAsync rejections as reported so callers do not double-log or overwrite the toast", async () => {
+  renderHarness({ errorMessage: "Swap failed" });
+  fixture.estimate.mockResolvedValue(200_000n);
+  const walletRejection = new Error("User rejected the request.");
+  fixture.write.mockRejectedValueOnce(walletRejection);
+
+  let caught: unknown;
+  await act(async () => {
+    try {
+      await transaction.writeWithEstimateGas(args);
+    } catch (e) {
+      caught = e;
+    }
+  });
+
+  expect(caught).toBe(walletRejection);
+  expect(isTransactionErrorReported(caught)).toBe(true);
+  expect(console.error).toHaveBeenCalledTimes(1);
+  expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+});
+
+test("useTransaction marks primitive string writeContractAsync rejections as reported so callers do not double-log or overwrite the toast", async () => {
+  renderHarness({ errorMessage: "Swap failed" });
+  fixture.estimate.mockResolvedValue(200_000n);
+  const primitiveRejection = "User rejected primitive wallet call";
+  fixture.write.mockRejectedValueOnce(primitiveRejection);
+
+  let caught: unknown;
+  await act(async () => {
+    try {
+      await transaction.writeWithEstimateGas(args);
+    } catch (e) {
+      caught = e;
+    }
+  });
+
+  expect(caught).toBe(primitiveRejection);
+  expect(isTransactionErrorReported(caught)).toBe(true);
+  expect(console.error).toHaveBeenCalledTimes(1);
+  expect(fixture.toast.error).toHaveBeenCalledTimes(1);
+});
+
+test("useTransaction marks null and undefined writeContractAsync rejections as reported", async () => {
+  for (const rejection of [null, undefined] as const) {
+    renderHarness({ errorMessage: "Swap failed" });
+    fixture.estimate.mockResolvedValue(200_000n);
+    fixture.write.mockRejectedValueOnce(rejection);
+
+    let caught: unknown = "unset";
+    await act(async () => {
+      try {
+        await transaction.writeWithEstimateGas(args);
+      } catch (e) {
+        caught = e;
+      }
+    });
+
+    expect(caught).toBe(rejection);
+    expect(isTransactionErrorReported(caught)).toBe(true);
+  }
 });

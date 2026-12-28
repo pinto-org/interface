@@ -63,6 +63,7 @@ interface ContentProps extends ComponentProps<typeof PopoverContent> {
   drawerTitle?: React.ReactNode;
   drawerDescription?: React.ReactNode;
   drawerFooter?: React.ReactNode;
+  screenReaderTitle?: string;
 }
 
 const Content = forwardRef<HTMLDivElement, ContentProps>(
@@ -74,6 +75,7 @@ const Content = forwardRef<HTMLDivElement, ContentProps>(
       drawerTitle,
       drawerDescription,
       drawerFooter,
+      screenReaderTitle = "Menu",
       children,
       ...props
     },
@@ -90,7 +92,8 @@ const Content = forwardRef<HTMLDivElement, ContentProps>(
     }
 
     return (
-      <DrawerContent ref={ref} {...drawerProps}>
+      <DrawerContent ref={ref} {...(drawerDescription ? {} : { "aria-describedby": undefined })} {...drawerProps}>
+        {!drawerTitle && <DrawerTitle className="sr-only">{screenReaderTitle}</DrawerTitle>}
         {drawerHeader || drawerTitle || drawerDescription ? (
           <DrawerHeader>
             {drawerTitle && <DrawerTitle>{drawerTitle}</DrawerTitle>}

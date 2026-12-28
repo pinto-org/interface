@@ -1,6 +1,11 @@
 import { Button } from "@/components/ui/Button";
 import { getExplorerLink, getOverrideAllowanceStateOverride } from "@/utils/chain";
-import { applyGasBuffer, formatTransactionError, getMaxTxGasLimit } from "@/utils/transaction";
+import {
+  applyGasBuffer,
+  formatTransactionError,
+  getMaxTxGasLimit,
+  markTransactionErrorReported,
+} from "@/utils/transaction";
 import { Token } from "@/utils/types";
 import { HashString, Prettify } from "@/utils/types.generic";
 import { exists } from "@/utils/utils";
@@ -71,8 +76,13 @@ export interface UseTransactionParams {
 const parseError = (error: unknown, errMessage?: string) => formatTransactionError(error, errMessage);
 
 const sendErrorToast = (error: any, errMessage?: string, dismissLoadingToast?: () => void) => {
-  const errorMessage = parseError(error, errMessage);
   console.error(error);
+  let errorMessage = errMessage ?? "Transaction failed";
+  try {
+    errorMessage = parseError(error, errMessage);
+  } catch {
+    // Fall back to default message if error metadata formatting throws
+  }
   if (dismissLoadingToast) {
     dismissLoadingToast();
   } else {
@@ -119,6 +129,17 @@ export default function useTransaction({
     };
   }, []);
 
+  const invokeOnError = useCallback(
+    (err: unknown) => {
+      try {
+        return Boolean(onError?.(err));
+      } catch {
+        return false;
+      }
+    },
+    [onError],
+  );
+
   const {
     writeContractAsync,
     data: hash,
@@ -126,12 +147,13 @@ export default function useTransaction({
   } = useWriteContract({
     mutation: {
       onError: (error) => {
-        console.error("failed: ", error);
-
-        const errorHandled = onError?.(error) ?? false;
+        markTransactionErrorReported(error);
+        const errorHandled = invokeOnError(error);
         if (!errorHandled) {
           // if txn is has been prepared but not submitted and it errors, there is no hash. Handle it here.
           sendErrorToast(error, errorMessage, dismissLoadingToast);
+        } else {
+          console.error("failed: ", error);
         }
       },
     },
@@ -165,7 +187,7 @@ export default function useTransaction({
       try {
         if (receipt.data) validateReceipt?.(receipt.data);
       } catch (error) {
-        if (!onError?.(error)) sendErrorToast(error, errorMessage, dismissLoadingToast);
+        if (!invokeOnError(error)) sendErrorToast(error, errorMessage, dismissLoadingToast);
         return;
       }
       successCallback?.(receipt.data);
@@ -204,7 +226,7 @@ export default function useTransaction({
     successCallback,
     validateReceipt,
     dismissLoadingToast,
-    onError,
+    invokeOnError,
     errorMessage,
     token,
     clearAllowances,
@@ -222,15 +244,16 @@ export default function useTransaction({
         toast.dismiss();
       }
 
-      const errorHandled = onError?.(receipt.error);
+      const errorHandled = invokeOnError(receipt.error);
       if (!errorHandled) {
         sendErrorToast(receipt.error, errorMessage, dismissLoadingToast);
       }
     }
-  }, [receipt.error, hash, errorMessage, onError, dismissLoadingToast]);
+  }, [receipt.error, hash, errorMessage, invokeOnError, dismissLoadingToast]);
 
   const writeWithEstimateGas = useCallback(
     async (args: WriteContractParams) => {
+      let gasWithBuffer: bigint;
       try {
         const gas = await estimateGas(config, {
           to: args.address,
@@ -247,22 +270,8 @@ export default function useTransaction({
         });
         // A revert or RPC failure must never turn into a blind fallback send.
         // Cap the buffered limit at EIP-7825's per-tx ceiling on networks that enforce it.
-        const gasWithBuffer = applyGasBuffer(gas, { maxGasLimit: getMaxTxGasLimit(chainId) });
+        gasWithBuffer = applyGasBuffer(gas, { maxGasLimit: getMaxTxGasLimit(chainId) });
         onEstimateGas?.(gas);
-
-        const value = args.value;
-        const rest = { ...args } as any; // Not sure how to type this
-
-        return writeContractAsync({
-          ...rest,
-          address: args.address,
-          account: account.address,
-          abi: args.abi,
-          functionName: args.functionName,
-          args: args.args,
-          value: value as any, // TODO: For some reason value is typed as undefined, so casting it to any
-          gas: gasWithBuffer,
-        });
       } catch (e: any) {
         setSubmitting(false);
         if (dismissLoadingToast) {
@@ -273,9 +282,27 @@ export default function useTransaction({
         const parsedError = parseError(e, errorMessage);
         toast.error(errorMessage ?? parsedError);
         const enrichedError = new Error(`Failed to write contract with gas estimation: ${parsedError}`, { cause: e });
+        markTransactionErrorReported(enrichedError);
         console.error(enrichedError);
         throw enrichedError;
       }
+
+      const value = args.value;
+      const rest = { ...args } as any; // Not sure how to type this
+
+      return await writeContractAsync({
+        ...rest,
+        address: args.address,
+        account: account.address,
+        abi: args.abi,
+        functionName: args.functionName,
+        args: args.args,
+        value: value as any, // TODO: For some reason value is typed as undefined, so casting it to any
+        gas: gasWithBuffer,
+      }).catch((e) => {
+        markTransactionErrorReported(e);
+        throw e;
+      });
     },
     [token, account.address, config, chainId, errorMessage, writeContractAsync, onEstimateGas, dismissLoadingToast],
   );

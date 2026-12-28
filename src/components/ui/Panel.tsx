@@ -2,7 +2,7 @@ import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/
 import useIsMobile from "@/hooks/display/useIsMobile";
 import useIsTablet from "@/hooks/display/useIsTablet";
 import { cn } from "@/utils/utils";
-import { useMemo } from "react";
+import { Fragment, isValidElement, useMemo } from "react";
 import { renderAnnouncement } from "../AnnouncementBanner";
 import { Card } from "./Card";
 
@@ -62,10 +62,11 @@ const Panel = ({
   const isMobile = useIsMobile();
 
   if (isMobile) {
+    const canUseAsChild = isValidElement(trigger) && trigger.type !== Fragment;
     return (
       <Drawer {...drawerProps} open={isOpen} onOpenChange={() => toggle()}>
-        <DrawerTrigger>{trigger}</DrawerTrigger>
-        <DrawerContent>
+        <DrawerTrigger asChild={canUseAsChild}>{trigger}</DrawerTrigger>
+        <DrawerContent aria-describedby={undefined}>
           <DrawerTitle className="sr-only">{screenReaderTitle}</DrawerTitle>
           {props.children}
         </DrawerContent>
@@ -95,15 +96,20 @@ export const TabletPanel = ({
   toggle,
   panelProps,
   drawerProps,
+  screenReaderTitle = "Panel",
   ...props
 }: IPanel) => {
   const isTablet = useIsTablet();
 
   if (isTablet) {
+    const canUseAsChild = isValidElement(trigger) && trigger.type !== Fragment;
     return (
       <Drawer {...drawerProps} open={isOpen} onOpenChange={() => toggle()}>
-        <DrawerTrigger>{trigger}</DrawerTrigger>
-        <DrawerContent>{props.children}</DrawerContent>
+        <DrawerTrigger asChild={canUseAsChild}>{trigger}</DrawerTrigger>
+        <DrawerContent aria-describedby={undefined}>
+          <DrawerTitle className="sr-only">{screenReaderTitle}</DrawerTitle>
+          {props.children}
+        </DrawerContent>
       </Drawer>
     );
   }

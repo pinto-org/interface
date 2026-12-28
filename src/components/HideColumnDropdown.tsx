@@ -1,6 +1,6 @@
 import eyeballCrossed from "@/assets/misc/eyeball-crossed.svg";
 import { Button } from "@/components/ui/Button";
-import { Drawer, DrawerContent, DrawerTrigger } from "@/components/ui/Drawer";
+import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/Drawer";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -40,8 +40,9 @@ export const HideColumnDropdown = ({ hiddenFields, toggleColumn, resetAllHiddenC
   if (isMobile) {
     return (
       <Drawer open={isOpen} onOpenChange={() => toggle()}>
-        <DrawerTrigger>{trigger}</DrawerTrigger>
-        <DrawerContent className="px-4 pb-2">
+        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+        <DrawerContent aria-describedby={undefined} className="px-4 pb-2">
+          <DrawerTitle className="sr-only">Hide Columns</DrawerTitle>
           <div className="max-h-[300px] overflow-auto my-2">
             {seasonColumns.map(({ id, dropdownName, name }) => {
               if (nonHideableFields.includes(id)) {
@@ -50,10 +51,13 @@ export const HideColumnDropdown = ({ hiddenFields, toggleColumn, resetAllHiddenC
               const checked = hiddenFields.includes(id);
               const extraClasses = hiddenFields.includes(id) ? "line-through" : "";
               return (
-                <div
+                <button
                   key={id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
                   onClick={() => toggleColumn(id)}
-                  className={`flex items-center h-[36px] gap-2 ${extraClasses}`}
+                  className={`w-full text-left flex items-center h-[36px] gap-2 ${extraClasses}`}
                 >
                   <IconImage
                     className={`${!checked ? "opacity-100" : "opacity-0"} flex items-center justify-center`}
@@ -61,43 +65,7 @@ export const HideColumnDropdown = ({ hiddenFields, toggleColumn, resetAllHiddenC
                     size={4}
                   />
                   <span>{dropdownName || name}</span>
-                </div>
-              );
-            })}
-          </div>
-          <Button className="w-full text-base h-10" onClick={resetAllHiddenColumns} variant="outline">
-            Reset
-          </Button>
-        </DrawerContent>
-      </Drawer>
-    );
-  }
-
-  if (isMobile) {
-    return (
-      <Drawer open={isOpen} onOpenChange={() => toggle()}>
-        <DrawerTrigger>{trigger}</DrawerTrigger>
-        <DrawerContent className="px-4 pb-2">
-          <div className="max-h-[300px] overflow-auto my-2">
-            {seasonColumns.map(({ id, dropdownName, name }) => {
-              if (nonHideableFields.includes(id)) {
-                return null;
-              }
-              const checked = hiddenFields.includes(id);
-              const extraClasses = hiddenFields.includes(id) ? "line-through" : "";
-              return (
-                <div
-                  key={id}
-                  onClick={() => toggleColumn(id)}
-                  className={`flex items-center h-[36px] gap-2 ${extraClasses}`}
-                >
-                  <IconImage
-                    className={`${!checked ? "opacity-100" : "opacity-0"} flex items-center justify-center`}
-                    src={eyeballCrossed}
-                    size={4}
-                  />
-                  <span>{dropdownName || name}</span>
-                </div>
+                </button>
               );
             })}
           </div>

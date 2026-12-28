@@ -527,7 +527,7 @@ export default function useSeasonsData(
         if (!snapshot || !current) continue;
         allData.crosses = snapshot.crosses;
         allData.supply = TokenValue.fromBlockchain(snapshot.supply, tokenData.mainToken.decimals);
-        allData.supplyInPegLP = TokenValue.fromBlockchain(snapshot.supplyInPegLP, tokenData.mainToken.decimals);
+        allData.supplyInPegLP = TokenValue.fromHuman(snapshot.supplyInPegLP || 0, tokenData.mainToken.decimals);
         if (allData.unharvestablePods && allData.supply.gt(0)) {
           allData.podRate = allData.unharvestablePods.div(allData.supply, 18).mul(100);
         }
