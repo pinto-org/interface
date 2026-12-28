@@ -13,7 +13,8 @@ import { type Address, encodeFunctionData, maxUint256 } from "viem";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const LEGACY_SOW = "0xbb0a41927895F8ca2b4ECCc659ba158735fCF28B" as Address;
-const RELEASE_SOW = "0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9" as Address;
+const RETIRED_SOW = "0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9" as Address;
+const RELEASE_SOW = "0x0d5ce2b3bC4518a3bB1d87bf082Ea2e9Cb836b99" as Address;
 const HASH_FULFILLED_MAX = "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
 const HASH_FULFILLED_DUST = "0x2222222222222222222222222222222222222222222222222222222222222222" as const;
 const HASH_ACTIVE_RELEASE = "0x3333333333333333333333333333333333333333333333333333333333333333" as const;
@@ -21,6 +22,8 @@ const HASH_NEW_ACTIVE = "0x44444444444444444444444444444444444444444444444444444
 
 const fixture = vi.hoisted(() => ({
   chainId: 8453,
+  loadingTemperature: false,
+  currentTemperature: 6000,
   hasPublicClient: true,
   requisitionsFetching: false,
   orders: [] as TractorRequisitionEvent<SowBlueprintData>[],
@@ -70,7 +73,10 @@ vi.mock("@/hooks/display/useDelayedLoading", () => ({
 }));
 
 vi.mock("@/hooks/useContinuousMorningTime", () => ({
-  useScaledTemperature: () => ({ scaled: TokenValue.fromHuman("6000", 6) }),
+  useScaledTemperature: () => ({
+    scaled: TokenValue.fromHuman(fixture.currentTemperature, 6),
+    isLoading: fixture.loadingTemperature,
+  }),
 }));
 
 vi.mock("@/state/tractor/useTractorPublishedRequisitions", () => ({
@@ -196,6 +202,8 @@ function findButton(label: string): HTMLButtonElement {
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   fixture.chainId = 8453;
+  fixture.loadingTemperature = false;
+  fixture.currentTemperature = 6000;
   fixture.hasPublicClient = true;
   fixture.requisitionsFetching = false;
   fixture.orders = [
@@ -763,4 +771,40 @@ test("switching chains A -> B -> A mid-simulation does not revive an invalidated
     (btn) => btn.textContent?.trim() === "Execute",
   );
   expect(executeButtons).toHaveLength(0);
+});
+
+test("Plow waits for a fresh Temperature and includes an order at its exact minimum", async () => {
+  fixture.loadingTemperature = true;
+  fixture.currentTemperature = 0;
+  renderPlow();
+  await settle();
+  expect(container.textContent).toContain("Loading orders...");
+  expect(container.textContent).not.toContain("0x3333...3333");
+  fixture.loadingTemperature = false;
+  fixture.currentTemperature = 5311.999999;
+  renderPlow();
+  await settle();
+  expect(container.textContent).not.toContain("0x3333...3333");
+  fixture.currentTemperature = 5312;
+  renderPlow();
+  await settle();
+  expect(container.textContent).toContain("0x3333...3333");
+  expect(fixture.simulateContract).not.toHaveBeenCalled();
+});
+
+test("Plow excludes retired orders even with valid counters and never simulates them", async () => {
+  fixture.orders = [makeOrder(HASH_ACTIVE_RELEASE, RETIRED_SOW), makeOrder(HASH_NEW_ACTIVE, RELEASE_SOW)];
+  fixture.multicall.mockResolvedValue([
+    { status: "success", result: 250_000000n },
+    { status: "success", result: 250_000000n },
+  ]);
+  renderPlow();
+  await settle();
+  expect(container.textContent).not.toContain("0x3333...3333");
+  expect(container.textContent).toContain("0x4444...4444");
+  await act(async () => findButton("Simulate all transactions").click());
+  await settle();
+  expect(fixture.simulateContract).toHaveBeenCalledTimes(1);
+  expect(fixture.simulateContract.mock.calls[0][0].args[0].blueprintHash).toBe(HASH_NEW_ACTIVE);
+  expect(fixture.writeWithEstimateGas).not.toHaveBeenCalled();
 });

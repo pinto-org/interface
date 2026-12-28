@@ -620,7 +620,7 @@ export interface ISeasonsButton extends HTMLAttributes<HTMLButtonElement> {
 export default function SeasonsButton({ isOpen = false, togglePanel, ...props }: ISeasonsButton) {
   const { current: season, sunriseBlock } = useSunData();
   const sunrise = useSunriseTemperature(isOpen, season, sunriseBlock);
-  const fieldSnapshots = useFieldSnapshots();
+  const fieldSnapshots = useFieldSnapshots(isOpen);
   const siloSnapshots = useSiloSnapshots();
   const newPintoSupplySnapshots = useSupplySnapshots();
   const evaluationParams = useDiamondEvalulationParameters();

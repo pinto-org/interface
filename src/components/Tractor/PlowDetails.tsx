@@ -3,6 +3,7 @@ import { diamondABI } from "@/constants/abi/diamondABI";
 import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import useTransaction from "@/hooks/useTransaction";
 import { RequisitionEvent, SowBlueprintData } from "@/lib/Tractor";
+import { usesRetiredTractorRoute } from "@/utils/tractorRetirement";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useCallback } from "react";
@@ -46,7 +47,7 @@ export function PlowDetails({ requisition, isOpen, onClose, onSuccess }: PlowDet
   });
 
   const handlePlow = useCallback(async () => {
-    if (!requisition || !protocolAddress) return;
+    if (!requisition || !protocolAddress || usesRetiredTractorRoute(requisition.requisition.blueprint.data)) return;
     setSubmitting(true);
 
     try {
@@ -71,7 +72,13 @@ export function PlowDetails({ requisition, isOpen, onClose, onSuccess }: PlowDet
   }, [requisition, protocolAddress, writeWithEstimateGas, setSubmitting]);
 
   const handleSimulate = useCallback(async () => {
-    if (!requisition || !protocolAddress || !publicClient) return;
+    if (
+      !requisition ||
+      !protocolAddress ||
+      !publicClient ||
+      usesRetiredTractorRoute(requisition.requisition.blueprint.data)
+    )
+      return;
     setIsSimulating(true);
 
     try {

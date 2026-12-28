@@ -239,8 +239,8 @@ export function Plow() {
     <>
       <ExecuteOrdersTab
         orders={sowRequisitions}
-        isLoading={requisitionsLoading || fulfillmentLoading}
-        isRefreshing={fulfillmentFetching}
+        isLoading={requisitionsLoading || fulfillmentLoading || temperatures.isLoading}
+        isRefreshing={fulfillmentFetching || temperatures.isLoading}
         columns={columns}
         filterOrders={filterOrders}
         calculateProfit={calculateOrderProfit}

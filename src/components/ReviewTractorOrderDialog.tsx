@@ -5,6 +5,7 @@ import useSignTractorBlueprint from "@/hooks/tractor/useSignTractorBlueprint";
 import useTransaction from "@/hooks/useTransaction";
 import { Blueprint, PublisherTractorExecution, Requisition, useGetBlueprintHash } from "@/lib/Tractor";
 import { refreshAfterTractorExecution } from "@/utils/tractorQueryRefresh";
+import { usesRetiredTractorRoute } from "@/utils/tractorRetirement";
 import { cn } from "@/utils/utils";
 import { CheckIcon } from "@radix-ui/react-icons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -121,6 +122,10 @@ export default function ReviewTractorOrderDialog({
     }
 
     try {
+      if (usesRetiredTractorRoute(signedReq.blueprint.data)) {
+        toast.error("This order uses a retired Tractor route. Refresh before creating a new order.");
+        return;
+      }
       setSubmitting(true);
       // Check if we need to include deposit optimization calls
       if (depositOptimizationCalls && depositOptimizationCalls.length > 0) {
@@ -172,7 +177,9 @@ export default function ReviewTractorOrderDialog({
               {isViewOnly ? `View ${orderConfig.title.replace("Review and Publish ", "")}` : orderConfig.title}
             </DialogTitle>
             <DialogDescription className="px-6 pinto-sm-light text-pinto-light">
-              {orderConfig.description(isViewOnly)}
+              {usesRetiredTractorRoute(blueprint.data)
+                ? "This order uses a retired route. You can still review its original terms and history."
+                : orderConfig.description(isViewOnly)}
             </DialogDescription>
           </DialogHeader>
           <Col>

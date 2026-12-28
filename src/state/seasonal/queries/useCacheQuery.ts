@@ -37,6 +37,8 @@ interface CacheQueryConfig<T, R> {
   extraVars?: Record<string, unknown>;
   resultKey: keyof T;
   resultTimestamp: ResultTimestampFn<R>;
+  // Dense snapshots whose final row can lag behind the requested Season.
+  snapshotSeason?: (entry: R) => number;
   convertResult: ConvertEntryFn<R>;
   orderBy?: string;
   orderDirection?: "asc" | "desc";
@@ -96,7 +98,12 @@ export function useCacheQuery<T, R>(
     (data: R[]) => {
       return data
         .map((v, idx) => {
-          if (idx < data.length - 1 || (sparseData && idx === data.length - 1)) {
+          // An absent current Season does not make its predecessor current.
+          if (
+            idx < data.length - 1 ||
+            sparseData ||
+            (config.snapshotSeason && config.snapshotSeason(v) < config.toSeason)
+          ) {
             const seasonEnd = new Date(config.resultTimestamp(data[idx]));
             seasonEnd.setHours(seasonEnd.getHours() + 1);
             return config.convertResult(v, seasonEnd);
@@ -105,7 +112,7 @@ export function useCacheQuery<T, R>(
         })
         .filter((v): v is SeasonalChartData => v !== undefined);
     },
-    [config.resultTimestamp, config.convertResult, sparseData],
+    [config.resultTimestamp, config.convertResult, sparseData, config.snapshotSeason, config.toSeason],
   );
 
   const historicalQueryFn = useCallback(async () => {
@@ -186,6 +193,13 @@ export function useCacheQuery<T, R>(
     queryKey: currentQueryKey,
     queryFn: currentQueryFn,
     select: selectCurrent,
+    refetchInterval: ({ state }) =>
+      config.snapshotSeason &&
+      currentSeason === config.toSeason &&
+      state.status === "success" &&
+      state.data?.length === 0
+        ? 60_000
+        : false,
     enabled: enabled && !!config.toSeason && !disabled && !SG_FETCH_DISABLED,
     gcTime: 60 * 1000,
     retry: 1,

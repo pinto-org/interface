@@ -21,7 +21,7 @@ import {
   fieldInitialSoilAtom,
   fieldPodlineAtom,
   fieldQueryKeysAtom,
-  fieldTemperatureAtom,
+  fieldTemperatureSampleAtom,
   fieldTotalSoilAtom,
   fieldWeatherAtom,
   morningFieldDevModeAtom,
@@ -165,21 +165,26 @@ const useUpdateInitialSoil = () => {
 
 export const useTemperatureQuery = () => {
   const diamond = useProtocolAddress();
+  const season = useSeason();
 
   return useReadContracts({
     contracts: [
       { address: diamond, abi: diamondABI, functionName: "maxTemperature" as const },
       { address: diamond, abi: diamondABI, functionName: "temperature" as const },
+      { address: diamond, abi: diamondABI, functionName: "season" as const },
     ],
     allowFailure: false,
     scopeKey: "field",
-    ...settings.query,
+    query: {
+      ...settings.query,
+      refetchInterval: ({ state }) => (state.data?.[2] === season ? INTERVAL : 15_000),
+    },
   });
 };
 
 // ---------------------------------------- Temperature ----------------------------------------
 const useUpdateTemperature = () => {
-  const setTemperatures = useSetAtom(fieldTemperatureAtom);
+  const setTemperatures = useSetAtom(fieldTemperatureSampleAtom);
 
   const query = useTemperatureQuery();
 
@@ -189,8 +194,12 @@ const useUpdateTemperature = () => {
   useEffect(() => {
     const max = query?.data?.[0];
     const scaled = query?.data?.[1];
+    const season = query?.data?.[2];
 
-    if (!exists(max) || !exists(scaled)) return;
+    if (!exists(max) || !exists(scaled) || !exists(season)) {
+      setTemperatures(null);
+      return;
+    }
 
     console.debug("[protocol/field/useUpdateTemperature]: data", {
       max,
@@ -198,6 +207,7 @@ const useUpdateTemperature = () => {
     });
 
     setTemperatures({
+      season,
       max: TV.fromBigInt(max, TEMPERATURE_DECIMALS),
       scaled: TV.fromBigInt(scaled, TEMPERATURE_DECIMALS),
       isLoading: false,

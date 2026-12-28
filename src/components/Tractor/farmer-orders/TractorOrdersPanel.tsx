@@ -20,6 +20,7 @@ import { useTractorSowOrderbook } from "@/state/tractor/useTractorSowOrders";
 import { tryExtractErrorMessage } from "@/utils/error";
 import { stringEq } from "@/utils/string";
 import { refreshTractorOrders } from "@/utils/tractorQueryRefresh";
+import { usesRetiredTractorRoute } from "@/utils/tractorRetirement";
 import { MayArray } from "@/utils/types.generic";
 import { arrayify, cn } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -346,6 +347,7 @@ function TractorOrdersPanelGeneric({
   const handleModifyClick = useCallback(
     (order: UnifiedTractorOrder) => {
       if (
+        usesRetiredTractorRoute(order.requisition.requisition.blueprint.data) ||
         (isSowOrder(order) && sowModifyDisabled) ||
         (isConvertUpOrder(order) && (convertUpModifyDisabled || isConvertUpOrderFullyExecuted(order)))
       ) {
@@ -570,6 +572,7 @@ function TractorOrdersPanelGeneric({
           const badge = getOrderTypeBadge(order.type);
           const orderHashLower = order.requisition.requisition.blueprintHash.toLowerCase();
           const isHighlighted = activeHighlight?.hash === orderHashLower;
+          const retired = usesRetiredTractorRoute(order.requisition.requisition.blueprint.data);
           const isHighlightFading = isHighlighted && Boolean(activeHighlight?.fading);
 
           return (
@@ -596,6 +599,12 @@ function TractorOrdersPanelGeneric({
               )}
 
               <div className={cn(orderTypes.length > 1 && "mt-3")}>
+                {retired && !order.isCancelled && !order.isComplete && (
+                  <p className="mb-2 rounded-lg bg-pinto-gray-1 p-3 text-sm text-pinto-gray-5">
+                    <strong>Retired route.</strong> This order can no longer run. Your deposits are unchanged. Cancel
+                    this order before creating a new one.
+                  </p>
+                )}
                 {isSowOrder(order) && (
                   <FarmerTractorSowOrderCard
                     req={order.requisition}
@@ -606,7 +615,7 @@ function TractorOrdersPanelGeneric({
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
                     isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
-                    isModifyDisabled={sowModifyDisabled}
+                    isModifyDisabled={retired || sowModifyDisabled}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />
@@ -622,7 +631,7 @@ function TractorOrdersPanelGeneric({
                     onCancelClick={(_, e) => handleCancelOrder(order, e)}
                     isSubmitting={submitting}
                     isConfirming={isConfirming || lockedOrderHashes.has(orderHashLower)}
-                    isModifyDisabled={convertUpModifyDisabled || isConvertUpOrderFullyExecuted(order)}
+                    isModifyDisabled={retired || convertUpModifyDisabled || isConvertUpOrderFullyExecuted(order)}
                     isHighlighted={isHighlighted}
                     isHighlightFading={isHighlightFading}
                   />

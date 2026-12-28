@@ -3,6 +3,7 @@ import { SG_FETCH_DISABLED } from "@/constants/subgraph";
 import { atom } from "jotai";
 import { atomWithImmer } from "jotai-immer";
 import { Field, FieldPodLine, FieldQueryKeys, FieldTemperature, FieldWeather, InitialSoil, TotalSoil } from ".";
+import { seasonAtom } from "../sun/sun.atoms";
 
 export const fieldTotalSoilAtom = atom<TotalSoil>({
   totalSoil: TV.fromHuman(-1, 6),
@@ -15,10 +16,18 @@ export const fieldInitialSoilAtom = atom<InitialSoil>({
   isLoading: SG_FETCH_DISABLED ? false : true,
 });
 
-export const fieldTemperatureAtom = atomWithImmer<FieldTemperature>({
+const loadingTemperature: FieldTemperature = {
   max: TV.NEGATIVE_ONE,
   scaled: TV.NEGATIVE_ONE,
   isLoading: true,
+};
+
+// The Season and temperature queries settle independently at Sunrise. Do not
+// apply the Morning curve or quote a Sow with a different Season's maximum.
+export const fieldTemperatureSampleAtom = atom<(FieldTemperature & { season: number }) | null>(null);
+export const fieldTemperatureAtom = atom<FieldTemperature>((get) => {
+  const sample = get(fieldTemperatureSampleAtom);
+  return sample && sample.season === get(seasonAtom).current ? sample : loadingTemperature;
 });
 
 // Shared state between Sow and Field for tractor button animation

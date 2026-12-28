@@ -3371,6 +3371,7 @@ function redactEmbeddedJsonSegments(
     }
     const closer = ch === "{" ? "}" : "]";
     let braceDepth = 0;
+    let otherDepth = 0;
     let inString = false;
     let escaped = false;
     let hasString = false;
@@ -3398,6 +3399,10 @@ function redactEmbeddedJsonSegments(
           end = j + 1;
           break;
         }
+      } else if (c === "[" || c === "{") {
+        otherDepth++;
+      } else if (c === "]" || c === "}") {
+        otherDepth--;
       }
     }
     if (end === -1) {
@@ -3407,7 +3412,9 @@ function redactEmbeddedJsonSegments(
       i++;
       continue;
     }
-    if (!hasString) {
+    // A net imbalance of the other delimiter outside strings rules out JSON.
+    // Leave these segments for plain-text redaction without throwing once per candidate.
+    if (!hasString || otherDepth !== 0) {
       i = end;
       continue;
     }

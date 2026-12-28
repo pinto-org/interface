@@ -54,7 +54,7 @@ const FIELD_SNAPSHOTS_FORK_QUERY = gql`
   }
 `;
 
-export default function useFieldSnapshots() {
+export default function useFieldSnapshots(waitForCurrent = false) {
   const season = useSeason();
   const chainId = useChainId();
   const tokenData = useTokenData();
@@ -117,6 +117,12 @@ export default function useFieldSnapshots() {
     },
     enabled: !!season,
     staleTime: Infinity,
+    refetchInterval: ({ state }) =>
+      waitForCurrent &&
+      state.status === "success" &&
+      !state.data?.fieldHourlySnapshots.some((row) => row.season === season)
+        ? 60_000
+        : false,
   });
   return { data: query.data ?? [], queryKey: queryKey };
 }

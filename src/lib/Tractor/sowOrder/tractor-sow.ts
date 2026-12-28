@@ -23,6 +23,7 @@ import { TEMPERATURE_DECIMALS } from "@/state/protocol/field";
 import { sanitizeNumericInputValue } from "@/utils/string";
 import { assertTractorDeploymentReady } from "@/utils/tractorDeployment";
 import { sowOrderProgress } from "@/utils/tractorDisplay";
+import { includeTractorRoute } from "@/utils/tractorRetirement";
 import {
   SOW_RELEASE_SELECTOR,
   SOW_TIMESTAMP_REFERRAL_SELECTOR,
@@ -584,6 +585,7 @@ export async function loadOrderbookData(
 
     // Filter requisitions according to requested cancellation mode and completion status
     const activeRequisitions = requisitions.filter((req) => {
+      if (!includeTractorRoute(req.requisition.blueprint.data, loadOptions)) return false;
       const hash = req.requisition.blueprintHash;
       if (knownBlueprintHashes.has(hash.toLowerCase())) {
         return false;
@@ -654,6 +656,7 @@ export async function loadOrderbookData(
     // Process requisitions in a single loop (already sorted by temperature)
     const completedOrdersLower = new Set(Array.from(completedOrders, (h) => h.toLowerCase()));
     const orderbookData: OrderbookEntry[] = (activeApiEntries ?? []).filter((entry) => {
+      if (!includeTractorRoute(entry.requisition.blueprint.data, loadOptions)) return false;
       const hashLower = entry.requisition.blueprintHash.toLowerCase();
       if (!loadOptions.cancelled && cancelledHashes.has(hashLower)) return false;
       if (!!loadOptions.filterOutCompleted && (entry.isComplete || completedOrdersLower.has(hashLower))) return false;
