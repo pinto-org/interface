@@ -72,7 +72,7 @@ export default function StatPanelAltDisplay({
       <span className="flex flex-col sm:flex-row gap-1 sm:gap-6 items-start sm:items-center">
         <span
           className={`flex flex-col relative group transition-colors ${claimableValue.gt(0) ? "sm:hover:cursor-pointer sm:hover:text-pinto-green-4" : ""}`}
-          onClick={() => (claimableValue.gt(0) ? submitClaimRewards() : undefined)}
+          onClick={() => (claimableValue.gt(0) ? void submitClaimRewards().catch(() => {}) : undefined)}
           onMouseEnter={() => claimableValue.gt(0) && setHoveredButton("claim")}
           onMouseLeave={() => claimableValue.gt(0) && setHoveredButton("")}
         >

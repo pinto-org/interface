@@ -170,7 +170,9 @@ function Silo() {
                       targetAnchor="right"
                       source90Degree={true}
                       perpLength={10}
-                      onClick={submitClaimRewards}
+                      onClick={() => {
+                        void submitClaimRewards().catch(() => {});
+                      }}
                     />
                   )}
                 </div>

@@ -5,6 +5,7 @@ import { useProtocolAddress } from "@/hooks/pinto/useProtocolAddress";
 import useTransaction from "@/hooks/useTransaction";
 import { useFarmerBalances } from "@/state/useFarmerBalances";
 import { toSafeTVFromHuman } from "@/utils/number";
+import { isTransactionErrorReported } from "@/utils/transaction";
 import { FarmFromMode, Token } from "@/utils/types";
 import { exists } from "@/utils/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -140,7 +141,7 @@ export default function SmartSubmitButton({
         if (requiresDiamondAllowance) {
           if (!spender) throw new Error("Spender required");
 
-          return writeWithEstimateGas({
+          return await writeWithEstimateGas({
             abi: diamondABI,
             address: diamond,
             functionName: "approveToken",
@@ -148,17 +149,18 @@ export default function SmartSubmitButton({
           });
         }
 
-        return writeWithEstimateGas({
+        return await writeWithEstimateGas({
           abi: erc20Abi,
           address: token?.address ?? ZERO_ADDRESS,
           functionName: "approve",
           args: [spender ?? diamond, inputAmount.toBigInt()],
         });
       } catch (e) {
-        console.error(e);
-        toast.dismiss();
-        toast.error("Approval failed");
-        throw e;
+        if (!isTransactionErrorReported(e)) {
+          console.error(e);
+          toast.dismiss();
+          toast.error("Approval failed");
+        }
       } finally {
         setSubmittingApproval(false);
       }
@@ -183,7 +185,11 @@ export default function SmartSubmitButton({
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        approveOrRun();
+        void approveOrRun().catch((err) => {
+          if (!isTransactionErrorReported(err)) {
+            console.error(err);
+          }
+        });
       }}
     >
       {isConfirmingApproval

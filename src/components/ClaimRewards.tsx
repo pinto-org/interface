@@ -74,7 +74,7 @@ export default function ClaimRewards({ trigger }: RewardsClaimProps) {
 
   async function onSubmit() {
     if (!account.address) return;
-    submitClaimRewards();
+    void submitClaimRewards().catch(() => {});
   }
 
   return (
@@ -83,6 +83,7 @@ export default function ClaimRewards({ trigger }: RewardsClaimProps) {
         {trigger}
       </DialogTrigger>
       <DialogContent
+        aria-describedby={undefined}
         className="max-w-max flex flex-col gap-0"
         onOpenAutoFocus={(e) => {
           e.preventDefault();

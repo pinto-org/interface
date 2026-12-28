@@ -54,7 +54,9 @@ const useAvailableActions = () => {
       id: "claim",
       label: "Claim Yield",
       variant: "gradient",
-      onClick: submitClaimRewards,
+      onClick: () => {
+        void submitClaimRewards().catch(() => {});
+      },
       enabled: claimEnabled,
       priority: 5,
     },
@@ -160,6 +162,7 @@ const MoreActions = ({ actions, mainActionAvailable }: { actions: Action[]; main
       isOpen={isOpen}
       toggle={() => setIsOpen(!isOpen)}
       side="right"
+      screenReaderTitle="Suggested Actions"
       panelProps={{
         className: `max-w-panel-price w-panel-price mt-4 ${
           isOpen ? "translate-x-12 mr-12" : "translate-x-full -mr-12"

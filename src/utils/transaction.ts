@@ -201,34 +201,38 @@ type TransactionErrorKind =
   | "rpc_http_client";
 
 function classifyTransactionError(error: unknown): TransactionErrorKind | null {
-  const { texts, httpStatuses, hasContractRevert, perTxGasLimitError } = collectErrorMetadata(error);
-  if (hasContractRevert) return null;
+  try {
+    const { texts, httpStatuses, hasContractRevert, perTxGasLimitError } = collectErrorMetadata(error);
+    if (hasContractRevert) return null;
 
-  const combined = texts.join("\n");
+    const combined = texts.join("\n");
 
-  if (httpStatuses.has(413) || PAYLOAD_TOO_LARGE_PATTERN.test(combined)) {
-    return "payload_too_large";
+    if (httpStatuses.has(413) || PAYLOAD_TOO_LARGE_PATTERN.test(combined)) {
+      return "payload_too_large";
+    }
+
+    if (httpStatuses.has(429) || RATE_LIMIT_PATTERN.test(combined)) {
+      return "rate_limited";
+    }
+
+    if (perTxGasLimitError) {
+      return perTxGasLimitError.maxGasLimit === MAX_TX_GAS_LIMIT ? "gas_limit_eip7825" : "gas_limit";
+    }
+
+    if (PER_TX_GAS_LIMIT_PATTERN.test(combined)) {
+      // External RPC strings vary by client and chain; keep guidance chain-neutral rather than
+      // heuristically guessing whether a number in the message is the ceiling or the submitted gas.
+      return "gas_limit";
+    }
+
+    if (RPC_HTTP_CLIENT_ERROR_PATTERN.test(combined)) {
+      return "rpc_http_client";
+    }
+
+    return null;
+  } catch {
+    return null;
   }
-
-  if (httpStatuses.has(429) || RATE_LIMIT_PATTERN.test(combined)) {
-    return "rate_limited";
-  }
-
-  if (perTxGasLimitError) {
-    return perTxGasLimitError.maxGasLimit === MAX_TX_GAS_LIMIT ? "gas_limit_eip7825" : "gas_limit";
-  }
-
-  if (PER_TX_GAS_LIMIT_PATTERN.test(combined)) {
-    // External RPC strings vary by client and chain; keep guidance chain-neutral rather than
-    // heuristically guessing whether a number in the message is the ceiling or the submitted gas.
-    return "gas_limit";
-  }
-
-  if (RPC_HTTP_CLIENT_ERROR_PATTERN.test(combined)) {
-    return "rpc_http_client";
-  }
-
-  return null;
 }
 
 /**
@@ -249,6 +253,57 @@ export function isPerTxGasLimitError(error: unknown): boolean {
  * genuine decoded contract reverts while surfacing actionable messages for RPC transport,
  * payload-size, rate-limit, and per-transaction gas-cap errors.
  */
+const reportedTransactionErrors = new WeakSet<object>();
+const reportedPrimitiveTransactionErrors = new Map<string, number>();
+const PRIMITIVE_ERROR_TTL_MS = 2_000;
+const MAX_REPORTED_PRIMITIVE_ERRORS = 32;
+
+function primitiveErrorKey(error: unknown): string | undefined {
+  if (error === null) return "null:null";
+  if (error === undefined) return "undefined:undefined";
+  if (typeof error === "object") {
+    return undefined;
+  }
+  return `${typeof error}:${String(error)}`;
+}
+
+export function markTransactionErrorReported(error: unknown): void {
+  if (typeof error === "object" && error !== null) {
+    reportedTransactionErrors.add(error);
+    return;
+  }
+  const key = primitiveErrorKey(error);
+  if (!key) return;
+  const now = Date.now();
+  for (const [k, ts] of reportedPrimitiveTransactionErrors) {
+    if (now - ts >= PRIMITIVE_ERROR_TTL_MS) {
+      reportedPrimitiveTransactionErrors.delete(k);
+    }
+  }
+  if (reportedPrimitiveTransactionErrors.size >= MAX_REPORTED_PRIMITIVE_ERRORS) {
+    const oldestKey = reportedPrimitiveTransactionErrors.keys().next().value;
+    if (oldestKey !== undefined) {
+      reportedPrimitiveTransactionErrors.delete(oldestKey);
+    }
+  }
+  reportedPrimitiveTransactionErrors.set(key, now);
+}
+
+export function isTransactionErrorReported(error: unknown): boolean {
+  if (typeof error === "object" && error !== null) {
+    return reportedTransactionErrors.has(error);
+  }
+  const key = primitiveErrorKey(error);
+  if (!key) return false;
+  const ts = reportedPrimitiveTransactionErrors.get(key);
+  if (ts === undefined) return false;
+  if (Date.now() - ts >= PRIMITIVE_ERROR_TTL_MS) {
+    reportedPrimitiveTransactionErrors.delete(key);
+    return false;
+  }
+  return true;
+}
+
 export function formatTransactionError(error: unknown, fallbackMessage?: string): string {
   switch (classifyTransactionError(error)) {
     case "payload_too_large":
@@ -270,12 +325,16 @@ export function formatTransactionError(error: unknown, fallbackMessage?: string)
   }
 
   if (error && typeof error === "object") {
-    const obj = error as { shortMessage?: unknown; message?: unknown };
-    if (typeof obj.shortMessage === "string" && obj.shortMessage.length > 0) {
-      return obj.shortMessage;
-    }
-    if (typeof obj.message === "string" && obj.message.length > 0) {
-      return obj.message;
+    try {
+      const obj = error as { shortMessage?: unknown; message?: unknown };
+      if (typeof obj.shortMessage === "string" && obj.shortMessage.length > 0) {
+        return obj.shortMessage;
+      }
+      if (typeof obj.message === "string" && obj.message.length > 0) {
+        return obj.message;
+      }
+    } catch {
+      return fallbackMessage || "Transaction failed";
     }
   }
 

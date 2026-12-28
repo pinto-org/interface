@@ -1,5 +1,6 @@
 import { Dialog, DialogContent, DialogOverlay } from "@/components/ui/Dialog";
 import { cn } from "@/utils/utils";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
 import Markdown from "react-markdown";
 
@@ -24,6 +25,7 @@ export default function CardModal({ isOpen, onOpenChange, cardData }: CardModalP
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogOverlay className="bg-pinto-morning-yellow-0/80" />
       <DialogContent
+        aria-describedby={undefined}
         className={cn(
           "w-[90vw] max-h-[90dvh] sm:w-[60rem]",
           "max-w-none",
@@ -50,7 +52,9 @@ export default function CardModal({ isOpen, onOpenChange, cardData }: CardModalP
           <div className="flex flex-col gap-6 flex-shrink-0">
             <div className="flex flex-row items-center gap-6 sm:gap-8">
               <img src={cardData.logo} className="w-12 h-12 flex-shrink-0" alt={cardData.title} />
-              <h2 className="text-2xl sm:text-4xl leading-[1.1] font-thin text-black">{cardData.title}</h2>
+              <DialogPrimitive.Title asChild>
+                <h2 className="text-2xl sm:text-4xl leading-[1.1] font-thin text-black">{cardData.title}</h2>
+              </DialogPrimitive.Title>
             </div>
           </div>
           <div className="overflow-auto overscroll-auto">

@@ -3,7 +3,7 @@ import FrameAnimator from "@/components/LoadingSpinner";
 import { TraitsCard } from "@/components/TraitsCard";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Dialog, DialogContent } from "@/components/ui/Dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/Dialog";
 import { Separator } from "@/components/ui/Separator";
 import { abiSnippets } from "@/constants/abiSnippets";
 import { getCollectionName } from "@/constants/collections";
@@ -110,9 +110,11 @@ export const NFTDetailModal = ({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent
+        aria-describedby={undefined}
         className="w-[100vw] h-[100vh] sm:w-[95vw] sm:h-[95vh] lg:w-[100vw] lg:h-[70vh] lg:max-w-7xl lg:rounded-2xl border bg-white backdrop-blur-sm p-0 flex flex-col overflow-hidden"
         hideCloseButton
       >
+        <DialogTitle className="sr-only">{`${getCollectionName(selectedNFT.contractAddress)} #${selectedNFT.id}`}</DialogTitle>
         {/* Desktop Layout */}
         <div className="hidden lg:flex flex-1 min-h-0 relative">
           {/* Navigation Arrows - only show in grid mode */}

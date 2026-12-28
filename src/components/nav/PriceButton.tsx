@@ -16,7 +16,7 @@ import { stringEq } from "@/utils/string";
 import { getTokenIndex } from "@/utils/token";
 import { Token } from "@/utils/types";
 import { cn } from "@/utils/utils";
-import { HTMLAttributes, memo, useMemo, useState } from "react";
+import { HTMLAttributes, forwardRef, memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useChainId } from "wagmi";
 import { renderAnnouncement } from "../AnnouncementBanner";
@@ -317,21 +317,35 @@ export interface IPriceButton extends HTMLAttributes<HTMLButtonElement> {
   togglePanel: () => void;
 }
 
-const PriceTrigger = ({ isOpen, togglePanel, ...props }: IPriceButton) => {
+const PriceTrigger = forwardRef<HTMLButtonElement, IPriceButton>(({ isOpen, togglePanel, onClick, ...props }, ref) => {
   const priceData = usePriceData();
   const isMobile = useIsMobile();
   const isExtraSmall = useIsExtraSmall();
 
+  const handleClick = withTracking(
+    ANALYTICS_EVENTS.NAVIGATION.PRICE_BUTTON_TOGGLE,
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (isMobile && onClick) {
+        onClick(e);
+      } else {
+        togglePanel();
+        onClick?.(e);
+      }
+    },
+    {
+      panel_state: isOpen ? "open" : "closed",
+    },
+  );
+
   return (
     <Button
+      ref={ref}
       variant="outline-primary"
       size="default"
       rounded="full"
-      onClick={withTracking(ANALYTICS_EVENTS.NAVIGATION.PRICE_BUTTON_TOGGLE, togglePanel, {
-        panel_state: isOpen ? "open" : "closed",
-      })}
       noShrink
       {...props}
+      onClick={handleClick}
       className={cn(`flex flex-row gap-0.5 sm:gap-2 ${isOpen && "border-pinto-green"}`, props.className)}
     >
       <IconImage src={pintoIcon} size={6} alt="pinto icon" />
@@ -343,7 +357,8 @@ const PriceTrigger = ({ isOpen, togglePanel, ...props }: IPriceButton) => {
       {!isExtraSmall && <IconImage src={chevronDown} size={4} mobileSize={2.5} alt="chevron down" />}
     </Button>
   );
-};
+});
+PriceTrigger.displayName = "PriceTrigger";
 
 const PriceButton = memo(({ isOpen = false, togglePanel, ...props }: IPriceButton) => {
   return (

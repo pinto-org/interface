@@ -24,6 +24,7 @@ import { useQueryKeys } from "@/state/useQueryKeys";
 import useTokenData from "@/state/useTokenData";
 import { trackSimpleEvent } from "@/utils/analytics";
 import { formatter } from "@/utils/format";
+import { isTransactionErrorReported } from "@/utils/transaction";
 import { FarmToMode, Plot } from "@/utils/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -430,18 +431,20 @@ export default function FillOrder({ selectedOrderId }: FillOrderProps) {
 
       // Use farm to batch all order fills in one transaction
       // Success state will be set in onSuccess callback via ref
-      writeWithEstimateGas({
+      return await writeWithEstimateGas({
         address: diamondAddress,
         abi: beanstalkAbi,
         functionName: "farm",
         args: [farmData],
       });
     } catch (e) {
-      console.error("Fill order error:", e);
-      toast.dismiss();
-      const errorMessage =
-        e instanceof Error ? e.message : "Order Fill Failed. Please check your pod balance and try again.";
-      toast.error(errorMessage);
+      if (!isTransactionErrorReported(e)) {
+        console.error("Fill order error:", e);
+        toast.dismiss();
+        const errorMessage =
+          e instanceof Error ? e.message : "Order Fill Failed. Please check your pod balance and try again.";
+        toast.error(errorMessage);
+      }
       setSubmitting(false);
     }
   }, [

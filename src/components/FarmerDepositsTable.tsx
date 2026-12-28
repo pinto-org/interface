@@ -112,9 +112,15 @@ export default function FarmerDepositsTable({
         data-action-target="claimable-rewards"
         ref={rewardsRef}
         initial={initialState}
-        onClick={withTracking(ANALYTICS_EVENTS.OVERVIEW.DEPOSITS_CLAIM_REWARDS_CLICK, submitClaimRewards, {
-          source_component: "deposits_table",
-        })}
+        onClick={withTracking(
+          ANALYTICS_EVENTS.OVERVIEW.DEPOSITS_CLAIM_REWARDS_CLICK,
+          () => {
+            void submitClaimRewards().catch(() => {});
+          },
+          {
+            source_component: "deposits_table",
+          },
+        )}
         animate={{
           height: showRow ? "4.5rem" : 0,
           opacity: showRow ? 1 : 0,
