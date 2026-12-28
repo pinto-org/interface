@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PI-19: Revoke Approval for Eight Tractor Blueprints | Pinto</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 3rem) 6rem; max-width: 67rem; font: 1.0625rem/1.65 system-ui, sans-serif; color: #242d26; background: #fff }
+a { color: #176b39; text-underline-offset: .15em }
+a:hover { color: #0b4822 }
+nav { font-size: .9375rem; margin-bottom: 2rem; display: flex; gap: .75rem }
+h1,h2,h3,h4 { line-height: 1.22; text-wrap: balance; scroll-margin-top: 1.5rem }
+h1 { font-size: clamp(2rem, 5vw, 2.85rem); letter-spacing: -.035em; margin: 0 0 1.4rem }
+h2 { font-size: 1.8rem; margin: 2.4rem 0 1rem; border-top: 1px solid #d6e2d9; padding-top: 1.5rem }
+h3 { margin: 1.75rem 0 .6rem; font-size: 1.28rem }
+h4 { margin: 1.5rem 0 .65rem }
+p,ol,ul { max-width: 80ch; margin: .6rem 0 1rem; overflow-wrap: anywhere }
+ol,ul { padding-left: 1.6rem }
+li { margin-bottom: .7rem; padding-left: .15rem }
+code { font-size: .88em; font-family: ui-monospace, monospace }
+.table-wrap { overflow-x: auto; margin: 1rem 0 1.8rem }
+table { width: 100%; border-collapse: collapse; font-size: .93rem; line-height: 1.45; min-width: 42rem }
+th,td { border: 1px solid #d6e2d9; padding: .65rem .8rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; min-width: 7rem }
+th { background-color: #eff6f0 }
+tr:nth-child(even) { background-color: #f8faf8 }
+td a { overflow-wrap: anywhere }
+@media print { body { padding: 0; font-size: 10pt } nav { display:none } table { min-width: 0; font-size: 8pt } th,td { min-width: 0; padding: .3rem } tr,h1,h2,h3 { break-inside: avoid } }
+</style>
+</head>
+<body>
+<nav aria-label="Breadcrumb"><a href="/">Pinto</a> / <a href="/pi/">Pinto Improvements</a></nav>
+<main>
+<h1 id="pi-19-revoke-approval-for-eight-tractor-blueprints">PI-19: Revoke Approval for Eight Tractor Blueprints</h1>
+<p>Executed on December 27, 2026 at 16:42 UTC.</p>
+<h2 id="summary">Summary</h2>
+<p>Revoke approval for eight older <a href="https://docs.pinto.money/resources/glossary#tractor">Tractor</a> <a href="https://docs.pinto.money/resources/glossary#blueprint">Blueprints</a> so operators can no longer use them to fill orders on behalf of <a href="https://docs.pinto.money/resources/glossary#farmers">Farmers</a>. Orders using the seven Blueprints introduced in <a href="https://pinto.money/pi/18/#contract-changes-tractor-deployments">PI-18</a> are unaffected.</p>
+<h2 id="links">Links</h2>
+<ul>
+<li><a href="https://basescan.org/tx/0x19a7a7ed7ca154cf961cd0b9061e118993ea06e92b61cd829bfc9b45dcf777b6">Diamond Cut Transaction</a> · <a href="https://basescan.org/block/75996939">Base block 75,996,939</a> · 16:42:43 UTC · <a href="https://docs.pinto.money/resources/glossary#pcm">Pinto Contract Multisig (PCM)</a> nonce 33</li>
+<li><a href="https://basescan.org/tx/0x16d635269597fbae8be63a1aeba4206d13a5d81888ecde4e16c5b3877199fd2a#eventlog">Original approvals for the three 2025 Blueprints</a> and <a href="https://basescan.org/tx/0x3b26cc38f8e3c2603fb5a3066a7241b2a61304fde702f946c6d1a6ff803e5de3#eventlog">the five December 13, 2026 Blueprints</a></li>
+<li><a href="https://github.com/pinto-org/protocol/blob/52f7d43ec8a4d90d789f69d48bdae4c798d1baab/contracts/libraries/LibTractorPipe.sol#L62-L95">Tractor Pipe policy logic used by the initializer</a></li>
+</ul>
+<h2 id="problem">Problem</h2>
+<p>The <a href="https://pinto.money/pi/18/#solutions-6-tractor-orders">seven new Blueprints in PI-18</a> handle <a href="https://docs.pinto.money/resources/glossary#deposit">Deposit</a> withdrawals and operator tips directly. For orders signed with the eight older Blueprints, shared helpers could still withdraw Deposits or pay tips on the Farmer’s behalf.</p>
+<h2 id="solution">Solution</h2>
+<p>Remove the approvals for the older <a href="https://docs.pinto.money/resources/glossary#convert-up">Convert Up</a>, <a href="https://docs.pinto.money/resources/glossary#sow">Sow</a> and <a href="https://docs.pinto.money/resources/glossary#mow">Mow</a>–<a href="https://docs.pinto.money/resources/glossary#plant">Plant</a>–<a href="https://docs.pinto.money/resources/glossary#harvest">Harvest</a> Blueprints, including the Sow variants for referrals and redemption. Deposits and previous fills remain intact.</p>
+<p>An affected order can still appear open because revoking approval does not cancel the order or move it to a new Blueprint. Farmers who want to replace an order should check previous fills and cancel the old order first. Cancellation prevents overlapping fills if approval is restored. Farmers can then sign a new order for the remaining quantity using a PI-18 Blueprint.</p>
+<h2 id="rationale">Rationale</h2>
+<p>Keeping withdrawals and tips with the signed Blueprint limits the number of contracts that can act for a Farmer. Switching an order to a different Blueprint requires the Farmer’s consent. Revoking only the eight older approvals preserves that choice without invalidating unrelated orders.</p>
+<h2 id="contract-changes">Contract Changes</h2>
+<h3 id="initialization">Initialization</h3>
+<p>The PCM called <code>diamondCut</code> on the <a href="https://docs.pinto.money/resources/glossary#pinto">Pinto</a> Diamond at <a href="https://basescan.org/address/0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f#code"><code>0xD1A0D188E861ed9d15773a2F3574a2e94134bA8f</code></a> with an empty facet cut. It reused <code>InitAutoConvertAndTractorPipe.init(address,bytes,Policy[])</code> at <a href="https://basescan.org/address/0xEc3836d276773f490dF727F0429Fae8B1350CeA2#code"><code>0xEc3836d276773f490dF727F0429Fae8B1350CeA2</code></a>. The PCM passed <code>address(0)</code> for <code>release</code>, empty <code>releaseData</code> and eight policies. No additional initializer ran.</p>
+<h3 id="facet-changes">Facet Changes</h3>
+<p>No facets or Diamond function selectors were added, replaced or removed. No function code or ABI changed.</p>
+<h3 id="other-contract-parameter-changes">Other Contract / Parameter Changes</h3>
+<p>Removed the Tractor Pipe approval for each address and function selector below. Each policy previously allowed specific calls on behalf of the publisher. Passing <code>bytes32(0)</code> as the code hash and an empty callback list caused <code>LibTractorPipe.setPolicy</code> to delete the approval. To identify an affected order, match both the contract address and the selector in the signed call. Several Blueprints share a selector.</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Blueprint</th>
+<th>Release</th>
+<th>Contract address on Base</th>
+<th>Selector</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Convert Up</td>
+<td>2025</td>
+<td><a href="https://basescan.org/address/0x5167Ae1fF37bE08D9cc9188C7e64DB228B6F06ca#code"><code>0x5167Ae1fF37bE08D9cc9188C7e64DB228B6F06ca</code></a></td>
+<td><code>0x0fd2f3ed</code></td>
+</tr>
+<tr>
+<td>Sow</td>
+<td>2025</td>
+<td><a href="https://basescan.org/address/0xbb0a41927895F8ca2b4ECCc659ba158735fCF28B#code"><code>0xbb0a41927895F8ca2b4ECCc659ba158735fCF28B</code></a></td>
+<td><code>0x3ca8e1b2</code></td>
+</tr>
+<tr>
+<td>Sow with referral</td>
+<td>2025</td>
+<td><a href="https://basescan.org/address/0xD9DF9C4C0160401702de1771AAAaD886e2375F65#code"><code>0xD9DF9C4C0160401702de1771AAAaD886e2375F65</code></a></td>
+<td><code>0xd3936ead</code></td>
+</tr>
+<tr>
+<td>Sow with redemption</td>
+<td>Dec 13, 2026</td>
+<td><a href="https://basescan.org/address/0x0D2738867B08102b5dC1A3c4C29e7A9DcfD1576d#code"><code>0x0D2738867B08102b5dC1A3c4C29e7A9DcfD1576d</code></a></td>
+<td><code>0x271ecf12</code></td>
+</tr>
+<tr>
+<td>Convert Up</td>
+<td>Dec 13, 2026</td>
+<td><a href="https://basescan.org/address/0x189b68ec3490611d1820476bBD96A25FB8966DcE#code"><code>0x189b68ec3490611d1820476bBD96A25FB8966DcE</code></a></td>
+<td><code>0x0fd2f3ed</code></td>
+</tr>
+<tr>
+<td>Sow</td>
+<td>Dec 13, 2026</td>
+<td><a href="https://basescan.org/address/0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9#code"><code>0xEAa2412af3E79Ab1f26D0D633755BA975292D7D9</code></a></td>
+<td><code>0x271ecf12</code></td>
+</tr>
+<tr>
+<td>Sow with referral</td>
+<td>Dec 13, 2026</td>
+<td><a href="https://basescan.org/address/0x714EdC3051bE4E7533799b1E735F634583dc3C3D#code"><code>0x714EdC3051bE4E7533799b1E735F634583dc3C3D</code></a></td>
+<td><code>0xd3936ead</code></td>
+</tr>
+<tr>
+<td>Mow–Plant–Harvest</td>
+<td>Dec 13, 2026</td>
+<td><a href="https://basescan.org/address/0xDC9C77Cf7c7Ff7F78594E140efC308C23279B9D3#code"><code>0xDC9C77Cf7c7Ff7F78594E140efC308C23279B9D3</code></a></td>
+<td><code>0xa58acd60</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>The cut left <a href="https://basescan.org/tx/0xdf9864c812293a967230d3d028852c90c27790adea49e802008f3c9ee5338a79#eventlog">PI-18’s nine approvals</a> in place. It did not change the Tractor version or any Blueprint nonce. No new contracts were deployed. The initializer has no externally linked library dependencies.</p>
+<h3 id="event-changes">Event Changes</h3>
+<p>The Diamond emitted one <code>DiamondCut</code> event and eight <code>TractorPipePolicySet</code> events, one for each pair above with <code>codeHash</code> set to <code>bytes32(0)</code>. It emitted no <code>CancelBlueprint</code> events. No event definitions changed.</p>
+</main>
+</body>
+</html>

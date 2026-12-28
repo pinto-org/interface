@@ -44,6 +44,17 @@ interface TimelineEvent {
 // Pinto Improvement Proposals
 const piAudits: TimelineEvent[] = [
   {
+    name: "PI-19",
+    description: "Revoke Approval for Eight Tractor Blueprints",
+    githubLink: "/pi/19/",
+    hashLink: "",
+    date: "December 27, 2026",
+    timestamp: new Date("December 27, 2026").getTime(),
+    auditHash: "",
+    auditor: "bean",
+    type: ["parametrization"],
+  },
+  {
     name: "PI-18",
     description: "Convert Capacity, Well Oracles and Silo Accounting",
     githubLink: "/pi/18/",
