@@ -277,8 +277,6 @@ const StartDevEnvironment = () => {
   );
 };
 
-// https://base-mainnet.g.alchemy.com/v2/gQJ37HEhkokRX7QRHBH5GVXfd-la1ocE
-
 type CommandBlockProps = {
   command: string | string[];
   prompt?: string;
