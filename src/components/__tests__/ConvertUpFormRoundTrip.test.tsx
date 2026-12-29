@@ -126,6 +126,7 @@ const renderModify = (limit: TV) => {
 // Stem tip of PINTOUSDC on December 28, 2026: a Deposit with stem 0 has this much Grown Stalk per PDV.
 const USDC_STEM_TIP = 43_982_807_325n; // 4.398 Stalk per PDV
 test.each([
+  ["0.0000000001", 1n, true],
   ["0.5", 5_000_000_000n, true],
   ["4.3", 43_000_000_000n, true],
   ["4.4", 44_000_000_000n, false],
@@ -143,6 +144,8 @@ test("an older order with six extra decimals is filled in with the number that w
 });
 test.each([
   ["0", false],
+  ["0.00000000001", false],
+  ["0.0000000001", true],
   ["0.000001", true],
   ["100", true],
   ["99,999", true],

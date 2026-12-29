@@ -148,7 +148,7 @@ export const convertUpOrderDialogSchema = z
 
     // Bonus/capacity parameters
     minConvertBonusCapacity: nonNegativeNumber("Min Convert Bonus Capacity"),
-    maxGrownStalkPerBdv: positiveNumber("Max Stalk per PDV").refine((data) => {
+    maxGrownStalkPerBdv: positiveNumber("Max Stalk per PDV", GROWN_STALK_PER_PDV_DECIMALS).refine((data) => {
       const vals = postSanitizedSanitizedValue(data, GROWN_STALK_PER_PDV_DECIMALS);
       return vals.tv.lt(GROWN_STALK_LIMIT_CEILING);
     }, "Max Stalk per PDV must be less than 100,000"),

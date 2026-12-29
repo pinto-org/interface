@@ -9,20 +9,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PODS } from "@/constants/internalTokens";
 import { useBeanstalkMarket } from "@/context/BeanstalkMarketContext";
 import usePodListings from "@/state/market/usePodListings";
-import { useHarvestableIndex } from "@/state/useFieldData";
 import useTokenData from "@/state/useTokenData";
 import { formatter } from "@/utils/format";
+import { fillMarketPath } from "@/utils/marketPath";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 export function PodListingsTable() {
   const { id: selectedListing } = useParams();
   const BEAN = useTokenData().mainToken;
-  const { podMarketplaceId } = useBeanstalkMarket();
+  const { podMarketplaceId, isBeanstalkMarketplace, harvestableIndex } = useBeanstalkMarket();
 
-  const podListingsQuery = usePodListings(podMarketplaceId);
+  const podListingsQuery = usePodListings(podMarketplaceId, harvestableIndex);
   const podListings = podListingsQuery.data?.podListings;
-  const harvestableIndex = useHarvestableIndex();
 
   const rowsPerPage = 12;
   const totalRows = podListings?.length || 0;
@@ -34,9 +33,9 @@ export function PodListingsTable() {
   const navigate = useNavigate();
   const navigateTo = useCallback(
     (id: string) => {
-      navigate(`/market/pods/buy/fill?listingId=${id}`);
+      navigate(fillMarketPath("LISTING", id, isBeanstalkMarketplace));
     },
-    [navigate],
+    [navigate, isBeanstalkMarketplace],
   );
 
   useEffect(() => {

@@ -98,7 +98,12 @@ export default function FillListing({ selectedListingId, selectedPlaceInLine, on
   const account = useAccount();
   const farmerBalances = useFarmerBalances();
   const harvestableIndex = useHarvestableIndex();
-  const { podMarketplaceId, fieldId, isBeanstalkMarketplace } = useBeanstalkMarket();
+  const {
+    podMarketplaceId,
+    fieldId,
+    isBeanstalkMarketplace,
+    harvestableIndex: marketHarvestableIndex,
+  } = useBeanstalkMarket();
   const repayment = useFarmerBeanstalkRepayment();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -123,7 +128,7 @@ export default function FillListing({ selectedListingId, selectedPlaceInLine, on
     filterLP: true,
   });
 
-  const podListings = usePodListings(podMarketplaceId);
+  const podListings = usePodListings(podMarketplaceId, marketHarvestableIndex);
   const allListings = podListings.data;
 
   const [didSetPreferred, setDidSetPreferred] = useState(false);

@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 
 import { TV } from "@/classes/TokenValue";
+import { BeanstalkMarketContext } from "@/context/BeanstalkMarketContext";
+import { AllActivityTable } from "@/pages/market/AllActivityTable";
+import { FarmerActivityTable } from "@/pages/market/FarmerActivityTable";
 import useMyPodListings from "@/state/market/useMyPodListings";
 import useMyPodOrders from "@/state/market/useMyPodOrders";
+import { print } from "graphql";
 import React, { act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const fixture = vi.hoisted(() => ({ queries: [] as any[], request: vi.fn() }));
-vi.mock("wagmi", () => ({ useChainId: () => 1337 }));
+vi.mock("wagmi", () => ({ useChainId: () => 1337, useAccount: () => ({ address: "0xAbCd" }) }));
+vi.mock("@/pages/market/MarketActivityTable", () => ({ MarketActivityTable: () => null }));
 vi.mock("@/constants/subgraph", () => ({ subgraphs: { 1337: { beanstalk: "https://example.invalid" } } }));
 vi.mock("@/state/useFieldData", () => ({ useHarvestableIndex: () => TV.ONE }));
 vi.mock("@tanstack/react-query", () => ({
@@ -51,4 +56,30 @@ test("connected market queries use the normalized definite owner", async () => {
   }
   expect(fixture.request).toHaveBeenCalledTimes(2);
   for (const call of fixture.request.mock.calls) expect(call[2].account).toBe("0xabcd");
+});
+
+test("Activity and My Activity scope every event and query key to the selected market", async () => {
+  for (const podMarketplaceId of ["0", "1"]) {
+    const fieldId = BigInt(podMarketplaceId);
+    fixture.queries = [];
+    act(() =>
+      root.render(
+        <BeanstalkMarketContext.Provider
+          value={{ fieldId, podMarketplaceId, isBeanstalkMarketplace: fieldId === 1n, harvestableIndex: TV.ONE }}
+        >
+          <AllActivityTable />
+          <FarmerActivityTable />
+        </BeanstalkMarketContext.Provider>,
+      ),
+    );
+    expect(fixture.queries).toHaveLength(2);
+    for (const query of fixture.queries) {
+      expect(query.queryKey).toContainEqual({ podMarketplaceId });
+      await query.queryFn();
+      const [, document, variables] = fixture.request.mock.lastCall ?? [];
+      expect(variables.podMarketplace).toBe(podMarketplaceId);
+      expect(print(document).match(/podMarketplace: \$podMarketplace\b/g)).toHaveLength(3);
+      if (query.queryKey[0] === "farmerMarket") expect(variables.account).toBe("0xabcd");
+    }
+  }
 });

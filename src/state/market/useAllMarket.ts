@@ -7,7 +7,7 @@ import { useChainId } from "wagmi";
 import { useQueryKeys } from "../useQueryKeys";
 import { useMarketEntities } from "./useMarketEntities";
 
-export function useAllMarket(podMarketplaceId?: string) {
+export function useAllMarket(podMarketplaceId = "0") {
   const chainId = useChainId();
 
   const { allMarket: queryKey } = useQueryKeys({ chainId });
@@ -22,8 +22,7 @@ export function useAllMarket(podMarketplaceId?: string) {
         orders_createdAt_gt: 0,
         fill_createdAt_gt: 0,
         first: 1000,
-        listings_podMarketplace: podMarketplaceId ?? "0",
-        orders_podMarketplace: podMarketplaceId ?? "0",
+        podMarketplace: podMarketplaceId,
       }),
   });
 

@@ -119,9 +119,14 @@ afterEach(() => {
   container.remove();
 });
 
-function Summary({ enabled, value }: { enabled: boolean; value: string }) {
+function Summary({ enabled, value, limit }: { enabled: boolean; value: string; limit?: string }) {
   const form = useForm({
-    values: { ...defaultConvertOrderUpValues, seedDifferenceCheck: enabled, seedDifference: value },
+    values: {
+      ...defaultConvertOrderUpValues,
+      seedDifferenceCheck: enabled,
+      seedDifference: value,
+      maxGrownStalkPerBdv: limit ?? defaultConvertOrderUpValues.maxGrownStalkPerBdv,
+    },
   });
   return (
     <FormProvider {...form}>
@@ -129,6 +134,15 @@ function Summary({ enabled, value }: { enabled: boolean; value: string }) {
     </FormProvider>
   );
 }
+test.each([
+  ["0.0000000001", "0.0000000001"],
+  ["4.3982807325", "4.3982807325"],
+  ["99,999.9999999999", "99999.9999999999"],
+])("creation review shows the exact encoded Grown Stalk limit for %s", (limit, expected) => {
+  act(() => root.render(<Summary enabled={false} value="0" limit={limit} />));
+  expect(container.textContent).toContain(`Max Stalk per PDV${expected} Stalk/PDV`);
+});
+
 test.each(["1000", "-2", "0.000001"])(
   "unchecked creation review cannot claim a retained %s seed restriction",
   (value) => {

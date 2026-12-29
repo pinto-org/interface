@@ -11,13 +11,14 @@ import { useBeanstalkMarket } from "@/context/BeanstalkMarketContext";
 import usePodOrders from "@/state/market/usePodOrders";
 import useTokenData from "@/state/useTokenData";
 import { formatter } from "@/utils/format";
+import { fillMarketPath } from "@/utils/marketPath";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 export function PodOrdersTable() {
   const { id: selectedOrder } = useParams();
   const BEAN = useTokenData().mainToken;
-  const { podMarketplaceId } = useBeanstalkMarket();
+  const { podMarketplaceId, isBeanstalkMarketplace } = useBeanstalkMarket();
   const podOrdersQuery = usePodOrders(podMarketplaceId);
   const podOrders = podOrdersQuery.data?.podOrders;
 
@@ -44,9 +45,9 @@ export function PodOrdersTable() {
   const navigate = useNavigate();
   const navigateTo = useCallback(
     (id: string) => {
-      navigate(`/market/pods/sell/fill?orderId=${id}`);
+      navigate(fillMarketPath("ORDER", id, isBeanstalkMarketplace));
     },
-    [navigate],
+    [navigate, isBeanstalkMarketplace],
   );
 
   useEffect(() => {
