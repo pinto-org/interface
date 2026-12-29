@@ -9,6 +9,7 @@ import {
   createConvertUpTractorData,
   getTractorConvertUpParamsDecimalConfig,
 } from "@/lib/Tractor";
+import { GROWN_STALK_LIMIT_CEILING, GROWN_STALK_PER_PDV_DECIMALS } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { validateFormLte } from "@/utils/number";
 import { SanitizedTV, postSanitizedSanitizedValue } from "@/utils/string";
@@ -147,7 +148,10 @@ export const convertUpOrderDialogSchema = z
 
     // Bonus/capacity parameters
     minConvertBonusCapacity: nonNegativeNumber("Min Convert Bonus Capacity"),
-    maxGrownStalkPerBdv: positiveNumber("Max Stalk per PDV"),
+    maxGrownStalkPerBdv: positiveNumber("Max Stalk per PDV").refine((data) => {
+      const vals = postSanitizedSanitizedValue(data, GROWN_STALK_PER_PDV_DECIMALS);
+      return vals.tv.lt(GROWN_STALK_LIMIT_CEILING);
+    }, "Max Stalk per PDV must be less than 100,000"),
     grownStalkPerBdvBonusBid: nonNegativeNumber("Min Grown Stalk Bonus per PDV"),
 
     seedDifference: z.string().min(1, "Seed Difference is required"),

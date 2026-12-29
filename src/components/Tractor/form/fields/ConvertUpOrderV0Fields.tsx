@@ -1,5 +1,5 @@
 import PDVIcon from "@/assets/protocol/PDV.png";
-import { FormControl, FormField, FormItem, FormLabel } from "@/components/Form";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/Form";
 import { Input } from "@/components/ui/Input";
 import { MultiSlider } from "@/components/ui/Slider";
 import { Switch } from "@/components/ui/Switch";
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SEEDS, STALK } from "@/constants/internalTokens";
 import { useSharedNumericFormFieldHandlers as useFieldHandlers } from "@/hooks/form/useSharedNumericFormFieldHandlers";
 import { LOW_STALK_DEPOSIT_MODES_TO_LABELS, LowStalkDepositsMode, tractorTokenStrategyUtil } from "@/lib/Tractor";
+import { GROWN_STALK_PER_PDV_DECIMALS } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import useConvertStalkPerBdvBonusAndMaximumCapacity from "@/state/useConvertStalkPerBdvBonusData";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { useSiloData } from "@/state/useSiloData";
@@ -328,7 +329,7 @@ ConvertUpOrderV0Fields.MinConvertBonusCapacity = function MinConvertBonusCapacit
 ConvertUpOrderV0Fields.MaxGrownStalkPerBdv = function MaxGrownStalkPerBdv() {
   const ctx = useFormContext<ConvertUpV0FormSchema>();
 
-  const handlers = useFieldHandlers(ctx, "maxGrownStalkPerBdv", STALK.decimals);
+  const handlers = useFieldHandlers(ctx, "maxGrownStalkPerBdv", GROWN_STALK_PER_PDV_DECIMALS);
 
   return (
     <FormField
@@ -347,6 +348,7 @@ ConvertUpOrderV0Fields.MaxGrownStalkPerBdv = function MaxGrownStalkPerBdv() {
               endIcon={<TextAdornment text="Grown Stalk / PDV" />}
             />
           </FormControl>
+          <FormMessage />
         </FormItem>
       )}
     />

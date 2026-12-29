@@ -6,6 +6,7 @@ import {
 import { ConvertUpV0FormSchema, useConvertUpV0Form } from "@/components/Tractor/form/schema/convertUp.schema";
 import { useGetTractorTokenStrategyWithBlueprint } from "@/hooks/tractor/useGetTractorTokenStrategy";
 import type { PublisherTractorExecution } from "@/lib/Tractor";
+import { getEnteredGrownStalkLimit } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
 import useTractorOperatorAverageTipPaid from "@/state/tractor/useTractorOperatorAverageTipPaid";
@@ -196,7 +197,7 @@ export default function ConvertUpOrderProvider({
         minTimeBetweenConverts: data.convertUpParams.minTimeBetweenConverts.toHuman(),
         timeScale: "SECONDS" as const,
         minConvertBonusCapacity: data.convertUpParams.minConvertBonusCapacity.toHuman(),
-        maxGrownStalkPerBdv: data.convertUpParams.maxGrownStalkPerBdv.toHuman(),
+        maxGrownStalkPerBdv: getEnteredGrownStalkLimit(data.convertUpParams.maxGrownStalkPerBdv).toHuman(),
         grownStalkPerBdvBonusBid: data.convertUpParams.grownStalkPerBdvBonusBid.toHuman(),
         maxPriceToConvertUp: data.convertUpParams.maxPriceToConvertUp.toHuman(),
         minPriceToConvertUp: data.convertUpParams.minPriceToConvertUp.toHuman(),

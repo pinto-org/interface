@@ -14,6 +14,7 @@ import {
   TRACTOR_CONVERT_UP_DEFAULT_CONSTRAINTS,
   TractorTokenStrategy,
 } from "@/lib/Tractor";
+import { GROWN_STALK_PER_PDV_DECIMALS } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import { useAverageGrownStalkPerBdvPerSeason, useSiloData } from "@/state/useSiloData";
 import { useMainToken } from "@/state/useTokenData";
@@ -377,7 +378,7 @@ const inferAdvancedFormFields = (
     minPriceToConvertUp,
     maxPriceToConvertUp,
     minTimeBetweenConverts: values.minTimeBetweenConverts,
-    maxGrownStalkPerBdv: postSanitizedSanitizedValue(values.maxGrownStalkPerBdv, STALK.decimals).tv,
+    maxGrownStalkPerBdv: postSanitizedSanitizedValue(values.maxGrownStalkPerBdv, GROWN_STALK_PER_PDV_DECIMALS).tv,
     grownStalkPerBdvBonusBid,
     seedDifference: postSanitizedSanitizedValue(values.seedDifference, SEEDS.decimals).tv,
     maxGrownStalkPerBdvPenalty: postSanitizedSanitizedValue(values.maxGrownStalkPerBdvPenalty, 18).tv,

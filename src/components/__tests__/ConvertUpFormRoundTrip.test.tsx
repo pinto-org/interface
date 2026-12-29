@@ -106,6 +106,52 @@ test.each([
   const issues = result.success ? [] : result.error.issues.filter((i) => i.path[0] === "maxGrownStalkPerBdvPenalty");
   expect(issues.length === 0).toBe(valid);
 });
+const renderModify = (limit: TV) => {
+  const numeric = transformConvertUpFormValues(defaultConvertOrderUpValues, 1337);
+  const convertUpParams = Object.fromEntries(
+    Object.entries(numeric).map(([key, value]) => [key, (value as any)?.tv ?? value]),
+  );
+  convertUpParams.sourceTokenIndices = [0];
+  convertUpParams.maxGrownStalkPerBdv = limit;
+  const existingOrder = { decodedData: { convertUpParams, opParams: { operatorTipAmount: TV.fromHuman("0.2", 6) } } };
+  act(() =>
+    root.render(
+      <ConvertUpOrderProvider mode="modify" existingOrder={existingOrder as any} onOpenChange={() => {}}>
+        <Harness />
+      </ConvertUpOrderProvider>,
+    ),
+  );
+  return context.form.getValues().maxGrownStalkPerBdv;
+};
+// Stem tip of PINTOUSDC on December 28, 2026: a Deposit with stem 0 has this much Grown Stalk per PDV.
+const USDC_STEM_TIP = 43_982_807_325n; // 4.398 Stalk per PDV
+test.each([
+  ["0.5", 5_000_000_000n, true],
+  ["4.3", 43_000_000_000n, true],
+  ["4.4", 44_000_000_000n, false],
+  ["100", 1_000_000_000_000n, false],
+])("a limit of %s Stalk per PDV is signed in stem units and kept when modified", (limit, signed, excludesOldest) => {
+  const numeric = transformConvertUpFormValues({ ...defaultConvertOrderUpValues, maxGrownStalkPerBdv: limit }, 1337);
+  const encoded = numeric.maxGrownStalkPerBdv.tv.toBigInt();
+  expect(encoded).toBe(signed);
+  // The contract uses Deposits from `stemTip - limit` on.
+  expect(USDC_STEM_TIP - encoded > 0n).toBe(excludesOldest);
+  expect(renderModify(TV.fromBigInt(encoded, 10))).toBe(limit);
+});
+test("an older order with six extra decimals is filled in with the number that was entered", () => {
+  expect(renderModify(TV.fromBigInt(10n ** 18n, 10))).toBe("100");
+});
+test.each([
+  ["0", false],
+  ["0.000001", true],
+  ["100", true],
+  ["99,999", true],
+  ["100,000", false],
+])("a limit of %s Stalk per PDV is valid: %s", (limit, valid) => {
+  const result = convertUpOrderDialogSchema.safeParse({ ...defaultConvertOrderUpValues, maxGrownStalkPerBdv: limit });
+  const issues = result.success ? [] : result.error.issues.filter((i) => i.path[0] === "maxGrownStalkPerBdv");
+  expect(issues.length === 0).toBe(valid);
+});
 test("canceling advanced edits restores form units and unchecked retained seed input", () => {
   act(() =>
     root.render(
