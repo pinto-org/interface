@@ -36,6 +36,5491 @@ export enum AggregationInterval {
   hour = 'hour'
 }
 
+export type AutoConvertActivatedRecord = {
+  __typename?: 'AutoConvertActivatedRecord';
+  activationSeason: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertActivatedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  activationSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  activationSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  activationSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertActivatedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertActivatedRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertActivatedRecordOrderBy {
+  activationSeason = 'activationSeason',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertBatchRecord = {
+  __typename?: 'AutoConvertBatchRecord';
+  bdvConverted: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  details_configVersion: Scalars['BigInt']['output'];
+  details_inventoryLimited: Scalars['Boolean']['output'];
+  details_marketTargetWad: Scalars['BigInt']['output'];
+  details_mode: Scalars['BigInt']['output'];
+  details_referenceLossUsd: Scalars['BigInt']['output'];
+  details_targetPriceWad: Scalars['BigInt']['output'];
+  executor: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  observationSeason: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  reward: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  wellCount: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertBatchRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertBatchRecordFilter>>>;
+  bdvConverted?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bdvConverted_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_not?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_inventoryLimited?: InputMaybe<Scalars['Boolean']['input']>;
+  details_inventoryLimited_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  details_inventoryLimited_not?: InputMaybe<Scalars['Boolean']['input']>;
+  details_inventoryLimited_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  details_marketTargetWad?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_marketTargetWad_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_marketTargetWad_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_mode?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_mode_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_mode_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_referenceLossUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_referenceLossUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_referenceLossUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_targetPriceWad?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_targetPriceWad_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_targetPriceWad_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  executor?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  executor_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_not?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  executor_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  observationSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  observationSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertBatchRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  reward?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  reward_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_not?: InputMaybe<Scalars['BigInt']['input']>;
+  reward_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  wellCount?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  wellCount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  wellCount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertBatchRecordOrderBy {
+  bdvConverted = 'bdvConverted',
+  blockNumber = 'blockNumber',
+  details_configVersion = 'details_configVersion',
+  details_inventoryLimited = 'details_inventoryLimited',
+  details_marketTargetWad = 'details_marketTargetWad',
+  details_mode = 'details_mode',
+  details_referenceLossUsd = 'details_referenceLossUsd',
+  details_targetPriceWad = 'details_targetPriceWad',
+  executor = 'executor',
+  id = 'id',
+  logIndex = 'logIndex',
+  observationSeason = 'observationSeason',
+  programId = 'programId',
+  reward = 'reward',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  wellCount = 'wellCount'
+}
+
+export type AutoConvertConfigurationVersionRecord = {
+  __typename?: 'AutoConvertConfigurationVersionRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertConfigurationVersionRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertConfigurationVersionRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertConfigurationVersionRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertConfigurationVersionRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertConfiguredRecord = {
+  __typename?: 'AutoConvertConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  wells: Array<Scalars['Bytes']['output']>;
+};
+
+export type AutoConvertConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertConfiguredRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  wells?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  wells_contains?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  wells_not?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  wells_not_contains?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  wells = 'wells'
+}
+
+export type AutoConvertController = {
+  __typename?: 'AutoConvertController';
+  currentProgram?: Maybe<AutoConvertProgram>;
+  durations?: Maybe<AutoConvertDurationsConfiguredRecord>;
+  flowAllowancePolicy?: Maybe<AutoConvertFlowAllowanceConfiguredRecord>;
+  id: Scalars['ID']['output'];
+  minPositionValueAppliedSeason?: Maybe<Scalars['BigInt']['output']>;
+  minPositionValueAppliedUsd?: Maybe<Scalars['BigInt']['output']>;
+  minPositionValueConfiguredUsd?: Maybe<Scalars['BigInt']['output']>;
+  outflowMultiplierBps?: Maybe<Scalars['BigInt']['output']>;
+  pricePolicy?: Maybe<AutoConvertPricePolicyConfiguredRecord>;
+  waitingPolicy?: Maybe<AutoConvertWaitingPolicyConfiguredRecord>;
+};
+
+export type AutoConvertControllerFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertControllerFilter>>>;
+  currentProgram?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_?: InputMaybe<AutoConvertProgramFilter>;
+  currentProgram_contains?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_ends_with?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_gt?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_gte?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  currentProgram_lt?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_lte?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_contains?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  currentProgram_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_starts_with?: InputMaybe<Scalars['String']['input']>;
+  currentProgram_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations?: InputMaybe<Scalars['String']['input']>;
+  durations_?: InputMaybe<AutoConvertDurationsConfiguredRecordFilter>;
+  durations_contains?: InputMaybe<Scalars['String']['input']>;
+  durations_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations_ends_with?: InputMaybe<Scalars['String']['input']>;
+  durations_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations_gt?: InputMaybe<Scalars['String']['input']>;
+  durations_gte?: InputMaybe<Scalars['String']['input']>;
+  durations_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  durations_lt?: InputMaybe<Scalars['String']['input']>;
+  durations_lte?: InputMaybe<Scalars['String']['input']>;
+  durations_not?: InputMaybe<Scalars['String']['input']>;
+  durations_not_contains?: InputMaybe<Scalars['String']['input']>;
+  durations_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  durations_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  durations_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  durations_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  durations_starts_with?: InputMaybe<Scalars['String']['input']>;
+  durations_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_?: InputMaybe<AutoConvertFlowAllowanceConfiguredRecordFilter>;
+  flowAllowancePolicy_contains?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_ends_with?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_gt?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_gte?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  flowAllowancePolicy_lt?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_lte?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_contains?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  flowAllowancePolicy_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_starts_with?: InputMaybe<Scalars['String']['input']>;
+  flowAllowancePolicy_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  minPositionValueAppliedSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionValueAppliedSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionValueAppliedUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionValueAppliedUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueAppliedUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionValueConfiguredUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionValueConfiguredUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionValueConfiguredUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertControllerFilter>>>;
+  outflowMultiplierBps?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  outflowMultiplierBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  outflowMultiplierBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pricePolicy?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_?: InputMaybe<AutoConvertPricePolicyConfiguredRecordFilter>;
+  pricePolicy_contains?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_ends_with?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_gt?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_gte?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  pricePolicy_lt?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_lte?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_contains?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  pricePolicy_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_starts_with?: InputMaybe<Scalars['String']['input']>;
+  pricePolicy_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_?: InputMaybe<AutoConvertWaitingPolicyConfiguredRecordFilter>;
+  waitingPolicy_contains?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_ends_with?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_gt?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_gte?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  waitingPolicy_lt?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_lte?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_contains?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  waitingPolicy_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_starts_with?: InputMaybe<Scalars['String']['input']>;
+  waitingPolicy_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+};
+
+export enum AutoConvertControllerOrderBy {
+  currentProgram = 'currentProgram',
+  currentProgram__active = 'currentProgram__active',
+  currentProgram__configVersion = 'currentProgram__configVersion',
+  currentProgram__id = 'currentProgram__id',
+  currentProgram__paused = 'currentProgram__paused',
+  currentProgram__programId = 'currentProgram__programId',
+  currentProgram__resetPauseDurationSunrises = 'currentProgram__resetPauseDurationSunrises',
+  currentProgram__resetPauseUntilSeason = 'currentProgram__resetPauseUntilSeason',
+  currentProgram__totalBdvConverted = 'currentProgram__totalBdvConverted',
+  durations = 'durations',
+  durations__blockNumber = 'durations__blockNumber',
+  durations__emitter = 'durations__emitter',
+  durations__id = 'durations__id',
+  durations__logIndex = 'durations__logIndex',
+  durations__timestamp = 'durations__timestamp',
+  durations__transactionHash = 'durations__transactionHash',
+  flowAllowancePolicy = 'flowAllowancePolicy',
+  flowAllowancePolicy__blockNumber = 'flowAllowancePolicy__blockNumber',
+  flowAllowancePolicy__emitter = 'flowAllowancePolicy__emitter',
+  flowAllowancePolicy__id = 'flowAllowancePolicy__id',
+  flowAllowancePolicy__liquidityFraction = 'flowAllowancePolicy__liquidityFraction',
+  flowAllowancePolicy__logIndex = 'flowAllowancePolicy__logIndex',
+  flowAllowancePolicy__minimumUsd = 'flowAllowancePolicy__minimumUsd',
+  flowAllowancePolicy__supplyFraction = 'flowAllowancePolicy__supplyFraction',
+  flowAllowancePolicy__timestamp = 'flowAllowancePolicy__timestamp',
+  flowAllowancePolicy__transactionHash = 'flowAllowancePolicy__transactionHash',
+  id = 'id',
+  minPositionValueAppliedSeason = 'minPositionValueAppliedSeason',
+  minPositionValueAppliedUsd = 'minPositionValueAppliedUsd',
+  minPositionValueConfiguredUsd = 'minPositionValueConfiguredUsd',
+  outflowMultiplierBps = 'outflowMultiplierBps',
+  pricePolicy = 'pricePolicy',
+  pricePolicy__blockNumber = 'pricePolicy__blockNumber',
+  pricePolicy__emitter = 'pricePolicy__emitter',
+  pricePolicy__id = 'pricePolicy__id',
+  pricePolicy__logIndex = 'pricePolicy__logIndex',
+  pricePolicy__maxStepBps = 'pricePolicy__maxStepBps',
+  pricePolicy__minimumFeeBps = 'pricePolicy__minimumFeeBps',
+  pricePolicy__timestamp = 'pricePolicy__timestamp',
+  pricePolicy__transactionHash = 'pricePolicy__transactionHash',
+  waitingPolicy = 'waitingPolicy',
+  waitingPolicy__blockNumber = 'waitingPolicy__blockNumber',
+  waitingPolicy__emitter = 'waitingPolicy__emitter',
+  waitingPolicy__id = 'waitingPolicy__id',
+  waitingPolicy__launchRemaining = 'waitingPolicy__launchRemaining',
+  waitingPolicy__logIndex = 'waitingPolicy__logIndex',
+  waitingPolicy__timestamp = 'waitingPolicy__timestamp',
+  waitingPolicy__transactionHash = 'waitingPolicy__transactionHash'
+}
+
+export type AutoConvertDecisionRecord = {
+  __typename?: 'AutoConvertDecisionRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  failureSelector: Scalars['Bytes']['output'];
+  gasAllowance: Scalars['BigInt']['output'];
+  gasUsed: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  outcome: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  reason: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+  windowUnits: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertDecisionRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertDecisionRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  failureSelector?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  failureSelector_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_not?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  failureSelector_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  gasAllowance?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  gasAllowance_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_not?: InputMaybe<Scalars['BigInt']['input']>;
+  gasAllowance_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  gasUsed?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  gasUsed_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_not?: InputMaybe<Scalars['BigInt']['input']>;
+  gasUsed_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertDecisionRecordFilter>>>;
+  outcome?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  outcome_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_not?: InputMaybe<Scalars['BigInt']['input']>;
+  outcome_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  reason?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  reason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  reason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  windowUnits?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  windowUnits_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_not?: InputMaybe<Scalars['BigInt']['input']>;
+  windowUnits_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertDecisionRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  failureSelector = 'failureSelector',
+  gasAllowance = 'gasAllowance',
+  gasUsed = 'gasUsed',
+  id = 'id',
+  logIndex = 'logIndex',
+  outcome = 'outcome',
+  programId = 'programId',
+  reason = 'reason',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well',
+  windowUnits = 'windowUnits'
+}
+
+export type AutoConvertDurationsConfiguredRecord = {
+  __typename?: 'AutoConvertDurationsConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  durationSeasonsByCase: Array<Scalars['BigInt']['output']>;
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertDurationsConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertDurationsConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasonsByCase?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasonsByCase_contains?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasonsByCase_not?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasonsByCase_not_contains?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertDurationsConfiguredRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertDurationsConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  durationSeasonsByCase = 'durationSeasonsByCase',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertEndedRecord = {
+  __typename?: 'AutoConvertEndedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  totalBdvConverted: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertEndedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertEndedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertEndedRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  totalBdvConverted?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  totalBdvConverted_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_not?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertEndedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  totalBdvConverted = 'totalBdvConverted',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertFeePolicyBoundRecord = {
+  __typename?: 'AutoConvertFeePolicyBoundRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  feeBps: Scalars['BigInt']['output'];
+  feeVersion: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  settings: Scalars['Bytes']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFeePolicyBoundRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFeePolicyBoundRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  feeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  feeVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFeePolicyBoundRecordFilter>>>;
+  settings?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  settings_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFeePolicyBoundRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  feeBps = 'feeBps',
+  feeVersion = 'feeVersion',
+  id = 'id',
+  logIndex = 'logIndex',
+  settings = 'settings',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertFlowAllowanceConfiguredRecord = {
+  __typename?: 'AutoConvertFlowAllowanceConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  liquidityFraction: Scalars['BigInt']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  minimumUsd: Scalars['BigInt']['output'];
+  supplyFraction: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFlowAllowanceConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFlowAllowanceConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  liquidityFraction?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  liquidityFraction_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_not?: InputMaybe<Scalars['BigInt']['input']>;
+  liquidityFraction_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minimumUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minimumUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFlowAllowanceConfiguredRecordFilter>>>;
+  supplyFraction?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  supplyFraction_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_not?: InputMaybe<Scalars['BigInt']['input']>;
+  supplyFraction_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFlowAllowanceConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  liquidityFraction = 'liquidityFraction',
+  logIndex = 'logIndex',
+  minimumUsd = 'minimumUsd',
+  supplyFraction = 'supplyFraction',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertFlowEnabledRecord = {
+  __typename?: 'AutoConvertFlowEnabledRecord';
+  aggregation: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFlowEnabledRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  aggregation?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  aggregation_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_not?: InputMaybe<Scalars['BigInt']['input']>;
+  aggregation_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFlowEnabledRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFlowEnabledRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFlowEnabledRecordOrderBy {
+  aggregation = 'aggregation',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertFlowSampleRecord = {
+  __typename?: 'AutoConvertFlowSampleRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  flowUsd: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  nativeFlow: Scalars['BigInt']['output'];
+  openedAt: Scalars['BigInt']['output'];
+  quotePriceUsd: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  tokenUnit: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFlowSampleRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFlowSampleRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  flowUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  flowUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  flowUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  nativeFlow?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  nativeFlow_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_not?: InputMaybe<Scalars['BigInt']['input']>;
+  nativeFlow_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  openedAt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  openedAt_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_not?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFlowSampleRecordFilter>>>;
+  quotePriceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  quotePriceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  quotePriceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  tokenUnit?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  tokenUnit_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_not?: InputMaybe<Scalars['BigInt']['input']>;
+  tokenUnit_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFlowSampleRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  flowUsd = 'flowUsd',
+  id = 'id',
+  logIndex = 'logIndex',
+  nativeFlow = 'nativeFlow',
+  openedAt = 'openedAt',
+  quotePriceUsd = 'quotePriceUsd',
+  season = 'season',
+  timestamp = 'timestamp',
+  tokenUnit = 'tokenUnit',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertFlowStateRecord = {
+  __typename?: 'AutoConvertFlowStateRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  phase: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  state_adverseUsd: Scalars['BigInt']['output'];
+  state_chillFactor: Scalars['BigInt']['output'];
+  state_liquidityUsd: Scalars['BigInt']['output'];
+  state_measurementValid: Scalars['Boolean']['output'];
+  state_observationAllowanceUsd: Scalars['BigInt']['output'];
+  state_observationProcessed: Scalars['Boolean']['output'];
+  state_openingAllowanceUsd: Scalars['BigInt']['output'];
+  state_openingValid: Scalars['Boolean']['output'];
+  state_outflowPaused: Scalars['Boolean']['output'];
+  state_pintoPriceUsd: Scalars['BigInt']['output'];
+  state_qualified: Scalars['Boolean']['output'];
+  state_requiredChillFactor: Scalars['BigInt']['output'];
+  state_status: Scalars['BigInt']['output'];
+  state_supplyUsd: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFlowStateRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFlowStateRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFlowStateRecordFilter>>>;
+  phase?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  phase_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_not?: InputMaybe<Scalars['BigInt']['input']>;
+  phase_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_adverseUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_adverseUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_adverseUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_chillFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_chillFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_chillFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_liquidityUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_liquidityUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_liquidityUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_measurementValid?: InputMaybe<Scalars['Boolean']['input']>;
+  state_measurementValid_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_measurementValid_not?: InputMaybe<Scalars['Boolean']['input']>;
+  state_measurementValid_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_observationAllowanceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_observationAllowanceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_observationAllowanceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_observationProcessed?: InputMaybe<Scalars['Boolean']['input']>;
+  state_observationProcessed_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_observationProcessed_not?: InputMaybe<Scalars['Boolean']['input']>;
+  state_observationProcessed_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_openingAllowanceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_openingAllowanceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_openingAllowanceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_openingValid?: InputMaybe<Scalars['Boolean']['input']>;
+  state_openingValid_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_openingValid_not?: InputMaybe<Scalars['Boolean']['input']>;
+  state_openingValid_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_outflowPaused?: InputMaybe<Scalars['Boolean']['input']>;
+  state_outflowPaused_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_outflowPaused_not?: InputMaybe<Scalars['Boolean']['input']>;
+  state_outflowPaused_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_pintoPriceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_pintoPriceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_pintoPriceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_qualified?: InputMaybe<Scalars['Boolean']['input']>;
+  state_qualified_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_qualified_not?: InputMaybe<Scalars['Boolean']['input']>;
+  state_qualified_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  state_requiredChillFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_requiredChillFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_requiredChillFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_status?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_status_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_status_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_supplyUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  state_supplyUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  state_supplyUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFlowStateRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  phase = 'phase',
+  programId = 'programId',
+  season = 'season',
+  state_adverseUsd = 'state_adverseUsd',
+  state_chillFactor = 'state_chillFactor',
+  state_liquidityUsd = 'state_liquidityUsd',
+  state_measurementValid = 'state_measurementValid',
+  state_observationAllowanceUsd = 'state_observationAllowanceUsd',
+  state_observationProcessed = 'state_observationProcessed',
+  state_openingAllowanceUsd = 'state_openingAllowanceUsd',
+  state_openingValid = 'state_openingValid',
+  state_outflowPaused = 'state_outflowPaused',
+  state_pintoPriceUsd = 'state_pintoPriceUsd',
+  state_qualified = 'state_qualified',
+  state_requiredChillFactor = 'state_requiredChillFactor',
+  state_status = 'state_status',
+  state_supplyUsd = 'state_supplyUsd',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertFlowWindowUpdatedRecord = {
+  __typename?: 'AutoConvertFlowWindowUpdatedRecord';
+  averageHourlyFlowUsd: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  closedAt: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  netFlowUsd: Scalars['BigInt']['output'];
+  openedAt: Scalars['BigInt']['output'];
+  ready: Scalars['Boolean']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertFlowWindowUpdatedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertFlowWindowUpdatedRecordFilter>>>;
+  averageHourlyFlowUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  averageHourlyFlowUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  averageHourlyFlowUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  closedAt?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  closedAt_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_not?: InputMaybe<Scalars['BigInt']['input']>;
+  closedAt_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  netFlowUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  netFlowUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  netFlowUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  openedAt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  openedAt_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_not?: InputMaybe<Scalars['BigInt']['input']>;
+  openedAt_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertFlowWindowUpdatedRecordFilter>>>;
+  ready?: InputMaybe<Scalars['Boolean']['input']>;
+  ready_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  ready_not?: InputMaybe<Scalars['Boolean']['input']>;
+  ready_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertFlowWindowUpdatedRecordOrderBy {
+  averageHourlyFlowUsd = 'averageHourlyFlowUsd',
+  blockNumber = 'blockNumber',
+  closedAt = 'closedAt',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  netFlowUsd = 'netFlowUsd',
+  openedAt = 'openedAt',
+  ready = 'ready',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertLaunchCreditAppliedRecord = {
+  __typename?: 'AutoConvertLaunchCreditAppliedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  initialChillFactor: Scalars['BigInt']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  requiredChillFactor: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertLaunchCreditAppliedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertLaunchCreditAppliedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  initialChillFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  initialChillFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  initialChillFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertLaunchCreditAppliedRecordFilter>>>;
+  requiredChillFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  requiredChillFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  requiredChillFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertLaunchCreditAppliedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  initialChillFactor = 'initialChillFactor',
+  logIndex = 'logIndex',
+  requiredChillFactor = 'requiredChillFactor',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertMinPositionValueAppliedRecord = {
+  __typename?: 'AutoConvertMinPositionValueAppliedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  valueUsd: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertMinPositionValueAppliedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertMinPositionValueAppliedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertMinPositionValueAppliedRecordFilter>>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  valueUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  valueUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertMinPositionValueAppliedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  valueUsd = 'valueUsd'
+}
+
+export type AutoConvertMinPositionValueConfiguredRecord = {
+  __typename?: 'AutoConvertMinPositionValueConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  valueUsd: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertMinPositionValueConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertMinPositionValueConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertMinPositionValueConfiguredRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  valueUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  valueUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  valueUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertMinPositionValueConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  valueUsd = 'valueUsd'
+}
+
+export type AutoConvertOutflowMultiplierConfiguredRecord = {
+  __typename?: 'AutoConvertOutflowMultiplierConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  multiplierBps: Scalars['BigInt']['output'];
+  previousMultiplierBps: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertOutflowMultiplierConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertOutflowMultiplierConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  multiplierBps?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  multiplierBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  multiplierBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertOutflowMultiplierConfiguredRecordFilter>>>;
+  previousMultiplierBps?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousMultiplierBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousMultiplierBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertOutflowMultiplierConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  multiplierBps = 'multiplierBps',
+  previousMultiplierBps = 'previousMultiplierBps',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertOutflowPauseChangedRecord = {
+  __typename?: 'AutoConvertOutflowPauseChangedRecord';
+  allowanceUsd: Scalars['BigInt']['output'];
+  averageOutflowUsd: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  paused: Scalars['Boolean']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertOutflowPauseChangedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  allowanceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  allowanceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  allowanceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertOutflowPauseChangedRecordFilter>>>;
+  averageOutflowUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  averageOutflowUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  averageOutflowUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertOutflowPauseChangedRecordFilter>>>;
+  paused?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  paused_not?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertOutflowPauseChangedRecordOrderBy {
+  allowanceUsd = 'allowanceUsd',
+  averageOutflowUsd = 'averageOutflowUsd',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  paused = 'paused',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertParametersRecord = {
+  __typename?: 'AutoConvertParametersRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertParametersRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertParametersRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertParametersRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertParametersRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertPauseChangedRecord = {
+  __typename?: 'AutoConvertPauseChangedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  paused: Scalars['Boolean']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPauseChangedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPauseChangedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPauseChangedRecordFilter>>>;
+  paused?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  paused_not?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPauseChangedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  paused = 'paused',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertPositionFloorReleasedRecord = {
+  __typename?: 'AutoConvertPositionFloorReleasedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  floorLp: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  previousFloorLp: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPositionFloorReleasedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPositionFloorReleasedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  floorLp?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  floorLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPositionFloorReleasedRecordFilter>>>;
+  previousFloorLp?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousFloorLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPositionFloorReleasedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  floorLp = 'floorLp',
+  id = 'id',
+  logIndex = 'logIndex',
+  previousFloorLp = 'previousFloorLp',
+  programId = 'programId',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertPositionFloorSetRecord = {
+  __typename?: 'AutoConvertPositionFloorSetRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  floorLp: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  previousFloorLp: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  rewound: Scalars['Boolean']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPositionFloorSetRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPositionFloorSetRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  floorLp?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  floorLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  floorLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPositionFloorSetRecordFilter>>>;
+  previousFloorLp?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousFloorLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFloorLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  rewound?: InputMaybe<Scalars['Boolean']['input']>;
+  rewound_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  rewound_not?: InputMaybe<Scalars['Boolean']['input']>;
+  rewound_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPositionFloorSetRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  floorLp = 'floorLp',
+  id = 'id',
+  logIndex = 'logIndex',
+  previousFloorLp = 'previousFloorLp',
+  programId = 'programId',
+  rewound = 'rewound',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertPositionRecord = {
+  __typename?: 'AutoConvertPositionRecord';
+  account: Scalars['Bytes']['output'];
+  bdv: Scalars['BigInt']['output'];
+  beanAmount: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  lpAmount: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  stem: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPositionRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPositionRecordFilter>>>;
+  bdv?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bdv_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_not?: InputMaybe<Scalars['BigInt']['input']>;
+  bdv_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  beanAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  beanAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPositionRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stem?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stem_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPositionRecordOrderBy {
+  account = 'account',
+  bdv = 'bdv',
+  beanAmount = 'beanAmount',
+  blockNumber = 'blockNumber',
+  id = 'id',
+  logIndex = 'logIndex',
+  lpAmount = 'lpAmount',
+  programId = 'programId',
+  stem = 'stem',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertPricePolicyConfiguredRecord = {
+  __typename?: 'AutoConvertPricePolicyConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  maxStepBps: Scalars['BigInt']['output'];
+  minimumFeeBps: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPricePolicyConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPricePolicyConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  maxStepBps?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  maxStepBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  maxStepBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minimumFeeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minimumFeeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minimumFeeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPricePolicyConfiguredRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPricePolicyConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  maxStepBps = 'maxStepBps',
+  minimumFeeBps = 'minimumFeeBps',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertPriorityProgressRecord = {
+  __typename?: 'AutoConvertPriorityProgressRecord';
+  amount: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  candidate: Scalars['Bytes']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  newestFirst: Scalars['Boolean']['output'];
+  nextNode: Scalars['Bytes']['output'];
+  programId: Scalars['BigInt']['output'];
+  ready: Scalars['Boolean']['output'];
+  stem: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertPriorityProgressRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  amount?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  amount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  amount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertPriorityProgressRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  candidate?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  candidate_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_not?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  candidate_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  newestFirst?: InputMaybe<Scalars['Boolean']['input']>;
+  newestFirst_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  newestFirst_not?: InputMaybe<Scalars['Boolean']['input']>;
+  newestFirst_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  nextNode?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  nextNode_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_not?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  nextNode_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertPriorityProgressRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  ready?: InputMaybe<Scalars['Boolean']['input']>;
+  ready_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  ready_not?: InputMaybe<Scalars['Boolean']['input']>;
+  ready_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  stem?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stem_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertPriorityProgressRecordOrderBy {
+  amount = 'amount',
+  blockNumber = 'blockNumber',
+  candidate = 'candidate',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  newestFirst = 'newestFirst',
+  nextNode = 'nextNode',
+  programId = 'programId',
+  ready = 'ready',
+  stem = 'stem',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertProgram = {
+  __typename?: 'AutoConvertProgram';
+  active: Scalars['Boolean']['output'];
+  configVersion?: Maybe<Scalars['BigInt']['output']>;
+  configuration?: Maybe<AutoConvertConfiguredRecord>;
+  flowState?: Maybe<AutoConvertFlowStateRecord>;
+  id: Scalars['ID']['output'];
+  lastDecision?: Maybe<AutoConvertDecisionRecord>;
+  parameters?: Maybe<AutoConvertParametersRecord>;
+  paused: Scalars['Boolean']['output'];
+  programId: Scalars['BigInt']['output'];
+  resetPauseDurationSunrises?: Maybe<Scalars['BigInt']['output']>;
+  resetPauseUntilSeason?: Maybe<Scalars['BigInt']['output']>;
+  resetPolicy?: Maybe<AutoConvertResetPolicyConfiguredRecord>;
+  scheduleReset?: Maybe<AutoConvertScheduleResetRecord>;
+  scheduleStarted?: Maybe<AutoConvertScheduleStartedRecord>;
+  totalBdvConverted: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertProgramFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  active?: InputMaybe<Scalars['Boolean']['input']>;
+  active_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  active_not?: InputMaybe<Scalars['Boolean']['input']>;
+  active_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertProgramFilter>>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configuration?: InputMaybe<Scalars['String']['input']>;
+  configuration_?: InputMaybe<AutoConvertConfiguredRecordFilter>;
+  configuration_contains?: InputMaybe<Scalars['String']['input']>;
+  configuration_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  configuration_ends_with?: InputMaybe<Scalars['String']['input']>;
+  configuration_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  configuration_gt?: InputMaybe<Scalars['String']['input']>;
+  configuration_gte?: InputMaybe<Scalars['String']['input']>;
+  configuration_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  configuration_lt?: InputMaybe<Scalars['String']['input']>;
+  configuration_lte?: InputMaybe<Scalars['String']['input']>;
+  configuration_not?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_contains?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  configuration_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  configuration_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  configuration_starts_with?: InputMaybe<Scalars['String']['input']>;
+  configuration_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState?: InputMaybe<Scalars['String']['input']>;
+  flowState_?: InputMaybe<AutoConvertFlowStateRecordFilter>;
+  flowState_contains?: InputMaybe<Scalars['String']['input']>;
+  flowState_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState_ends_with?: InputMaybe<Scalars['String']['input']>;
+  flowState_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState_gt?: InputMaybe<Scalars['String']['input']>;
+  flowState_gte?: InputMaybe<Scalars['String']['input']>;
+  flowState_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  flowState_lt?: InputMaybe<Scalars['String']['input']>;
+  flowState_lte?: InputMaybe<Scalars['String']['input']>;
+  flowState_not?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_contains?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  flowState_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  flowState_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  flowState_starts_with?: InputMaybe<Scalars['String']['input']>;
+  flowState_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  lastDecision?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_?: InputMaybe<AutoConvertDecisionRecordFilter>;
+  lastDecision_contains?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_gt?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_gte?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastDecision_lt?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_lte?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_contains?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastDecision_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastDecision_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertProgramFilter>>>;
+  parameters?: InputMaybe<Scalars['String']['input']>;
+  parameters_?: InputMaybe<AutoConvertParametersRecordFilter>;
+  parameters_contains?: InputMaybe<Scalars['String']['input']>;
+  parameters_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  parameters_ends_with?: InputMaybe<Scalars['String']['input']>;
+  parameters_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  parameters_gt?: InputMaybe<Scalars['String']['input']>;
+  parameters_gte?: InputMaybe<Scalars['String']['input']>;
+  parameters_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  parameters_lt?: InputMaybe<Scalars['String']['input']>;
+  parameters_lte?: InputMaybe<Scalars['String']['input']>;
+  parameters_not?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_contains?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  parameters_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  parameters_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  parameters_starts_with?: InputMaybe<Scalars['String']['input']>;
+  parameters_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  paused?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  paused_not?: InputMaybe<Scalars['Boolean']['input']>;
+  paused_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  resetPauseDurationSunrises?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  resetPauseDurationSunrises_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_not?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseDurationSunrises_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  resetPauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  resetPauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  resetPauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  resetPolicy?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_?: InputMaybe<AutoConvertResetPolicyConfiguredRecordFilter>;
+  resetPolicy_contains?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_ends_with?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_gt?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_gte?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  resetPolicy_lt?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_lte?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_contains?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  resetPolicy_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_starts_with?: InputMaybe<Scalars['String']['input']>;
+  resetPolicy_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_?: InputMaybe<AutoConvertScheduleResetRecordFilter>;
+  scheduleReset_contains?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_ends_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_gt?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_gte?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  scheduleReset_lt?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_lte?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_contains?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  scheduleReset_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_starts_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleReset_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_?: InputMaybe<AutoConvertScheduleStartedRecordFilter>;
+  scheduleStarted_contains?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_ends_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_gt?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_gte?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  scheduleStarted_lt?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_lte?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_contains?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  scheduleStarted_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_starts_with?: InputMaybe<Scalars['String']['input']>;
+  scheduleStarted_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  totalBdvConverted?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  totalBdvConverted_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_not?: InputMaybe<Scalars['BigInt']['input']>;
+  totalBdvConverted_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertProgramOrderBy {
+  active = 'active',
+  configVersion = 'configVersion',
+  configuration = 'configuration',
+  configuration__blockNumber = 'configuration__blockNumber',
+  configuration__configVersion = 'configuration__configVersion',
+  configuration__emitter = 'configuration__emitter',
+  configuration__id = 'configuration__id',
+  configuration__logIndex = 'configuration__logIndex',
+  configuration__programId = 'configuration__programId',
+  configuration__timestamp = 'configuration__timestamp',
+  configuration__transactionHash = 'configuration__transactionHash',
+  flowState = 'flowState',
+  flowState__blockNumber = 'flowState__blockNumber',
+  flowState__configVersion = 'flowState__configVersion',
+  flowState__emitter = 'flowState__emitter',
+  flowState__id = 'flowState__id',
+  flowState__logIndex = 'flowState__logIndex',
+  flowState__phase = 'flowState__phase',
+  flowState__programId = 'flowState__programId',
+  flowState__season = 'flowState__season',
+  flowState__state_adverseUsd = 'flowState__state_adverseUsd',
+  flowState__state_chillFactor = 'flowState__state_chillFactor',
+  flowState__state_liquidityUsd = 'flowState__state_liquidityUsd',
+  flowState__state_measurementValid = 'flowState__state_measurementValid',
+  flowState__state_observationAllowanceUsd = 'flowState__state_observationAllowanceUsd',
+  flowState__state_observationProcessed = 'flowState__state_observationProcessed',
+  flowState__state_openingAllowanceUsd = 'flowState__state_openingAllowanceUsd',
+  flowState__state_openingValid = 'flowState__state_openingValid',
+  flowState__state_outflowPaused = 'flowState__state_outflowPaused',
+  flowState__state_pintoPriceUsd = 'flowState__state_pintoPriceUsd',
+  flowState__state_qualified = 'flowState__state_qualified',
+  flowState__state_requiredChillFactor = 'flowState__state_requiredChillFactor',
+  flowState__state_status = 'flowState__state_status',
+  flowState__state_supplyUsd = 'flowState__state_supplyUsd',
+  flowState__timestamp = 'flowState__timestamp',
+  flowState__transactionHash = 'flowState__transactionHash',
+  id = 'id',
+  lastDecision = 'lastDecision',
+  lastDecision__blockNumber = 'lastDecision__blockNumber',
+  lastDecision__configVersion = 'lastDecision__configVersion',
+  lastDecision__emitter = 'lastDecision__emitter',
+  lastDecision__failureSelector = 'lastDecision__failureSelector',
+  lastDecision__gasAllowance = 'lastDecision__gasAllowance',
+  lastDecision__gasUsed = 'lastDecision__gasUsed',
+  lastDecision__id = 'lastDecision__id',
+  lastDecision__logIndex = 'lastDecision__logIndex',
+  lastDecision__outcome = 'lastDecision__outcome',
+  lastDecision__programId = 'lastDecision__programId',
+  lastDecision__reason = 'lastDecision__reason',
+  lastDecision__season = 'lastDecision__season',
+  lastDecision__timestamp = 'lastDecision__timestamp',
+  lastDecision__transactionHash = 'lastDecision__transactionHash',
+  lastDecision__well = 'lastDecision__well',
+  lastDecision__windowUnits = 'lastDecision__windowUnits',
+  parameters = 'parameters',
+  parameters__blockNumber = 'parameters__blockNumber',
+  parameters__configVersion = 'parameters__configVersion',
+  parameters__emitter = 'parameters__emitter',
+  parameters__id = 'parameters__id',
+  parameters__logIndex = 'parameters__logIndex',
+  parameters__programId = 'parameters__programId',
+  parameters__timestamp = 'parameters__timestamp',
+  parameters__transactionHash = 'parameters__transactionHash',
+  paused = 'paused',
+  programId = 'programId',
+  resetPauseDurationSunrises = 'resetPauseDurationSunrises',
+  resetPauseUntilSeason = 'resetPauseUntilSeason',
+  resetPolicy = 'resetPolicy',
+  resetPolicy__blockNumber = 'resetPolicy__blockNumber',
+  resetPolicy__bufferBps = 'resetPolicy__bufferBps',
+  resetPolicy__emitter = 'resetPolicy__emitter',
+  resetPolicy__id = 'resetPolicy__id',
+  resetPolicy__logIndex = 'resetPolicy__logIndex',
+  resetPolicy__programId = 'resetPolicy__programId',
+  resetPolicy__timestamp = 'resetPolicy__timestamp',
+  resetPolicy__transactionHash = 'resetPolicy__transactionHash',
+  scheduleReset = 'scheduleReset',
+  scheduleReset__blockNumber = 'scheduleReset__blockNumber',
+  scheduleReset__bufferBps = 'scheduleReset__bufferBps',
+  scheduleReset__durationSeasons = 'scheduleReset__durationSeasons',
+  scheduleReset__emitter = 'scheduleReset__emitter',
+  scheduleReset__hourlyPriceFactor = 'scheduleReset__hourlyPriceFactor',
+  scheduleReset__id = 'scheduleReset__id',
+  scheduleReset__logIndex = 'scheduleReset__logIndex',
+  scheduleReset__previousReferencePriceUsd = 'scheduleReset__previousReferencePriceUsd',
+  scheduleReset__programId = 'scheduleReset__programId',
+  scheduleReset__referencePriceUsd = 'scheduleReset__referencePriceUsd',
+  scheduleReset__season = 'scheduleReset__season',
+  scheduleReset__timestamp = 'scheduleReset__timestamp',
+  scheduleReset__transactionHash = 'scheduleReset__transactionHash',
+  scheduleStarted = 'scheduleStarted',
+  scheduleStarted__blockNumber = 'scheduleStarted__blockNumber',
+  scheduleStarted__durationSeasons = 'scheduleStarted__durationSeasons',
+  scheduleStarted__emitter = 'scheduleStarted__emitter',
+  scheduleStarted__hourlyPriceFactor = 'scheduleStarted__hourlyPriceFactor',
+  scheduleStarted__id = 'scheduleStarted__id',
+  scheduleStarted__logIndex = 'scheduleStarted__logIndex',
+  scheduleStarted__programId = 'scheduleStarted__programId',
+  scheduleStarted__referencePriceUsd = 'scheduleStarted__referencePriceUsd',
+  scheduleStarted__season = 'scheduleStarted__season',
+  scheduleStarted__timestamp = 'scheduleStarted__timestamp',
+  scheduleStarted__transactionHash = 'scheduleStarted__transactionHash',
+  totalBdvConverted = 'totalBdvConverted'
+}
+
+export type AutoConvertResetPauseClearedByCompletionRecord = {
+  __typename?: 'AutoConvertResetPauseClearedByCompletionRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  pauseUntilSeason: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertResetPauseClearedByCompletionRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseClearedByCompletionRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseClearedByCompletionRecordFilter>>>;
+  pauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertResetPauseClearedByCompletionRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  pauseUntilSeason = 'pauseUntilSeason',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertResetPauseDurationConfiguredRecord = {
+  __typename?: 'AutoConvertResetPauseDurationConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  durationSunrises: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertResetPauseDurationConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseDurationConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSunrises?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSunrises_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_not?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSunrises_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseDurationConfiguredRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertResetPauseDurationConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  durationSunrises = 'durationSunrises',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertResetPauseExpiredRecord = {
+  __typename?: 'AutoConvertResetPauseExpiredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  pauseUntilSeason: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertResetPauseExpiredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseExpiredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseExpiredRecordFilter>>>;
+  pauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertResetPauseExpiredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  pauseUntilSeason = 'pauseUntilSeason',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertResetPauseStartedRecord = {
+  __typename?: 'AutoConvertResetPauseStartedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  pauseUntilSeason: Scalars['BigInt']['output'];
+  previousPauseUntilSeason: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  triggeredAt: Scalars['BigInt']['output'];
+};
+
+export type AutoConvertResetPauseStartedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseStartedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseStartedRecordFilter>>>;
+  pauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousPauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousPauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  triggeredAt?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  triggeredAt_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_not?: InputMaybe<Scalars['BigInt']['input']>;
+  triggeredAt_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertResetPauseStartedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  pauseUntilSeason = 'pauseUntilSeason',
+  previousPauseUntilSeason = 'previousPauseUntilSeason',
+  programId = 'programId',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  triggeredAt = 'triggeredAt'
+}
+
+export type AutoConvertResetPauseUpdatedRecord = {
+  __typename?: 'AutoConvertResetPauseUpdatedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  pauseUntilSeason: Scalars['BigInt']['output'];
+  previousPauseUntilSeason: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertResetPauseUpdatedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseUpdatedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPauseUpdatedRecordFilter>>>;
+  pauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousPauseUntilSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousPauseUntilSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousPauseUntilSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertResetPauseUpdatedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  pauseUntilSeason = 'pauseUntilSeason',
+  previousPauseUntilSeason = 'previousPauseUntilSeason',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertResetPolicyConfiguredRecord = {
+  __typename?: 'AutoConvertResetPolicyConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  bufferBps: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertResetPolicyConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertResetPolicyConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bufferBps?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bufferBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertResetPolicyConfiguredRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertResetPolicyConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  bufferBps = 'bufferBps',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertScheduleDeferredRecord = {
+  __typename?: 'AutoConvertScheduleDeferredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  stage: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertScheduleDeferredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertScheduleDeferredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertScheduleDeferredRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stage?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stage_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_not?: InputMaybe<Scalars['BigInt']['input']>;
+  stage_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertScheduleDeferredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  season = 'season',
+  stage = 'stage',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertScheduleResetRecord = {
+  __typename?: 'AutoConvertScheduleResetRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  bufferBps: Scalars['BigInt']['output'];
+  durationSeasons: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  hourlyPriceFactor: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  previousReferencePriceUsd: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  referencePriceUsd: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertScheduleResetRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertScheduleResetRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bufferBps?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bufferBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  bufferBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasons?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  hourlyPriceFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  hourlyPriceFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertScheduleResetRecordFilter>>>;
+  previousReferencePriceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousReferencePriceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousReferencePriceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  referencePriceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  referencePriceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertScheduleResetRecordOrderBy {
+  blockNumber = 'blockNumber',
+  bufferBps = 'bufferBps',
+  durationSeasons = 'durationSeasons',
+  emitter = 'emitter',
+  hourlyPriceFactor = 'hourlyPriceFactor',
+  id = 'id',
+  logIndex = 'logIndex',
+  previousReferencePriceUsd = 'previousReferencePriceUsd',
+  programId = 'programId',
+  referencePriceUsd = 'referencePriceUsd',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertScheduleStartedRecord = {
+  __typename?: 'AutoConvertScheduleStartedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  durationSeasons: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  hourlyPriceFactor: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  referencePriceUsd: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertScheduleStartedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertScheduleStartedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasons?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  durationSeasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  durationSeasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  hourlyPriceFactor?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  hourlyPriceFactor_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_not?: InputMaybe<Scalars['BigInt']['input']>;
+  hourlyPriceFactor_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertScheduleStartedRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  referencePriceUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  referencePriceUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  referencePriceUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertScheduleStartedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  durationSeasons = 'durationSeasons',
+  emitter = 'emitter',
+  hourlyPriceFactor = 'hourlyPriceFactor',
+  id = 'id',
+  logIndex = 'logIndex',
+  programId = 'programId',
+  referencePriceUsd = 'referencePriceUsd',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type AutoConvertWaitingPolicyConfiguredRecord = {
+  __typename?: 'AutoConvertWaitingPolicyConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  launchRemaining: Scalars['BigInt']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  waitingObservations: Array<Scalars['BigInt']['output']>;
+};
+
+export type AutoConvertWaitingPolicyConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWaitingPolicyConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  launchRemaining?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  launchRemaining_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_not?: InputMaybe<Scalars['BigInt']['input']>;
+  launchRemaining_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWaitingPolicyConfiguredRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  waitingObservations?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  waitingObservations_contains?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  waitingObservations_not?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  waitingObservations_not_contains?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum AutoConvertWaitingPolicyConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  launchRemaining = 'launchRemaining',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  waitingObservations = 'waitingObservations'
+}
+
+export type AutoConvertWellOracleRecord = {
+  __typename?: 'AutoConvertWellOracleRecord';
+  beanUsdPrice: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  details_lookback: Scalars['BigInt']['output'];
+  details_reason: Scalars['BigInt']['output'];
+  details_reserve0: Scalars['BigInt']['output'];
+  details_reserve1: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  twaDeltaB: Scalars['BigInt']['output'];
+  valid: Scalars['Boolean']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertWellOracleRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWellOracleRecordFilter>>>;
+  beanUsdPrice?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  beanUsdPrice_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_not?: InputMaybe<Scalars['BigInt']['input']>;
+  beanUsdPrice_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_lookback?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_lookback_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_lookback_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reason?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reserve0?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reserve0_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve0_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reserve1?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  details_reserve1_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_not?: InputMaybe<Scalars['BigInt']['input']>;
+  details_reserve1_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWellOracleRecordFilter>>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  twaDeltaB?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  twaDeltaB_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_not?: InputMaybe<Scalars['BigInt']['input']>;
+  twaDeltaB_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  valid?: InputMaybe<Scalars['Boolean']['input']>;
+  valid_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  valid_not?: InputMaybe<Scalars['Boolean']['input']>;
+  valid_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertWellOracleRecordOrderBy {
+  beanUsdPrice = 'beanUsdPrice',
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  details_lookback = 'details_lookback',
+  details_reason = 'details_reason',
+  details_reserve0 = 'details_reserve0',
+  details_reserve1 = 'details_reserve1',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  twaDeltaB = 'twaDeltaB',
+  valid = 'valid',
+  well = 'well'
+}
+
+export type AutoConvertWellPolicyRecord = {
+  __typename?: 'AutoConvertWellPolicyRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  configurationHash: Scalars['Bytes']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  maxLp: Scalars['BigInt']['output'];
+  minLp: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertWellPolicyRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWellPolicyRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configurationHash?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  configurationHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  configurationHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  maxLp?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  maxLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  maxLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minLp?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWellPolicyRecordFilter>>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertWellPolicyRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  configurationHash = 'configurationHash',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  maxLp = 'maxLp',
+  minLp = 'minLp',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertWellRecord = {
+  __typename?: 'AutoConvertWellRecord';
+  bdvConverted: Scalars['BigInt']['output'];
+  beanAmount: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  lpAmount: Scalars['BigInt']['output'];
+  observationSeason: Scalars['BigInt']['output'];
+  plan_currentPriceWad: Scalars['BigInt']['output'];
+  plan_flags: Scalars['BigInt']['output'];
+  plan_lossUsd: Scalars['BigInt']['output'];
+  plan_postPriceWad: Scalars['BigInt']['output'];
+  plan_valueUsd: Scalars['BigInt']['output'];
+  programId: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertWellRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWellRecordFilter>>>;
+  bdvConverted?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  bdvConverted_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_not?: InputMaybe<Scalars['BigInt']['input']>;
+  bdvConverted_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  beanAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  beanAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  beanAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  observationSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  observationSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  observationSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWellRecordFilter>>>;
+  plan_currentPriceWad?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_currentPriceWad_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_not?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_currentPriceWad_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_flags?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_flags_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_not?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_flags_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_lossUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_lossUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_lossUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_postPriceWad?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_postPriceWad_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_not?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_postPriceWad_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_valueUsd?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  plan_valueUsd_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_not?: InputMaybe<Scalars['BigInt']['input']>;
+  plan_valueUsd_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  programId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  programId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertWellRecordOrderBy {
+  bdvConverted = 'bdvConverted',
+  beanAmount = 'beanAmount',
+  blockNumber = 'blockNumber',
+  id = 'id',
+  logIndex = 'logIndex',
+  lpAmount = 'lpAmount',
+  observationSeason = 'observationSeason',
+  plan_currentPriceWad = 'plan_currentPriceWad',
+  plan_flags = 'plan_flags',
+  plan_lossUsd = 'plan_lossUsd',
+  plan_postPriceWad = 'plan_postPriceWad',
+  plan_valueUsd = 'plan_valueUsd',
+  programId = 'programId',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type AutoConvertWellState = {
+  __typename?: 'AutoConvertWellState';
+  floorRewound?: Maybe<Scalars['Boolean']['output']>;
+  floorSeason?: Maybe<Scalars['BigInt']['output']>;
+  id: Scalars['ID']['output'];
+  lastFloorEvent?: Maybe<Scalars['String']['output']>;
+  minPositionLp?: Maybe<Scalars['BigInt']['output']>;
+  oracle?: Maybe<AutoConvertWellOracleRecord>;
+  policy?: Maybe<AutoConvertWellPolicyRecord>;
+  program: AutoConvertProgram;
+  well: Scalars['Bytes']['output'];
+  whitelisted?: Maybe<Scalars['Boolean']['output']>;
+};
+
+export type AutoConvertWellStateFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWellStateFilter>>>;
+  floorRewound?: InputMaybe<Scalars['Boolean']['input']>;
+  floorRewound_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  floorRewound_not?: InputMaybe<Scalars['Boolean']['input']>;
+  floorRewound_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  floorSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  floorSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  floorSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  lastFloorEvent?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_contains?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_gt?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_gte?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastFloorEvent_lt?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_lte?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_contains?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastFloorEvent_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastFloorEvent_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  minPositionLp?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minPositionLp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minPositionLp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWellStateFilter>>>;
+  oracle?: InputMaybe<Scalars['String']['input']>;
+  oracle_?: InputMaybe<AutoConvertWellOracleRecordFilter>;
+  oracle_contains?: InputMaybe<Scalars['String']['input']>;
+  oracle_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  oracle_ends_with?: InputMaybe<Scalars['String']['input']>;
+  oracle_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  oracle_gt?: InputMaybe<Scalars['String']['input']>;
+  oracle_gte?: InputMaybe<Scalars['String']['input']>;
+  oracle_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  oracle_lt?: InputMaybe<Scalars['String']['input']>;
+  oracle_lte?: InputMaybe<Scalars['String']['input']>;
+  oracle_not?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_contains?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  oracle_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  oracle_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  oracle_starts_with?: InputMaybe<Scalars['String']['input']>;
+  oracle_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy?: InputMaybe<Scalars['String']['input']>;
+  policy_?: InputMaybe<AutoConvertWellPolicyRecordFilter>;
+  policy_contains?: InputMaybe<Scalars['String']['input']>;
+  policy_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy_ends_with?: InputMaybe<Scalars['String']['input']>;
+  policy_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy_gt?: InputMaybe<Scalars['String']['input']>;
+  policy_gte?: InputMaybe<Scalars['String']['input']>;
+  policy_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  policy_lt?: InputMaybe<Scalars['String']['input']>;
+  policy_lte?: InputMaybe<Scalars['String']['input']>;
+  policy_not?: InputMaybe<Scalars['String']['input']>;
+  policy_not_contains?: InputMaybe<Scalars['String']['input']>;
+  policy_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  policy_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  policy_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  policy_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  policy_starts_with?: InputMaybe<Scalars['String']['input']>;
+  policy_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  program?: InputMaybe<Scalars['String']['input']>;
+  program_?: InputMaybe<AutoConvertProgramFilter>;
+  program_contains?: InputMaybe<Scalars['String']['input']>;
+  program_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  program_ends_with?: InputMaybe<Scalars['String']['input']>;
+  program_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  program_gt?: InputMaybe<Scalars['String']['input']>;
+  program_gte?: InputMaybe<Scalars['String']['input']>;
+  program_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  program_lt?: InputMaybe<Scalars['String']['input']>;
+  program_lte?: InputMaybe<Scalars['String']['input']>;
+  program_not?: InputMaybe<Scalars['String']['input']>;
+  program_not_contains?: InputMaybe<Scalars['String']['input']>;
+  program_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  program_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  program_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  program_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  program_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  program_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  program_starts_with?: InputMaybe<Scalars['String']['input']>;
+  program_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  whitelisted?: InputMaybe<Scalars['Boolean']['input']>;
+  whitelisted_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  whitelisted_not?: InputMaybe<Scalars['Boolean']['input']>;
+  whitelisted_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+};
+
+export enum AutoConvertWellStateOrderBy {
+  floorRewound = 'floorRewound',
+  floorSeason = 'floorSeason',
+  id = 'id',
+  lastFloorEvent = 'lastFloorEvent',
+  minPositionLp = 'minPositionLp',
+  oracle = 'oracle',
+  oracle__beanUsdPrice = 'oracle__beanUsdPrice',
+  oracle__blockNumber = 'oracle__blockNumber',
+  oracle__configVersion = 'oracle__configVersion',
+  oracle__details_lookback = 'oracle__details_lookback',
+  oracle__details_reason = 'oracle__details_reason',
+  oracle__details_reserve0 = 'oracle__details_reserve0',
+  oracle__details_reserve1 = 'oracle__details_reserve1',
+  oracle__emitter = 'oracle__emitter',
+  oracle__id = 'oracle__id',
+  oracle__logIndex = 'oracle__logIndex',
+  oracle__season = 'oracle__season',
+  oracle__timestamp = 'oracle__timestamp',
+  oracle__transactionHash = 'oracle__transactionHash',
+  oracle__twaDeltaB = 'oracle__twaDeltaB',
+  oracle__valid = 'oracle__valid',
+  oracle__well = 'oracle__well',
+  policy = 'policy',
+  policy__blockNumber = 'policy__blockNumber',
+  policy__configVersion = 'policy__configVersion',
+  policy__configurationHash = 'policy__configurationHash',
+  policy__emitter = 'policy__emitter',
+  policy__id = 'policy__id',
+  policy__logIndex = 'policy__logIndex',
+  policy__maxLp = 'policy__maxLp',
+  policy__minLp = 'policy__minLp',
+  policy__programId = 'policy__programId',
+  policy__timestamp = 'policy__timestamp',
+  policy__transactionHash = 'policy__transactionHash',
+  policy__well = 'policy__well',
+  program = 'program',
+  program__active = 'program__active',
+  program__configVersion = 'program__configVersion',
+  program__id = 'program__id',
+  program__paused = 'program__paused',
+  program__programId = 'program__programId',
+  program__resetPauseDurationSunrises = 'program__resetPauseDurationSunrises',
+  program__resetPauseUntilSeason = 'program__resetPauseUntilSeason',
+  program__totalBdvConverted = 'program__totalBdvConverted',
+  well = 'well',
+  whitelisted = 'whitelisted'
+}
+
+export type AutoConvertWhitelistChangedRecord = {
+  __typename?: 'AutoConvertWhitelistChangedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  configVersion: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type AutoConvertWhitelistChangedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<AutoConvertWhitelistChangedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<AutoConvertWhitelistChangedRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum AutoConvertWhitelistChangedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  configVersion = 'configVersion',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
 export type Beanstalk = {
   __typename?: 'Beanstalk';
   /** Array of the addresses for all active farmers in the silo */
@@ -414,6 +5899,204 @@ export enum ChopOrderBy {
   unripeToken__totalChoppedBdv = 'unripeToken__totalChoppedBdv',
   unripeToken__totalChoppedBdvReceived = 'unripeToken__totalChoppedBdvReceived',
   unripeToken__totalUnderlying = 'unripeToken__totalUnderlying'
+}
+
+export type DepositGrownStalkAdjustmentRecord = {
+  __typename?: 'DepositGrownStalkAdjustmentRecord';
+  account: Scalars['Bytes']['output'];
+  adjustment: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  depositId: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type DepositGrownStalkAdjustmentRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  adjustment?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  adjustment_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_not?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<DepositGrownStalkAdjustmentRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  depositId?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  depositId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<DepositGrownStalkAdjustmentRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum DepositGrownStalkAdjustmentRecordOrderBy {
+  account = 'account',
+  adjustment = 'adjustment',
+  blockNumber = 'blockNumber',
+  depositId = 'depositId',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type DepositGrownStalkState = {
+  __typename?: 'DepositGrownStalkState';
+  account: Scalars['Bytes']['output'];
+  adjustment: Scalars['BigInt']['output'];
+  depositId: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  lastEvent: DepositGrownStalkAdjustmentRecord;
+};
+
+export type DepositGrownStalkStateFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  adjustment?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  adjustment_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_not?: InputMaybe<Scalars['BigInt']['input']>;
+  adjustment_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<DepositGrownStalkStateFilter>>>;
+  depositId?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  depositId_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_not?: InputMaybe<Scalars['BigInt']['input']>;
+  depositId_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  lastEvent?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_?: InputMaybe<DepositGrownStalkAdjustmentRecordFilter>;
+  lastEvent_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_lt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_lte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  or?: InputMaybe<Array<InputMaybe<DepositGrownStalkStateFilter>>>;
+};
+
+export enum DepositGrownStalkStateOrderBy {
+  account = 'account',
+  adjustment = 'adjustment',
+  depositId = 'depositId',
+  id = 'id',
+  lastEvent = 'lastEvent',
+  lastEvent__account = 'lastEvent__account',
+  lastEvent__adjustment = 'lastEvent__adjustment',
+  lastEvent__blockNumber = 'lastEvent__blockNumber',
+  lastEvent__depositId = 'lastEvent__depositId',
+  lastEvent__emitter = 'lastEvent__emitter',
+  lastEvent__id = 'lastEvent__id',
+  lastEvent__logIndex = 'lastEvent__logIndex',
+  lastEvent__timestamp = 'lastEvent__timestamp',
+  lastEvent__transactionHash = 'lastEvent__transactionHash'
 }
 
 export enum EmaWindow {
@@ -3402,6 +9085,941 @@ export enum MarketplaceEventOrderBy {
 export enum OrderDirection {
   asc = 'asc',
   desc = 'desc'
+}
+
+export type OrderedDepositBackfillOperatorSetRecord = {
+  __typename?: 'OrderedDepositBackfillOperatorSetRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  operator: Scalars['Bytes']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  token: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type OrderedDepositBackfillOperatorSetRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositBackfillOperatorSetRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  operator?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  operator_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositBackfillOperatorSetRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum OrderedDepositBackfillOperatorSetRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  operator = 'operator',
+  timestamp = 'timestamp',
+  token = 'token',
+  transactionHash = 'transactionHash'
+}
+
+export type OrderedDepositInsertedRecord = {
+  __typename?: 'OrderedDepositInsertedRecord';
+  account: Scalars['Bytes']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  depositId: Scalars['Bytes']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  next: Scalars['Bytes']['output'];
+  previous: Scalars['Bytes']['output'];
+  stem: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  token: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type OrderedDepositInsertedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositInsertedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  depositId?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  depositId_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  next?: InputMaybe<Scalars['Bytes']['input']>;
+  next_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  next_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  next_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  next_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  next_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  next_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  next_not?: InputMaybe<Scalars['Bytes']['input']>;
+  next_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  next_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositInsertedRecordFilter>>>;
+  previous?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  previous_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_not?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  previous_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  stem?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  stem_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not?: InputMaybe<Scalars['BigInt']['input']>;
+  stem_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum OrderedDepositInsertedRecordOrderBy {
+  account = 'account',
+  blockNumber = 'blockNumber',
+  depositId = 'depositId',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  next = 'next',
+  previous = 'previous',
+  stem = 'stem',
+  timestamp = 'timestamp',
+  token = 'token',
+  transactionHash = 'transactionHash'
+}
+
+export type OrderedDepositMigrationState = {
+  __typename?: 'OrderedDepositMigrationState';
+  configured: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  lastEvent: Scalars['String']['output'];
+  operator: Scalars['Bytes']['output'];
+  protocol: Scalars['Bytes']['output'];
+  token: Scalars['Bytes']['output'];
+  verificationDigest?: Maybe<Scalars['Bytes']['output']>;
+  verified: Scalars['Boolean']['output'];
+};
+
+export type OrderedDepositMigrationStateFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositMigrationStateFilter>>>;
+  configured?: InputMaybe<Scalars['Boolean']['input']>;
+  configured_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  configured_not?: InputMaybe<Scalars['Boolean']['input']>;
+  configured_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  lastEvent?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_lt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_lte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  operator?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  operator_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  operator_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositMigrationStateFilter>>>;
+  protocol?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  protocol_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_not?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  protocol_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  verificationDigest?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  verificationDigest_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  verified?: InputMaybe<Scalars['Boolean']['input']>;
+  verified_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  verified_not?: InputMaybe<Scalars['Boolean']['input']>;
+  verified_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+};
+
+export enum OrderedDepositMigrationStateOrderBy {
+  configured = 'configured',
+  id = 'id',
+  lastEvent = 'lastEvent',
+  operator = 'operator',
+  protocol = 'protocol',
+  token = 'token',
+  verificationDigest = 'verificationDigest',
+  verified = 'verified'
+}
+
+export type OrderedDepositMigrationVerifiedRecord = {
+  __typename?: 'OrderedDepositMigrationVerifiedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  token: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  verificationDigest: Scalars['Bytes']['output'];
+};
+
+export type OrderedDepositMigrationVerifiedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositMigrationVerifiedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositMigrationVerifiedRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  verificationDigest?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  verificationDigest_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  verificationDigest_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum OrderedDepositMigrationVerifiedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  token = 'token',
+  transactionHash = 'transactionHash',
+  verificationDigest = 'verificationDigest'
+}
+
+export type OrderedDepositRemovedRecord = {
+  __typename?: 'OrderedDepositRemovedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  depositId: Scalars['Bytes']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  token: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type OrderedDepositRemovedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositRemovedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  depositId?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  depositId_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  depositId_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositRemovedRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum OrderedDepositRemovedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  depositId = 'depositId',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  token = 'token',
+  transactionHash = 'transactionHash'
+}
+
+export type OrderedDepositsEnabledRecord = {
+  __typename?: 'OrderedDepositsEnabledRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  token: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type OrderedDepositsEnabledRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<OrderedDepositsEnabledRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<OrderedDepositsEnabledRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  token?: InputMaybe<Scalars['Bytes']['input']>;
+  token_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  token_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  token_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  token_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum OrderedDepositsEnabledRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  token = 'token',
+  transactionHash = 'transactionHash'
+}
+
+export type PintoFeeChangeRecord = {
+  __typename?: 'PintoFeeChangeRecord';
+  action: Scalars['String']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  feeBps: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  previousFeeBps?: Maybe<Scalars['BigInt']['output']>;
+  settings: Scalars['Bytes']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  version: Scalars['BigInt']['output'];
+  well?: Maybe<Scalars['Bytes']['output']>;
+};
+
+export type PintoFeeChangeRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  action?: InputMaybe<Scalars['String']['input']>;
+  action_contains?: InputMaybe<Scalars['String']['input']>;
+  action_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  action_ends_with?: InputMaybe<Scalars['String']['input']>;
+  action_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  action_gt?: InputMaybe<Scalars['String']['input']>;
+  action_gte?: InputMaybe<Scalars['String']['input']>;
+  action_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  action_lt?: InputMaybe<Scalars['String']['input']>;
+  action_lte?: InputMaybe<Scalars['String']['input']>;
+  action_not?: InputMaybe<Scalars['String']['input']>;
+  action_not_contains?: InputMaybe<Scalars['String']['input']>;
+  action_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  action_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  action_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  action_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  action_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  action_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  action_starts_with?: InputMaybe<Scalars['String']['input']>;
+  action_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeChangeRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeChangeRecordFilter>>>;
+  previousFeeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  previousFeeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  previousFeeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  settings?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  settings_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  settings_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  version?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  version_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum PintoFeeChangeRecordOrderBy {
+  action = 'action',
+  blockNumber = 'blockNumber',
+  feeBps = 'feeBps',
+  id = 'id',
+  logIndex = 'logIndex',
+  previousFeeBps = 'previousFeeBps',
+  settings = 'settings',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  version = 'version',
+  well = 'well'
+}
+
+export type PintoFeeSettingsState = {
+  __typename?: 'PintoFeeSettingsState';
+  defaultFeeBps: Scalars['BigInt']['output'];
+  defaultVersion: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  version: Scalars['BigInt']['output'];
+};
+
+export type PintoFeeSettingsStateFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoFeeSettingsStateFilter>>>;
+  defaultFeeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  defaultFeeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultFeeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  defaultVersion?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  defaultVersion_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_not?: InputMaybe<Scalars['BigInt']['input']>;
+  defaultVersion_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoFeeSettingsStateFilter>>>;
+  version?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  version_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum PintoFeeSettingsStateOrderBy {
+  defaultFeeBps = 'defaultFeeBps',
+  defaultVersion = 'defaultVersion',
+  id = 'id',
+  version = 'version'
+}
+
+export type PintoWellFeeOverride = {
+  __typename?: 'PintoWellFeeOverride';
+  configured: Scalars['Boolean']['output'];
+  feeBps: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  settings: PintoFeeSettingsState;
+  version: Scalars['BigInt']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type PintoWellFeeOverrideFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<PintoWellFeeOverrideFilter>>>;
+  configured?: InputMaybe<Scalars['Boolean']['input']>;
+  configured_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  configured_not?: InputMaybe<Scalars['Boolean']['input']>;
+  configured_not_in?: InputMaybe<Array<Scalars['Boolean']['input']>>;
+  feeBps?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  feeBps_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not?: InputMaybe<Scalars['BigInt']['input']>;
+  feeBps_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<PintoWellFeeOverrideFilter>>>;
+  settings?: InputMaybe<Scalars['String']['input']>;
+  settings_?: InputMaybe<PintoFeeSettingsStateFilter>;
+  settings_contains?: InputMaybe<Scalars['String']['input']>;
+  settings_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  settings_ends_with?: InputMaybe<Scalars['String']['input']>;
+  settings_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  settings_gt?: InputMaybe<Scalars['String']['input']>;
+  settings_gte?: InputMaybe<Scalars['String']['input']>;
+  settings_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  settings_lt?: InputMaybe<Scalars['String']['input']>;
+  settings_lte?: InputMaybe<Scalars['String']['input']>;
+  settings_not?: InputMaybe<Scalars['String']['input']>;
+  settings_not_contains?: InputMaybe<Scalars['String']['input']>;
+  settings_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  settings_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  settings_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  settings_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  settings_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  settings_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  settings_starts_with?: InputMaybe<Scalars['String']['input']>;
+  settings_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  version?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  version_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  version_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not?: InputMaybe<Scalars['BigInt']['input']>;
+  version_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum PintoWellFeeOverrideOrderBy {
+  configured = 'configured',
+  feeBps = 'feeBps',
+  id = 'id',
+  settings = 'settings',
+  settings__defaultFeeBps = 'settings__defaultFeeBps',
+  settings__defaultVersion = 'settings__defaultVersion',
+  settings__id = 'settings__id',
+  settings__version = 'settings__version',
+  version = 'version',
+  well = 'well'
 }
 
 export type Plot = {
@@ -7044,10 +13662,98 @@ export type Query = {
   _logs: Array<Log>;
   /** Access to subgraph metadata */
   _meta?: Maybe<Meta>;
+  autoConvertActivatedRecord?: Maybe<AutoConvertActivatedRecord>;
+  autoConvertActivatedRecords: Array<AutoConvertActivatedRecord>;
+  autoConvertBatchRecord?: Maybe<AutoConvertBatchRecord>;
+  autoConvertBatchRecords: Array<AutoConvertBatchRecord>;
+  autoConvertConfigurationVersionRecord?: Maybe<AutoConvertConfigurationVersionRecord>;
+  autoConvertConfigurationVersionRecords: Array<AutoConvertConfigurationVersionRecord>;
+  autoConvertConfiguredRecord?: Maybe<AutoConvertConfiguredRecord>;
+  autoConvertConfiguredRecords: Array<AutoConvertConfiguredRecord>;
+  autoConvertController?: Maybe<AutoConvertController>;
+  autoConvertControllers: Array<AutoConvertController>;
+  autoConvertDecisionRecord?: Maybe<AutoConvertDecisionRecord>;
+  autoConvertDecisionRecords: Array<AutoConvertDecisionRecord>;
+  autoConvertDurationsConfiguredRecord?: Maybe<AutoConvertDurationsConfiguredRecord>;
+  autoConvertDurationsConfiguredRecords: Array<AutoConvertDurationsConfiguredRecord>;
+  autoConvertEndedRecord?: Maybe<AutoConvertEndedRecord>;
+  autoConvertEndedRecords: Array<AutoConvertEndedRecord>;
+  autoConvertFeePolicyBoundRecord?: Maybe<AutoConvertFeePolicyBoundRecord>;
+  autoConvertFeePolicyBoundRecords: Array<AutoConvertFeePolicyBoundRecord>;
+  autoConvertFlowAllowanceConfiguredRecord?: Maybe<AutoConvertFlowAllowanceConfiguredRecord>;
+  autoConvertFlowAllowanceConfiguredRecords: Array<AutoConvertFlowAllowanceConfiguredRecord>;
+  autoConvertFlowEnabledRecord?: Maybe<AutoConvertFlowEnabledRecord>;
+  autoConvertFlowEnabledRecords: Array<AutoConvertFlowEnabledRecord>;
+  autoConvertFlowSampleRecord?: Maybe<AutoConvertFlowSampleRecord>;
+  autoConvertFlowSampleRecords: Array<AutoConvertFlowSampleRecord>;
+  autoConvertFlowStateRecord?: Maybe<AutoConvertFlowStateRecord>;
+  autoConvertFlowStateRecords: Array<AutoConvertFlowStateRecord>;
+  autoConvertFlowWindowUpdatedRecord?: Maybe<AutoConvertFlowWindowUpdatedRecord>;
+  autoConvertFlowWindowUpdatedRecords: Array<AutoConvertFlowWindowUpdatedRecord>;
+  autoConvertLaunchCreditAppliedRecord?: Maybe<AutoConvertLaunchCreditAppliedRecord>;
+  autoConvertLaunchCreditAppliedRecords: Array<AutoConvertLaunchCreditAppliedRecord>;
+  autoConvertMinPositionValueAppliedRecord?: Maybe<AutoConvertMinPositionValueAppliedRecord>;
+  autoConvertMinPositionValueAppliedRecords: Array<AutoConvertMinPositionValueAppliedRecord>;
+  autoConvertMinPositionValueConfiguredRecord?: Maybe<AutoConvertMinPositionValueConfiguredRecord>;
+  autoConvertMinPositionValueConfiguredRecords: Array<AutoConvertMinPositionValueConfiguredRecord>;
+  autoConvertOutflowMultiplierConfiguredRecord?: Maybe<AutoConvertOutflowMultiplierConfiguredRecord>;
+  autoConvertOutflowMultiplierConfiguredRecords: Array<AutoConvertOutflowMultiplierConfiguredRecord>;
+  autoConvertOutflowPauseChangedRecord?: Maybe<AutoConvertOutflowPauseChangedRecord>;
+  autoConvertOutflowPauseChangedRecords: Array<AutoConvertOutflowPauseChangedRecord>;
+  autoConvertParametersRecord?: Maybe<AutoConvertParametersRecord>;
+  autoConvertParametersRecords: Array<AutoConvertParametersRecord>;
+  autoConvertPauseChangedRecord?: Maybe<AutoConvertPauseChangedRecord>;
+  autoConvertPauseChangedRecords: Array<AutoConvertPauseChangedRecord>;
+  autoConvertPositionFloorReleasedRecord?: Maybe<AutoConvertPositionFloorReleasedRecord>;
+  autoConvertPositionFloorReleasedRecords: Array<AutoConvertPositionFloorReleasedRecord>;
+  autoConvertPositionFloorSetRecord?: Maybe<AutoConvertPositionFloorSetRecord>;
+  autoConvertPositionFloorSetRecords: Array<AutoConvertPositionFloorSetRecord>;
+  autoConvertPositionRecord?: Maybe<AutoConvertPositionRecord>;
+  autoConvertPositionRecords: Array<AutoConvertPositionRecord>;
+  autoConvertPricePolicyConfiguredRecord?: Maybe<AutoConvertPricePolicyConfiguredRecord>;
+  autoConvertPricePolicyConfiguredRecords: Array<AutoConvertPricePolicyConfiguredRecord>;
+  autoConvertPriorityProgressRecord?: Maybe<AutoConvertPriorityProgressRecord>;
+  autoConvertPriorityProgressRecords: Array<AutoConvertPriorityProgressRecord>;
+  autoConvertProgram?: Maybe<AutoConvertProgram>;
+  autoConvertPrograms: Array<AutoConvertProgram>;
+  autoConvertResetPauseClearedByCompletionRecord?: Maybe<AutoConvertResetPauseClearedByCompletionRecord>;
+  autoConvertResetPauseClearedByCompletionRecords: Array<AutoConvertResetPauseClearedByCompletionRecord>;
+  autoConvertResetPauseDurationConfiguredRecord?: Maybe<AutoConvertResetPauseDurationConfiguredRecord>;
+  autoConvertResetPauseDurationConfiguredRecords: Array<AutoConvertResetPauseDurationConfiguredRecord>;
+  autoConvertResetPauseExpiredRecord?: Maybe<AutoConvertResetPauseExpiredRecord>;
+  autoConvertResetPauseExpiredRecords: Array<AutoConvertResetPauseExpiredRecord>;
+  autoConvertResetPauseStartedRecord?: Maybe<AutoConvertResetPauseStartedRecord>;
+  autoConvertResetPauseStartedRecords: Array<AutoConvertResetPauseStartedRecord>;
+  autoConvertResetPauseUpdatedRecord?: Maybe<AutoConvertResetPauseUpdatedRecord>;
+  autoConvertResetPauseUpdatedRecords: Array<AutoConvertResetPauseUpdatedRecord>;
+  autoConvertResetPolicyConfiguredRecord?: Maybe<AutoConvertResetPolicyConfiguredRecord>;
+  autoConvertResetPolicyConfiguredRecords: Array<AutoConvertResetPolicyConfiguredRecord>;
+  autoConvertScheduleDeferredRecord?: Maybe<AutoConvertScheduleDeferredRecord>;
+  autoConvertScheduleDeferredRecords: Array<AutoConvertScheduleDeferredRecord>;
+  autoConvertScheduleResetRecord?: Maybe<AutoConvertScheduleResetRecord>;
+  autoConvertScheduleResetRecords: Array<AutoConvertScheduleResetRecord>;
+  autoConvertScheduleStartedRecord?: Maybe<AutoConvertScheduleStartedRecord>;
+  autoConvertScheduleStartedRecords: Array<AutoConvertScheduleStartedRecord>;
+  autoConvertWaitingPolicyConfiguredRecord?: Maybe<AutoConvertWaitingPolicyConfiguredRecord>;
+  autoConvertWaitingPolicyConfiguredRecords: Array<AutoConvertWaitingPolicyConfiguredRecord>;
+  autoConvertWellOracleRecord?: Maybe<AutoConvertWellOracleRecord>;
+  autoConvertWellOracleRecords: Array<AutoConvertWellOracleRecord>;
+  autoConvertWellPolicyRecord?: Maybe<AutoConvertWellPolicyRecord>;
+  autoConvertWellPolicyRecords: Array<AutoConvertWellPolicyRecord>;
+  autoConvertWellRecord?: Maybe<AutoConvertWellRecord>;
+  autoConvertWellRecords: Array<AutoConvertWellRecord>;
+  autoConvertWellState?: Maybe<AutoConvertWellState>;
+  autoConvertWellStates: Array<AutoConvertWellState>;
+  autoConvertWhitelistChangedRecord?: Maybe<AutoConvertWhitelistChangedRecord>;
+  autoConvertWhitelistChangedRecords: Array<AutoConvertWhitelistChangedRecord>;
   beanstalk?: Maybe<Beanstalk>;
   beanstalks: Array<Beanstalk>;
   chop?: Maybe<Chop>;
   chops: Array<Chop>;
+  depositGrownStalkAdjustmentRecord?: Maybe<DepositGrownStalkAdjustmentRecord>;
+  depositGrownStalkAdjustmentRecords: Array<DepositGrownStalkAdjustmentRecord>;
+  depositGrownStalkState?: Maybe<DepositGrownStalkState>;
+  depositGrownStalkStates: Array<DepositGrownStalkState>;
   farmer?: Maybe<Farmer>;
   farmers: Array<Farmer>;
   fertilizer?: Maybe<Fertilizer>;
@@ -7076,6 +13782,24 @@ export type Query = {
   marketPerformanceSeasonals: Array<MarketPerformanceSeasonal>;
   marketplaceEvent?: Maybe<MarketplaceEvent>;
   marketplaceEvents: Array<MarketplaceEvent>;
+  orderedDepositBackfillOperatorSetRecord?: Maybe<OrderedDepositBackfillOperatorSetRecord>;
+  orderedDepositBackfillOperatorSetRecords: Array<OrderedDepositBackfillOperatorSetRecord>;
+  orderedDepositInsertedRecord?: Maybe<OrderedDepositInsertedRecord>;
+  orderedDepositInsertedRecords: Array<OrderedDepositInsertedRecord>;
+  orderedDepositMigrationState?: Maybe<OrderedDepositMigrationState>;
+  orderedDepositMigrationStates: Array<OrderedDepositMigrationState>;
+  orderedDepositMigrationVerifiedRecord?: Maybe<OrderedDepositMigrationVerifiedRecord>;
+  orderedDepositMigrationVerifiedRecords: Array<OrderedDepositMigrationVerifiedRecord>;
+  orderedDepositRemovedRecord?: Maybe<OrderedDepositRemovedRecord>;
+  orderedDepositRemovedRecords: Array<OrderedDepositRemovedRecord>;
+  orderedDepositsEnabledRecord?: Maybe<OrderedDepositsEnabledRecord>;
+  orderedDepositsEnabledRecords: Array<OrderedDepositsEnabledRecord>;
+  pintoFeeChangeRecord?: Maybe<PintoFeeChangeRecord>;
+  pintoFeeChangeRecords: Array<PintoFeeChangeRecord>;
+  pintoFeeSettingsState?: Maybe<PintoFeeSettingsState>;
+  pintoFeeSettingsStates: Array<PintoFeeSettingsState>;
+  pintoWellFeeOverride?: Maybe<PintoWellFeeOverride>;
+  pintoWellFeeOverrides: Array<PintoWellFeeOverride>;
   plot?: Maybe<Plot>;
   plots: Array<Plot>;
   podFill?: Maybe<PodFill>;
@@ -7117,8 +13841,24 @@ export type Query = {
   siloDailySnapshots: Array<SiloDailySnapshot>;
   siloDeposit?: Maybe<SiloDeposit>;
   siloDeposits: Array<SiloDeposit>;
+  siloDepositsRedeemedRecord?: Maybe<SiloDepositsRedeemedRecord>;
+  siloDepositsRedeemedRecords: Array<SiloDepositsRedeemedRecord>;
+  siloDepositsRedeemedToPairedTokenRecord?: Maybe<SiloDepositsRedeemedToPairedTokenRecord>;
+  siloDepositsRedeemedToPairedTokenRecords: Array<SiloDepositsRedeemedToPairedTokenRecord>;
   siloHourlySnapshot?: Maybe<SiloHourlySnapshot>;
   siloHourlySnapshots: Array<SiloHourlySnapshot>;
+  siloPintoDepositsSwappedRecord?: Maybe<SiloPintoDepositsSwappedRecord>;
+  siloPintoDepositsSwappedRecords: Array<SiloPintoDepositsSwappedRecord>;
+  siloRedemptionEmaConfiguredRecord?: Maybe<SiloRedemptionEmaConfiguredRecord>;
+  siloRedemptionEmaConfiguredRecords: Array<SiloRedemptionEmaConfiguredRecord>;
+  siloRedemptionEmaUpdatedRecord?: Maybe<SiloRedemptionEmaUpdatedRecord>;
+  siloRedemptionEmaUpdatedRecords: Array<SiloRedemptionEmaUpdatedRecord>;
+  siloRedemptionInitializedRecord?: Maybe<SiloRedemptionInitializedRecord>;
+  siloRedemptionInitializedRecords: Array<SiloRedemptionInitializedRecord>;
+  siloRedemptionPolicyState?: Maybe<SiloRedemptionPolicyState>;
+  siloRedemptionPolicyStates: Array<SiloRedemptionPolicyState>;
+  siloRedemptionWellEnabledRecord?: Maybe<SiloRedemptionWellEnabledRecord>;
+  siloRedemptionWellEnabledRecords: Array<SiloRedemptionWellEnabledRecord>;
   siloWithdraw?: Maybe<SiloWithdraw>;
   siloWithdraws: Array<SiloWithdraw>;
   siloYield?: Maybe<SiloYield>;
@@ -7175,6 +13915,762 @@ export type QueryMetaArgs = {
 };
 
 
+export type QueryAutoConvertActivatedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertActivatedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertActivatedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertActivatedRecordFilter>;
+};
+
+
+export type QueryAutoConvertBatchRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertBatchRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertBatchRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertBatchRecordFilter>;
+};
+
+
+export type QueryAutoConvertConfigurationVersionRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertConfigurationVersionRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertConfigurationVersionRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertConfigurationVersionRecordFilter>;
+};
+
+
+export type QueryAutoConvertConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertControllerArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertControllersArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertControllerOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertControllerFilter>;
+};
+
+
+export type QueryAutoConvertDecisionRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertDecisionRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertDecisionRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertDecisionRecordFilter>;
+};
+
+
+export type QueryAutoConvertDurationsConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertDurationsConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertDurationsConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertDurationsConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertEndedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertEndedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertEndedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertEndedRecordFilter>;
+};
+
+
+export type QueryAutoConvertFeePolicyBoundRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFeePolicyBoundRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFeePolicyBoundRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFeePolicyBoundRecordFilter>;
+};
+
+
+export type QueryAutoConvertFlowAllowanceConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFlowAllowanceConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFlowAllowanceConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFlowAllowanceConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertFlowEnabledRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFlowEnabledRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFlowEnabledRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFlowEnabledRecordFilter>;
+};
+
+
+export type QueryAutoConvertFlowSampleRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFlowSampleRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFlowSampleRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFlowSampleRecordFilter>;
+};
+
+
+export type QueryAutoConvertFlowStateRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFlowStateRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFlowStateRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFlowStateRecordFilter>;
+};
+
+
+export type QueryAutoConvertFlowWindowUpdatedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertFlowWindowUpdatedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertFlowWindowUpdatedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertFlowWindowUpdatedRecordFilter>;
+};
+
+
+export type QueryAutoConvertLaunchCreditAppliedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertLaunchCreditAppliedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertLaunchCreditAppliedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertLaunchCreditAppliedRecordFilter>;
+};
+
+
+export type QueryAutoConvertMinPositionValueAppliedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertMinPositionValueAppliedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertMinPositionValueAppliedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertMinPositionValueAppliedRecordFilter>;
+};
+
+
+export type QueryAutoConvertMinPositionValueConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertMinPositionValueConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertMinPositionValueConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertMinPositionValueConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertOutflowMultiplierConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertOutflowMultiplierConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertOutflowMultiplierConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertOutflowMultiplierConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertOutflowPauseChangedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertOutflowPauseChangedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertOutflowPauseChangedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertOutflowPauseChangedRecordFilter>;
+};
+
+
+export type QueryAutoConvertParametersRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertParametersRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertParametersRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertParametersRecordFilter>;
+};
+
+
+export type QueryAutoConvertPauseChangedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPauseChangedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPauseChangedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPauseChangedRecordFilter>;
+};
+
+
+export type QueryAutoConvertPositionFloorReleasedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPositionFloorReleasedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPositionFloorReleasedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPositionFloorReleasedRecordFilter>;
+};
+
+
+export type QueryAutoConvertPositionFloorSetRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPositionFloorSetRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPositionFloorSetRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPositionFloorSetRecordFilter>;
+};
+
+
+export type QueryAutoConvertPositionRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPositionRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPositionRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPositionRecordFilter>;
+};
+
+
+export type QueryAutoConvertPricePolicyConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPricePolicyConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPricePolicyConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPricePolicyConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertPriorityProgressRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertPriorityProgressRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertPriorityProgressRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertPriorityProgressRecordFilter>;
+};
+
+
+export type QueryAutoConvertProgramArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertProgramsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertProgramOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertProgramFilter>;
+};
+
+
+export type QueryAutoConvertResetPauseClearedByCompletionRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPauseClearedByCompletionRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPauseClearedByCompletionRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPauseClearedByCompletionRecordFilter>;
+};
+
+
+export type QueryAutoConvertResetPauseDurationConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPauseDurationConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPauseDurationConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPauseDurationConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertResetPauseExpiredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPauseExpiredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPauseExpiredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPauseExpiredRecordFilter>;
+};
+
+
+export type QueryAutoConvertResetPauseStartedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPauseStartedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPauseStartedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPauseStartedRecordFilter>;
+};
+
+
+export type QueryAutoConvertResetPauseUpdatedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPauseUpdatedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPauseUpdatedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPauseUpdatedRecordFilter>;
+};
+
+
+export type QueryAutoConvertResetPolicyConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertResetPolicyConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertResetPolicyConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertResetPolicyConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertScheduleDeferredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertScheduleDeferredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertScheduleDeferredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertScheduleDeferredRecordFilter>;
+};
+
+
+export type QueryAutoConvertScheduleResetRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertScheduleResetRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertScheduleResetRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertScheduleResetRecordFilter>;
+};
+
+
+export type QueryAutoConvertScheduleStartedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertScheduleStartedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertScheduleStartedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertScheduleStartedRecordFilter>;
+};
+
+
+export type QueryAutoConvertWaitingPolicyConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWaitingPolicyConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWaitingPolicyConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWaitingPolicyConfiguredRecordFilter>;
+};
+
+
+export type QueryAutoConvertWellOracleRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWellOracleRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWellOracleRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWellOracleRecordFilter>;
+};
+
+
+export type QueryAutoConvertWellPolicyRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWellPolicyRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWellPolicyRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWellPolicyRecordFilter>;
+};
+
+
+export type QueryAutoConvertWellRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWellRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWellRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWellRecordFilter>;
+};
+
+
+export type QueryAutoConvertWellStateArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWellStatesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWellStateOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWellStateFilter>;
+};
+
+
+export type QueryAutoConvertWhitelistChangedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryAutoConvertWhitelistChangedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<AutoConvertWhitelistChangedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<AutoConvertWhitelistChangedRecordFilter>;
+};
+
+
 export type QueryBeanstalkArgs = {
   block?: InputMaybe<BlockHeight>;
   id: Scalars['ID']['input'];
@@ -7208,6 +14704,42 @@ export type QueryChopsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   subgraphError?: SubgraphErrorPolicy;
   where?: InputMaybe<ChopFilter>;
+};
+
+
+export type QueryDepositGrownStalkAdjustmentRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryDepositGrownStalkAdjustmentRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<DepositGrownStalkAdjustmentRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<DepositGrownStalkAdjustmentRecordFilter>;
+};
+
+
+export type QueryDepositGrownStalkStateArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryDepositGrownStalkStatesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<DepositGrownStalkStateOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<DepositGrownStalkStateFilter>;
 };
 
 
@@ -7460,6 +14992,168 @@ export type QueryMarketplaceEventsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   subgraphError?: SubgraphErrorPolicy;
   where?: InputMaybe<MarketplaceEventFilter>;
+};
+
+
+export type QueryOrderedDepositBackfillOperatorSetRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositBackfillOperatorSetRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositBackfillOperatorSetRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositBackfillOperatorSetRecordFilter>;
+};
+
+
+export type QueryOrderedDepositInsertedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositInsertedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositInsertedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositInsertedRecordFilter>;
+};
+
+
+export type QueryOrderedDepositMigrationStateArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositMigrationStatesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositMigrationStateOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositMigrationStateFilter>;
+};
+
+
+export type QueryOrderedDepositMigrationVerifiedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositMigrationVerifiedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositMigrationVerifiedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositMigrationVerifiedRecordFilter>;
+};
+
+
+export type QueryOrderedDepositRemovedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositRemovedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositRemovedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositRemovedRecordFilter>;
+};
+
+
+export type QueryOrderedDepositsEnabledRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryOrderedDepositsEnabledRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<OrderedDepositsEnabledRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<OrderedDepositsEnabledRecordFilter>;
+};
+
+
+export type QueryPintoFeeChangeRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeChangeRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeChangeRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeChangeRecordFilter>;
+};
+
+
+export type QueryPintoFeeSettingsStateArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoFeeSettingsStatesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoFeeSettingsStateOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoFeeSettingsStateFilter>;
+};
+
+
+export type QueryPintoWellFeeOverrideArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QueryPintoWellFeeOverridesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<PintoWellFeeOverrideOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<PintoWellFeeOverrideFilter>;
 };
 
 
@@ -7830,6 +15524,42 @@ export type QuerySiloDepositsArgs = {
 };
 
 
+export type QuerySiloDepositsRedeemedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloDepositsRedeemedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloDepositsRedeemedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloDepositsRedeemedRecordFilter>;
+};
+
+
+export type QuerySiloDepositsRedeemedToPairedTokenRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloDepositsRedeemedToPairedTokenRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloDepositsRedeemedToPairedTokenRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloDepositsRedeemedToPairedTokenRecordFilter>;
+};
+
+
 export type QuerySiloHourlySnapshotArgs = {
   block?: InputMaybe<BlockHeight>;
   id: Scalars['ID']['input'];
@@ -7845,6 +15575,114 @@ export type QuerySiloHourlySnapshotsArgs = {
   skip?: InputMaybe<Scalars['Int']['input']>;
   subgraphError?: SubgraphErrorPolicy;
   where?: InputMaybe<SiloHourlySnapshotFilter>;
+};
+
+
+export type QuerySiloPintoDepositsSwappedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloPintoDepositsSwappedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloPintoDepositsSwappedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloPintoDepositsSwappedRecordFilter>;
+};
+
+
+export type QuerySiloRedemptionEmaConfiguredRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloRedemptionEmaConfiguredRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloRedemptionEmaConfiguredRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloRedemptionEmaConfiguredRecordFilter>;
+};
+
+
+export type QuerySiloRedemptionEmaUpdatedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloRedemptionEmaUpdatedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloRedemptionEmaUpdatedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloRedemptionEmaUpdatedRecordFilter>;
+};
+
+
+export type QuerySiloRedemptionInitializedRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloRedemptionInitializedRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloRedemptionInitializedRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloRedemptionInitializedRecordFilter>;
+};
+
+
+export type QuerySiloRedemptionPolicyStateArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloRedemptionPolicyStatesArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloRedemptionPolicyStateOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloRedemptionPolicyStateFilter>;
+};
+
+
+export type QuerySiloRedemptionWellEnabledRecordArgs = {
+  block?: InputMaybe<BlockHeight>;
+  id: Scalars['ID']['input'];
+  subgraphError?: SubgraphErrorPolicy;
+};
+
+
+export type QuerySiloRedemptionWellEnabledRecordsArgs = {
+  block?: InputMaybe<BlockHeight>;
+  first?: InputMaybe<Scalars['Int']['input']>;
+  orderBy?: InputMaybe<SiloRedemptionWellEnabledRecordOrderBy>;
+  orderDirection?: InputMaybe<OrderDirection>;
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  subgraphError?: SubgraphErrorPolicy;
+  where?: InputMaybe<SiloRedemptionWellEnabledRecordFilter>;
 };
 
 
@@ -9658,6 +17496,282 @@ export enum SiloDepositOrderBy {
   updatedBlock = 'updatedBlock'
 }
 
+export type SiloDepositsRedeemedRecord = {
+  __typename?: 'SiloDepositsRedeemedRecord';
+  account: Scalars['Bytes']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  lpAmount: Scalars['BigInt']['output'];
+  mode: Scalars['BigInt']['output'];
+  pintoAmount: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type SiloDepositsRedeemedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<SiloDepositsRedeemedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloDepositsRedeemedRecordFilter>>>;
+  pintoAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pintoAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloDepositsRedeemedRecordOrderBy {
+  account = 'account',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  lpAmount = 'lpAmount',
+  mode = 'mode',
+  pintoAmount = 'pintoAmount',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type SiloDepositsRedeemedToPairedTokenRecord = {
+  __typename?: 'SiloDepositsRedeemedToPairedTokenRecord';
+  account: Scalars['Bytes']['output'];
+  amountOut: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  lpAmount: Scalars['BigInt']['output'];
+  mode: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  tokenOut: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type SiloDepositsRedeemedToPairedTokenRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  amountOut?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  amountOut_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_not?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<SiloDepositsRedeemedToPairedTokenRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lpAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lpAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloDepositsRedeemedToPairedTokenRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  tokenOut?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  tokenOut_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloDepositsRedeemedToPairedTokenRecordOrderBy {
+  account = 'account',
+  amountOut = 'amountOut',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  lpAmount = 'lpAmount',
+  mode = 'mode',
+  timestamp = 'timestamp',
+  tokenOut = 'tokenOut',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
 export type SiloHourlySnapshot = {
   __typename?: 'SiloHourlySnapshot';
   /** Point in time active farmers */
@@ -10171,6 +18285,650 @@ export enum SiloHourlySnapshotOrderBy {
   totalBdvConvertUpBonus = 'totalBdvConvertUpBonus',
   unpenalizedStalkConvertDown = 'unpenalizedStalkConvertDown',
   updatedAt = 'updatedAt'
+}
+
+export type SiloPintoDepositsSwappedRecord = {
+  __typename?: 'SiloPintoDepositsSwappedRecord';
+  account: Scalars['Bytes']['output'];
+  amountOut: Scalars['BigInt']['output'];
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  mode: Scalars['BigInt']['output'];
+  pintoAmount: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  tokenOut: Scalars['Bytes']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type SiloPintoDepositsSwappedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  account?: InputMaybe<Scalars['Bytes']['input']>;
+  account_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  account_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  account_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  account_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  amountOut?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  amountOut_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_not?: InputMaybe<Scalars['BigInt']['input']>;
+  amountOut_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<SiloPintoDepositsSwappedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  mode_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not?: InputMaybe<Scalars['BigInt']['input']>;
+  mode_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloPintoDepositsSwappedRecordFilter>>>;
+  pintoAmount?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  pintoAmount_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_not?: InputMaybe<Scalars['BigInt']['input']>;
+  pintoAmount_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  tokenOut?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  tokenOut_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  tokenOut_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloPintoDepositsSwappedRecordOrderBy {
+  account = 'account',
+  amountOut = 'amountOut',
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  mode = 'mode',
+  pintoAmount = 'pintoAmount',
+  timestamp = 'timestamp',
+  tokenOut = 'tokenOut',
+  transactionHash = 'transactionHash',
+  well = 'well'
+}
+
+export type SiloRedemptionEmaConfiguredRecord = {
+  __typename?: 'SiloRedemptionEmaConfiguredRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  seasons: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type SiloRedemptionEmaConfiguredRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<SiloRedemptionEmaConfiguredRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloRedemptionEmaConfiguredRecordFilter>>>;
+  seasons?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  seasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloRedemptionEmaConfiguredRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  seasons = 'seasons',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type SiloRedemptionEmaUpdatedRecord = {
+  __typename?: 'SiloRedemptionEmaUpdatedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  meanScaled: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  seasons: Scalars['BigInt']['output'];
+  threshold: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type SiloRedemptionEmaUpdatedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<SiloRedemptionEmaUpdatedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  meanScaled?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  meanScaled_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_not?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloRedemptionEmaUpdatedRecordFilter>>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  seasons?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  seasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  seasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  threshold?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  threshold_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_not?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloRedemptionEmaUpdatedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  meanScaled = 'meanScaled',
+  season = 'season',
+  seasons = 'seasons',
+  threshold = 'threshold',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type SiloRedemptionInitializedRecord = {
+  __typename?: 'SiloRedemptionInitializedRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  minGrownStalkPerBdv: Scalars['BigInt']['output'];
+  season: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+};
+
+export type SiloRedemptionInitializedRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<SiloRedemptionInitializedRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minGrownStalkPerBdv?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  minGrownStalkPerBdv_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_not?: InputMaybe<Scalars['BigInt']['input']>;
+  minGrownStalkPerBdv_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloRedemptionInitializedRecordFilter>>>;
+  season?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  season_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  season_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not?: InputMaybe<Scalars['BigInt']['input']>;
+  season_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloRedemptionInitializedRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  minGrownStalkPerBdv = 'minGrownStalkPerBdv',
+  season = 'season',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash'
+}
+
+export type SiloRedemptionPolicyState = {
+  __typename?: 'SiloRedemptionPolicyState';
+  activeSeasons: Scalars['BigInt']['output'];
+  configuredSeasons: Scalars['BigInt']['output'];
+  id: Scalars['ID']['output'];
+  initializedSeason: Scalars['BigInt']['output'];
+  lastEvent: Scalars['String']['output'];
+  lastSeason: Scalars['BigInt']['output'];
+  meanScaled?: Maybe<Scalars['BigInt']['output']>;
+  threshold: Scalars['BigInt']['output'];
+};
+
+export type SiloRedemptionPolicyStateFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  activeSeasons?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  activeSeasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  activeSeasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  and?: InputMaybe<Array<InputMaybe<SiloRedemptionPolicyStateFilter>>>;
+  configuredSeasons?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  configuredSeasons_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_not?: InputMaybe<Scalars['BigInt']['input']>;
+  configuredSeasons_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  initializedSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  initializedSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  initializedSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lastEvent?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_gte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_lt?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_lte?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_contains_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_ends_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_in?: InputMaybe<Array<Scalars['String']['input']>>;
+  lastEvent_not_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_not_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with?: InputMaybe<Scalars['String']['input']>;
+  lastEvent_starts_with_nocase?: InputMaybe<Scalars['String']['input']>;
+  lastSeason?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  lastSeason_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_not?: InputMaybe<Scalars['BigInt']['input']>;
+  lastSeason_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  meanScaled?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  meanScaled_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_not?: InputMaybe<Scalars['BigInt']['input']>;
+  meanScaled_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloRedemptionPolicyStateFilter>>>;
+  threshold?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  threshold_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_not?: InputMaybe<Scalars['BigInt']['input']>;
+  threshold_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+};
+
+export enum SiloRedemptionPolicyStateOrderBy {
+  activeSeasons = 'activeSeasons',
+  configuredSeasons = 'configuredSeasons',
+  id = 'id',
+  initializedSeason = 'initializedSeason',
+  lastEvent = 'lastEvent',
+  lastSeason = 'lastSeason',
+  meanScaled = 'meanScaled',
+  threshold = 'threshold'
+}
+
+export type SiloRedemptionWellEnabledRecord = {
+  __typename?: 'SiloRedemptionWellEnabledRecord';
+  blockNumber: Scalars['BigInt']['output'];
+  emitter: Scalars['Bytes']['output'];
+  id: Scalars['ID']['output'];
+  logIndex: Scalars['BigInt']['output'];
+  timestamp: Scalars['BigInt']['output'];
+  transactionHash: Scalars['Bytes']['output'];
+  well: Scalars['Bytes']['output'];
+};
+
+export type SiloRedemptionWellEnabledRecordFilter = {
+  /** Filter for the block changed event. */
+  _change_block?: InputMaybe<BlockChangedFilter>;
+  and?: InputMaybe<Array<InputMaybe<SiloRedemptionWellEnabledRecordFilter>>>;
+  blockNumber?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  blockNumber_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not?: InputMaybe<Scalars['BigInt']['input']>;
+  blockNumber_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  emitter?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  emitter_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  emitter_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  id?: InputMaybe<Scalars['ID']['input']>;
+  id_gt?: InputMaybe<Scalars['ID']['input']>;
+  id_gte?: InputMaybe<Scalars['ID']['input']>;
+  id_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  id_lt?: InputMaybe<Scalars['ID']['input']>;
+  id_lte?: InputMaybe<Scalars['ID']['input']>;
+  id_not?: InputMaybe<Scalars['ID']['input']>;
+  id_not_in?: InputMaybe<Array<Scalars['ID']['input']>>;
+  logIndex?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  logIndex_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not?: InputMaybe<Scalars['BigInt']['input']>;
+  logIndex_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  or?: InputMaybe<Array<InputMaybe<SiloRedemptionWellEnabledRecordFilter>>>;
+  timestamp?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_gte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  timestamp_lt?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_lte?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not?: InputMaybe<Scalars['BigInt']['input']>;
+  timestamp_not_in?: InputMaybe<Array<Scalars['BigInt']['input']>>;
+  transactionHash?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  transactionHash_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  transactionHash_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well?: InputMaybe<Scalars['Bytes']['input']>;
+  well_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_gte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+  well_lt?: InputMaybe<Scalars['Bytes']['input']>;
+  well_lte?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_contains?: InputMaybe<Scalars['Bytes']['input']>;
+  well_not_in?: InputMaybe<Array<Scalars['Bytes']['input']>>;
+};
+
+export enum SiloRedemptionWellEnabledRecordOrderBy {
+  blockNumber = 'blockNumber',
+  emitter = 'emitter',
+  id = 'id',
+  logIndex = 'logIndex',
+  timestamp = 'timestamp',
+  transactionHash = 'transactionHash',
+  well = 'well'
 }
 
 export type SiloWithdraw = {
