@@ -12,6 +12,7 @@ import {
   LowStalkDepositsMode,
   tractorTokenStrategyUtil as StrategyUtil,
 } from "@/lib/Tractor";
+import { GROWN_STALK_PER_PDV_DECIMALS, formatGrownStalkLimit } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import { TractorTokenStrategy } from "@/lib/Tractor/types";
 import { formatter } from "@/utils/format";
 import { postSanitizedSanitizedValue } from "@/utils/string";
@@ -160,7 +161,10 @@ export const ConvertUpFormAdvancedParametersSummary = ({
   const minTimeBetweenConverts = values.minTimeBetweenConverts;
   const minConvertBonusCapacity = values.minConvertBonusCapacity;
   const maxGrownStalkPerBdvPenalty = values.maxGrownStalkPerBdvPenalty;
-  const maxGrownStalkPerBdv = values.maxGrownStalkPerBdv;
+  const maxGrownStalkPerBdv = postSanitizedSanitizedValue(
+    values.maxGrownStalkPerBdv ?? "",
+    GROWN_STALK_PER_PDV_DECIMALS,
+  );
   const minConvertBdvPerExecution = values.minBeansConvertPerExecution;
   const maxConvertBdvPerExecution = values.maxBeansConvertPerExecution;
   const slippageRatio = values.slippageRatio;
@@ -191,7 +195,7 @@ export const ConvertUpFormAdvancedParametersSummary = ({
       <ReviewRow
         label="Max Stalk per PDV"
         tooltip={CONVERT_UP_TOOLTIP_COPY.maxGrownStalkPerBdv}
-        value={`${formatter.number(maxGrownStalkPerBdv)} Stalk/PDV`}
+        value={maxGrownStalkPerBdv.nonAmount ? "--" : formatGrownStalkLimit(maxGrownStalkPerBdv.tv)}
       />
       <ReviewRow
         label="Execution Size"

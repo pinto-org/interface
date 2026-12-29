@@ -10,14 +10,14 @@ import { useChainId } from "wagmi";
 import { useHarvestableIndex } from "../useFieldData";
 import { useQueryKeys } from "../useQueryKeys";
 
-export default function usePodListings(podMarketplaceId?: string) {
+export default function usePodListings(podMarketplaceId: string | undefined, harvestableIndex: TokenValue) {
   const chainId = useChainId();
-  const harvestableIndex = useHarvestableIndex();
+  const pintoHarvestableIndex = useHarvestableIndex();
 
-  const { allPodListings: queryKey } = useQueryKeys({ chainId, harvestableIndex });
+  const { allPodListings: queryKey } = useQueryKeys({ chainId, harvestableIndex: pintoHarvestableIndex });
 
   const podListings = useQuery({
-    queryKey: [...queryKey, { podMarketplaceId }],
+    queryKey: [...queryKey, { podMarketplaceId, harvestableIndex: harvestableIndex.toHuman() }],
     queryFn: async () => {
       const variables: { maxHarvestableIndex: string; skip: number; podMarketplace?: string } = {
         maxHarvestableIndex: harvestableIndex.toBigInt().toString(),
@@ -26,7 +26,8 @@ export default function usePodListings(podMarketplaceId?: string) {
       if (podMarketplaceId) variables.podMarketplace = podMarketplaceId;
       return request(subgraphs[chainId].beanstalk, AllPodListingsDocument, variables);
     },
-    enabled: harvestableIndex.gt(0),
+    // Nothing in the Beanstalk Pod Line is harvestable yet, so 0 is a valid position there.
+    enabled: podMarketplaceId === "1" || harvestableIndex.gt(0),
   });
 
   // Filter out listings that cannot be purchased (pricePerPod * remainingAmount < minFillAmount)

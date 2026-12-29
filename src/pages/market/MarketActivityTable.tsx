@@ -9,9 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PODS } from "@/constants/internalTokens";
 import { useBeanstalkMarket } from "@/context/BeanstalkMarketContext";
 import { useAllMarket } from "@/state/market/useAllMarket";
-import { useHarvestableIndex } from "@/state/useFieldData";
 import { formatter } from "@/utils/format";
 import { canCancelListing } from "@/utils/marketListing";
+import { fillMarketPath } from "@/utils/marketPath";
 import { Fill, Listing, Order } from "@/utils/types";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -26,11 +26,10 @@ export interface MarketActivityTableProps {
 
 export function MarketActivityTable({ marketData, titleText, farmer }: MarketActivityTableProps) {
   const { id: selection } = useParams();
-  const harvestableIndex = useHarvestableIndex();
   const { data, isLoaded, isFetching } = marketData;
   const { address } = useAccount();
   const chainId = useChainId();
-  const { fieldId } = useBeanstalkMarket();
+  const { fieldId, isBeanstalkMarketplace, harvestableIndex } = useBeanstalkMarket();
   const hasCancellableListing = data?.some(
     (event) => event.type === "LISTING" && canCancelListing(event as Listing, address, fieldId),
   );
@@ -46,15 +45,10 @@ export function MarketActivityTable({ marketData, titleText, farmer }: MarketAct
   const navigateTo = useCallback(
     (event: Order | Listing) => {
       if (event.status === "ACTIVE") {
-        if (event.type === "LISTING") {
-          const listingEvent = event as Listing;
-          navigate(`/market/pods/buy/fill?listingId=${listingEvent.id}`);
-        } else {
-          navigate(`/market/pods/sell/fill?orderId=${event.id}`);
-        }
+        navigate(fillMarketPath(event.type === "LISTING" ? "LISTING" : "ORDER", event.id, isBeanstalkMarketplace));
       }
     },
-    [navigate],
+    [navigate, isBeanstalkMarketplace],
   );
 
   useEffect(() => {

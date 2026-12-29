@@ -1024,8 +1024,9 @@ export function Market() {
       isBeanstalkMarketplace,
       fieldId,
       podMarketplaceId,
+      harvestableIndex: activeHarvestableIndex,
     }),
-    [isBeanstalkMarketplace, fieldId, podMarketplaceId],
+    [isBeanstalkMarketplace, fieldId, podMarketplaceId, activeHarvestableIndex],
   );
 
   return (

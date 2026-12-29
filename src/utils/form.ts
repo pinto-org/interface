@@ -3,12 +3,12 @@ import { z } from "zod";
 import { isValidAddress, postSanitizedSanitizedValue } from "./string";
 
 // Helper function to validate positive numbers (doesn't allow 0)
-const positiveNumber = (fieldName: string) =>
+const positiveNumber = (fieldName: string, decimals = 6) =>
   z
     .string()
     .min(1, `${fieldName} is required`)
     .refine((val) => {
-      const vals = postSanitizedSanitizedValue(val, 6);
+      const vals = postSanitizedSanitizedValue(val, decimals);
       if (vals.nonAmount) return true;
       return vals.tv.gt(0);
     }, `${fieldName} must be greater than 0`);

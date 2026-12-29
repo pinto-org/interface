@@ -8,11 +8,13 @@ query FarmerMarketActivity(
   $listings_createdAt_gt: BigInt
   $orders_createdAt_gt: BigInt
   $fill_createdAt_gt: BigInt
+  $podMarketplace: String!
 ) {
   podListings(
     first: $first
     where: {
       farmer: $account
+      podMarketplace: $podMarketplace
       createdAt_gt: $listings_createdAt_gt
       status_not: FILLED_PARTIAL
     }
@@ -24,7 +26,7 @@ query FarmerMarketActivity(
     first: $first
     orderBy: createdAt
     orderDirection: desc
-    where: { farmer: $account, createdAt_gt: $orders_createdAt_gt }
+    where: { farmer: $account, createdAt_gt: $orders_createdAt_gt, podMarketplace: $podMarketplace }
   ) {
     ...PodOrder
   }
@@ -33,7 +35,7 @@ query FarmerMarketActivity(
     first: $first
     where: {
       and: [
-        { createdAt_gt: $fill_createdAt_gt }
+        { createdAt_gt: $fill_createdAt_gt, podMarketplace: $podMarketplace }
         { or: [{ fromFarmer: $account }, { toFarmer: $account }] }
       ]
     }

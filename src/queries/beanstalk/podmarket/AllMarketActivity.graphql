@@ -7,15 +7,14 @@ query AllMarketActivity(
   $listings_createdAt_gt: BigInt
   $orders_createdAt_gt: BigInt
   $fill_createdAt_gt: BigInt
-  $listings_podMarketplace: String
-  $orders_podMarketplace: String
+  $podMarketplace: String!
 ) {
   podListings(
     first: $first
     where: {
       createdAt_gt: $listings_createdAt_gt
       status_not: FILLED_PARTIAL
-      podMarketplace: $listings_podMarketplace
+      podMarketplace: $podMarketplace
     }
   ) {
     ...PodListing
@@ -27,13 +26,13 @@ query AllMarketActivity(
     orderDirection: desc
     where: {
       createdAt_gt: $orders_createdAt_gt
-      podMarketplace: $orders_podMarketplace
+      podMarketplace: $podMarketplace
     }
   ) {
     ...PodOrder
   }
 
-  podFills(first: $first, where: { createdAt_gt: $fill_createdAt_gt }) {
+  podFills(first: $first, where: { createdAt_gt: $fill_createdAt_gt, podMarketplace: $podMarketplace }) {
     ...PodFill
   }
 }
