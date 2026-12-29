@@ -511,14 +511,14 @@ export function decodeAutoConvertHistoryLogs(
   return reduceAutoConvertHistoryEntries(decodeRawLogsToEntries(rawLogs));
 }
 
-async function verifyCanonicalSubgraphBlock(
+export async function verifyCanonicalSubgraphBlock(
   client: Client,
   indexedBlock: bigint,
   indexedBlockHash: `0x${string}` | null,
   latestBlock: { number: bigint; hash: `0x${string}` | null },
 ): Promise<boolean> {
   if (indexedBlock <= 0n || indexedBlock > latestBlock.number) return false;
-  if (!indexedBlockHash) return true;
+  if (!indexedBlockHash) return false;
   try {
     const rpcBlock =
       indexedBlock === latestBlock.number ? latestBlock : await getBlock(client, { blockNumber: indexedBlock });
@@ -1285,6 +1285,7 @@ export function useAutoConvertData(options: { includeHistory?: boolean } = {}) {
     history: confirmedSupported ? historyQuery.data?.rows ?? [] : [],
     isLoading: facetQuery.isLoading || (confirmedSupported && snapshotQuery.isLoading),
     isHistoryLoading: historyEnabled && historyQuery.isLoading,
+    isHistoryReady: Boolean(historyEnabled && confirmedSupported && historyQuery.data !== undefined),
     isError: confirmedSupported && snapshotQuery.isError,
     isHistoryError: historyEnabled && historyQuery.isError,
     isFacetProbeError: Boolean(options.includeHistory && !confirmedSupported && facetQuery.isError),

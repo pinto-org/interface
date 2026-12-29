@@ -7,6 +7,7 @@ import { ScrollHideComponent } from "@/components/ScrollHideComponent";
 import Panel from "@/components/ui/Panel";
 import useFarmerStatus from "@/hooks/useFarmerStatus";
 import { NavbarPanelType, navbarPanelAtom } from "@/state/app/navBar.atoms";
+import { AUTO_CONVERT_SEASON_SNAPSHOTS_QUERY_KEY } from "@/state/useAutoConvertSeasonSnapshots";
 import { useFarmerBalances } from "@/state/useFarmerBalances";
 import { useFarmerSilo } from "@/state/useFarmerSilo";
 import useFieldSnapshots from "@/state/useFieldSnapshots";
@@ -162,13 +163,18 @@ const Navbar = () => {
           }),
         );
       } else if (panel === "seasons") {
-        const allQueryKeys = [fieldSnapshots.queryKey, siloSnapshots.queryKey];
+        const allQueryKeys = [fieldSnapshots.queryKey, siloSnapshots.queryKey, ["supplySnapshots"]];
         allQueryKeys.forEach((query) =>
           queryClient.invalidateQueries({
             queryKey: query,
             refetchType: "active",
           }),
         );
+        queryClient.invalidateQueries({
+          queryKey: [AUTO_CONVERT_SEASON_SNAPSHOTS_QUERY_KEY],
+          stale: true,
+          refetchType: "active",
+        });
         invalidateSun("all", { refetchType: "active" });
       } else if (panel === "price") {
         const allQueryKeys = [...priceData.queryKeys, TwaDeltaBLPQuery];

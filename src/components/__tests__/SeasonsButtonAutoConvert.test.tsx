@@ -14,6 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let mockAutoConvertData: unknown = null;
 let mockHistory: AutoConvertSeasonHistoryRow[] = [];
+let mockHistoryReady = false;
+let mockSeasonSnapshotRows: AutoConvertSeasonHistoryRow[] | null = null;
+let mockSeasonSnapshotsNeedsFallback = true;
+const mockUseAutoConvertData = vi.fn();
+const mockUseAutoConvertSeasonSnapshots = vi.fn();
 let mockFieldSeasons: number[] = [17286, 17285, 17284];
 let mockSupplyPrices: Record<number, number> = {
   17286: 0.0392,
@@ -36,7 +41,29 @@ let mockRainSeason: number | undefined;
 let mockRewardBeansBySeason: Record<number, number> = {};
 
 vi.mock("@/state/useAutoConvertData", () => ({
-  useAutoConvertData: () => ({ data: mockAutoConvertData, history: mockHistory, isLoading: false, isError: false }),
+  useAutoConvertData: (options?: unknown) => {
+    mockUseAutoConvertData(options);
+    return {
+      data: mockAutoConvertData,
+      history: mockHistory,
+      isHistoryReady: mockHistoryReady,
+      isLoading: false,
+      isError: false,
+    };
+  },
+}));
+vi.mock("@/state/useAutoConvertSeasonSnapshots", () => ({
+  default: (waitForCurrent?: boolean) => {
+    mockUseAutoConvertSeasonSnapshots(waitForCurrent);
+    return {
+      rows: mockSeasonSnapshotRows,
+      indexedBlock: undefined,
+      queryKey: ["autoConvertSeasonSnapshots"],
+      enabled: !mockSeasonSnapshotsNeedsFallback,
+      needsFallback: mockSeasonSnapshotsNeedsFallback,
+      isLoading: false,
+    };
+  },
 }));
 vi.mock("@/state/useSunData", () => ({
   useSeason: () => 17286,
@@ -97,6 +124,11 @@ describe("SeasonsButton AutoConvert column", () => {
   beforeEach(() => {
     mockAutoConvertData = null;
     mockHistory = [];
+    mockHistoryReady = false;
+    mockSeasonSnapshotRows = null;
+    mockSeasonSnapshotsNeedsFallback = true;
+    mockUseAutoConvertData.mockClear();
+    mockUseAutoConvertSeasonSnapshots.mockClear();
     mockFieldSeasons = [17286, 17285, 17284];
     mockSupplyPrices = {
       17286: 0.0392,
@@ -322,5 +354,112 @@ describe("SeasonsButton AutoConvert column", () => {
       detailsLink?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
     });
     expect(togglePanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses fast prefetched AutoConvert season snapshots without triggering full history fallback", () => {
+    mockSeasonSnapshotsNeedsFallback = false;
+    mockSeasonSnapshotRows = [
+      {
+        season: 17286,
+        blockNumber: 1n,
+        outcome: 3,
+        bdvConverted: 2_500_000_000n,
+        valueUsd: 98_000_000n,
+        priceDeltaPct: 0.31,
+      },
+    ];
+    mockHistory = [];
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    expect(mockUseAutoConvertSeasonSnapshots).toHaveBeenCalledWith(true);
+    expect(mockUseAutoConvertData).toHaveBeenCalledWith({ includeHistory: false });
+    expect(container.textContent).toContain("2,500 PDV");
+    expect(container.textContent).toContain("$98.00");
+    expect(container.textContent).toContain("(+0.31%)");
+  });
+
+  it("falls back to full AutoConvert history when fast season snapshots require fallback", () => {
+    mockSeasonSnapshotsNeedsFallback = true;
+    mockSeasonSnapshotRows = null;
+    mockHistory = [
+      {
+        season: 17286,
+        blockNumber: 1n,
+        outcome: 3,
+        bdvConverted: 1_000_000_000n,
+        valueUsd: 40_000_000n,
+      },
+    ];
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    expect(mockUseAutoConvertData).toHaveBeenCalledWith({ includeHistory: true });
+    expect(container.textContent).toContain("1,000 PDV");
+  });
+
+  it("prefers loaded fallback history (including authoritative empty results) over stale cached snapshots when needsFallback is true", () => {
+    mockSeasonSnapshotsNeedsFallback = true;
+    mockSeasonSnapshotRows = [
+      {
+        season: 17286,
+        blockNumber: 1n,
+        outcome: 3,
+        bdvConverted: 1_000_000_000n,
+        valueUsd: 40_000_000n,
+      },
+    ];
+    mockHistory = [];
+    mockHistoryReady = false;
+    // While fallback history is still loading, retains cached snapshot rows (no blank flash)
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    expect(mockUseAutoConvertData).toHaveBeenCalledWith({ includeHistory: true });
+    expect(container.textContent).toContain("1,000 PDV");
+
+    // When fallback authoritatively returns empty (e.g. reorg invalidated prior conversion), clears stale row
+    mockHistory = [];
+    mockHistoryReady = true;
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    expect(container.textContent).not.toContain("1,000 PDV");
+
+    // Once fallback history loads non-empty rows, renders fresher fallback history
+    mockHistory = [
+      {
+        season: 17286,
+        blockNumber: 2n,
+        outcome: 3,
+        bdvConverted: 3_500_000_000n,
+        valueUsd: 140_000_000n,
+      },
+    ];
+    mockHistoryReady = true;
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <SeasonsButton isOpen togglePanel={() => {}} />
+        </MemoryRouter>,
+      );
+    });
+    expect(container.textContent).toContain("3,500 PDV");
   });
 });

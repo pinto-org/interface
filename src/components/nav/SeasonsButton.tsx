@@ -7,6 +7,7 @@ import { ANALYTICS_EVENTS } from "@/constants/analytics-events";
 import useIsExtraSmall from "@/hooks/display/useIsExtraSmall";
 import useSafeTokenValue from "@/hooks/useSafeTokenValue";
 import { useAutoConvertData } from "@/state/useAutoConvertData";
+import useAutoConvertSeasonSnapshots from "@/state/useAutoConvertSeasonSnapshots";
 import { useDiamondEvalulationParameters } from "@/state/useDiamondEvaluationParameters";
 import useFieldSnapshots from "@/state/useFieldSnapshots";
 import { useSeedGauge } from "@/state/useSeedGauge";
@@ -625,7 +626,14 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
   const newPintoSupplySnapshots = useSupplySnapshots();
   const evaluationParams = useDiamondEvalulationParameters();
   const isExtraSmall = useIsExtraSmall();
-  const { data: autoConvert, history: autoConvertHistory } = useAutoConvertData({ includeHistory: isOpen });
+  const autoConvertSeasonSnapshots = useAutoConvertSeasonSnapshots(isOpen);
+  const {
+    data: autoConvert,
+    history: autoConvertHistory,
+    isHistoryReady: isAutoConvertHistoryReady,
+  } = useAutoConvertData({
+    includeHistory: isOpen && autoConvertSeasonSnapshots.needsFallback,
+  });
 
   const supplyBySeason = useMemo(
     () => new Map(newPintoSupplySnapshots.data.map((s) => [s.season, s])),
@@ -651,7 +659,16 @@ export default function SeasonsButton({ isOpen = false, togglePanel, ...props }:
     (seasonData) => seasonData.floodFieldBeans.gt(0) || seasonData.floodSiloBeans.gt(0),
   );
 
-  const autoConvertBySeason = useMemo(() => buildAutoConvertBySeason(autoConvertHistory), [autoConvertHistory]);
+  const effectiveAutoConvertHistory =
+    autoConvertSeasonSnapshots.needsFallback && isAutoConvertHistoryReady
+      ? autoConvertHistory
+      : autoConvertSeasonSnapshots.rows !== null
+        ? autoConvertSeasonSnapshots.rows
+        : autoConvertHistory;
+  const autoConvertBySeason = useMemo(
+    () => buildAutoConvertBySeason(effectiveAutoConvertHistory),
+    [effectiveAutoConvertHistory],
+  );
 
   const hasAutoConvert = useMemo(
     () => fieldSnapshots.data.some((snapshot) => autoConvertBySeason.get(snapshot.season)?.active === true),

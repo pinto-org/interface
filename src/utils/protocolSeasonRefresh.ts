@@ -40,6 +40,7 @@ export function isProtocolSeasonQuery(key: readonly unknown[], chainId: number, 
       "siloRoutedRedemption",
       "autoConvert",
       "autoConvertHistory",
+      "autoConvertSeasonSnapshots",
     ].includes(String(key[0]))
   )
     return key[1] === chainId && sameAddress(key[2]);
