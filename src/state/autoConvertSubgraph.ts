@@ -108,19 +108,11 @@ export interface AutoConvertSubgraphHistoryResult {
   truncated: boolean;
 }
 
-const AUTO_CONVERT_META_PROBE_QUERY = gql`
-  query AutoConvertSubgraphMetaProbe {
-    _meta {
-      block {
-        number
-        hash
-      }
-    }
-    autoConvertFlowStateRecords(first: 1) {
-      id
-    }
-  }
-`;
+interface EntitySpec {
+  key: keyof Omit<AutoConvertSubgraphPayload, "_meta">;
+  selection: string;
+  recentSeasonField?: "season" | "observationSeason";
+}
 
 function buildEntityCursorQuery(fieldName: string, selection: string): string {
   return gql`
@@ -139,15 +131,32 @@ function buildEntityCursorQuery(fieldName: string, selection: string): string {
   `;
 }
 
-const ENTITY_QUERIES: Array<{
-  key: keyof Omit<AutoConvertSubgraphPayload, "_meta">;
-  query: string;
-}> = [
+function buildRecentEntityCursorQuery(
+  fieldName: string,
+  seasonField: "season" | "observationSeason",
+  selection: string,
+): string {
+  return gql`
+    query AutoConvertRecentCursorPage($blockNumber: Int!, $first: Int!, $minSeason: BigInt!, $lastId: ID!) {
+      items: ${fieldName}(
+        block: { number: $blockNumber }
+        first: $first
+        where: { ${seasonField}_gte: $minSeason, id_gt: $lastId }
+        orderBy: id
+        orderDirection: asc
+      ) {
+        id
+        ${selection}
+      }
+    }
+  `;
+}
+
+const ENTITY_SPECS: EntitySpec[] = [
   {
     key: "autoConvertFlowStateRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertFlowStateRecords",
-      `transactionHash
+    recentSeasonField: "season",
+    selection: `transactionHash
        logIndex
        blockNumber
        programId
@@ -165,13 +174,11 @@ const ENTITY_QUERIES: Array<{
        state_openingValid
        state_pintoPriceUsd
        state_openingAllowanceUsd`,
-    ),
   },
   {
     key: "autoConvertBatchRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertBatchRecords",
-      `transactionHash
+    recentSeasonField: "observationSeason",
+    selection: `transactionHash
        logIndex
        blockNumber
        programId
@@ -181,13 +188,11 @@ const ENTITY_QUERIES: Array<{
        details_targetPriceWad
        details_marketTargetWad
        details_inventoryLimited`,
-    ),
   },
   {
     key: "autoConvertWellRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertWellRecords",
-      `transactionHash
+    recentSeasonField: "observationSeason",
+    selection: `transactionHash
        logIndex
        blockNumber
        programId
@@ -196,13 +201,11 @@ const ENTITY_QUERIES: Array<{
        plan_currentPriceWad
        plan_postPriceWad
        plan_valueUsd`,
-    ),
   },
   {
     key: "autoConvertDecisionRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertDecisionRecords",
-      `transactionHash
+    recentSeasonField: "season",
+    selection: `transactionHash
        logIndex
        blockNumber
        programId
@@ -210,62 +213,96 @@ const ENTITY_QUERIES: Array<{
        outcome
        reason
        gasUsed`,
-    ),
   },
   {
     key: "autoConvertActivatedRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertActivatedRecords",
-      `transactionHash logIndex blockNumber programId activationSeason`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId activationSeason`,
   },
   {
     key: "autoConvertScheduleStartedRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertScheduleStartedRecords",
-      `transactionHash logIndex blockNumber programId season`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId season`,
   },
   {
     key: "autoConvertScheduleResetRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertScheduleResetRecords",
-      `transactionHash logIndex blockNumber programId season`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId season`,
   },
   {
     key: "autoConvertResetPauseStartedRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertResetPauseStartedRecords",
-      `transactionHash logIndex blockNumber programId season pauseUntilSeason`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId season pauseUntilSeason`,
   },
   {
     key: "autoConvertResetPauseClearedByCompletionRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertResetPauseClearedByCompletionRecords",
-      `transactionHash logIndex blockNumber programId pauseUntilSeason`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId pauseUntilSeason`,
   },
   {
     key: "autoConvertResetPauseExpiredRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertResetPauseExpiredRecords",
-      `transactionHash logIndex blockNumber programId pauseUntilSeason`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId pauseUntilSeason`,
   },
   {
     key: "autoConvertPauseChangedRecords",
-    query: buildEntityCursorQuery(
-      "autoConvertPauseChangedRecords",
-      `transactionHash logIndex blockNumber programId paused`,
-    ),
+    selection: `transactionHash logIndex blockNumber programId paused`,
   },
   {
     key: "autoConvertEndedRecords",
-    query: buildEntityCursorQuery("autoConvertEndedRecords", `transactionHash logIndex blockNumber programId`),
+    selection: `transactionHash logIndex blockNumber programId`,
   },
 ];
+
+const ENTITY_QUERIES = ENTITY_SPECS.map((spec) => ({
+  key: spec.key,
+  query: buildEntityCursorQuery(spec.key, spec.selection),
+}));
+
+const RECENT_ENTITY_SPECS = ENTITY_SPECS.filter(
+  (spec): spec is EntitySpec & { recentSeasonField: "season" | "observationSeason" } =>
+    spec.recentSeasonField !== undefined,
+);
+
+const RECENT_ENTITY_QUERIES = RECENT_ENTITY_SPECS.map((spec) => ({
+  key: spec.key,
+  query: buildRecentEntityCursorQuery(spec.key, spec.recentSeasonField, spec.selection),
+}));
+
+const AUTO_CONVERT_INITIAL_HISTORY_QUERY = gql`
+  query AutoConvertInitialHistory($first: Int!) {
+    _meta {
+      block {
+        number
+        hash
+      }
+    }
+    ${ENTITY_SPECS.map(
+      (spec) => `
+    ${spec.key}(first: $first, orderBy: id, orderDirection: asc) {
+      id
+      ${spec.selection}
+    }`,
+    ).join("\n")}
+  }
+`;
+
+const AUTO_CONVERT_RECENT_HISTORY_QUERY = gql`
+  query AutoConvertRecentHistory($first: Int!, $minSeason: BigInt!) {
+    _meta {
+      block {
+        number
+        hash
+      }
+    }
+    ${RECENT_ENTITY_SPECS.map(
+      (spec) => `
+    ${spec.key}(
+      first: $first
+      where: { ${spec.recentSeasonField}_gte: $minSeason }
+      orderBy: id
+      orderDirection: asc
+    ) {
+      id
+      ${spec.selection}
+    }`,
+    ).join("\n")}
+  }
+`;
 
 const SUNRISE_BLOCKS_CURSOR_QUERY = gql`
   query AutoConvertSunriseBlocksCursor($first: Int!, $minSeason: Int!) {
@@ -276,10 +313,37 @@ const SUNRISE_BLOCKS_CURSOR_QUERY = gql`
   }
 `;
 
-const unsupportedUntilByUrl = new Map<string, number>();
+type SubgraphCooldownScope = "full" | "recent";
+
+const unsupportedUntilByScopeAndUrl = new Map<string, number>();
+
+function getCooldownKey(scope: SubgraphCooldownScope, subgraphUrl: string): string {
+  return `${scope}:${subgraphUrl}`;
+}
+
+export function isAutoConvertSubgraphUnsupported(
+  subgraphUrl: string | undefined,
+  scope: SubgraphCooldownScope,
+): boolean {
+  if (!subgraphUrl) return false;
+  const unsupportedUntil = unsupportedUntilByScopeAndUrl.get(getCooldownKey(scope, subgraphUrl));
+  return unsupportedUntil !== undefined && Date.now() < unsupportedUntil;
+}
 
 export function resetAutoConvertSubgraphStateForTests() {
-  unsupportedUntilByUrl.clear();
+  unsupportedUntilByScopeAndUrl.clear();
+}
+
+function executeSubgraphRequest<T>(
+  subgraphUrl: string,
+  document: string,
+  variables: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal) {
+    return request<T>({ url: subgraphUrl, document, variables, signal });
+  }
+  return request<T>(subgraphUrl, document, variables);
 }
 
 function toBigInt(value: string | number | bigint | undefined | null): bigint {
@@ -506,22 +570,38 @@ export function decodeAutoConvertSubgraphRecords(payload: AutoConvertSubgraphPay
   return entries;
 }
 
-async function fetchAllByIdCursor<T extends { id: string }>(
+async function fetchRemainingByIdCursor<T extends { id: string }>(
   subgraphUrl: string,
   query: string,
-  blockNumber: number,
+  initialItems: T[],
+  baseVariables: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<{ items: T[]; truncated: boolean }> {
-  const items: T[] = [];
-  let lastId = "";
-  let truncated = false;
+  if (initialItems.length < PAGE_SIZE) {
+    return { items: initialItems, truncated: false };
+  }
 
-  for (let page = 0; page < MAX_CURSOR_PAGES; page++) {
-    const res = await request<{ items?: T[] }>(subgraphUrl, query, {
-      blockNumber,
-      first: PAGE_SIZE,
-      lastId,
-    });
-    const batch = res.items ?? [];
+  const items = [...initialItems];
+  let lastId = items[items.length - 1]?.id ?? "";
+  if (!lastId) {
+    return { items, truncated: true };
+  }
+
+  for (let page = 1; page < MAX_CURSOR_PAGES; page++) {
+    const res = await executeSubgraphRequest<{ items?: T[] }>(
+      subgraphUrl,
+      query,
+      {
+        ...baseVariables,
+        first: PAGE_SIZE,
+        lastId,
+      },
+      signal,
+    );
+    if (!Array.isArray(res.items)) {
+      return { items, truncated: true };
+    }
+    const batch = res.items;
     items.push(...batch);
     if (batch.length < PAGE_SIZE) {
       return { items, truncated: false };
@@ -532,73 +612,206 @@ async function fetchAllByIdCursor<T extends { id: string }>(
     }
     lastId = nextCursor;
     if (page === MAX_CURSOR_PAGES - 1) {
-      truncated = true;
+      return { items, truncated: true };
     }
   }
 
-  return { items, truncated };
+  return { items, truncated: true };
+}
+
+function finalizeSubgraphHistoryResult(
+  payload: AutoConvertSubgraphPayload,
+  indexedBlock: bigint,
+  indexedBlockHash: `0x${string}` | null,
+  truncated: boolean,
+): AutoConvertSubgraphHistoryResult {
+  const entries = decodeAutoConvertSubgraphRecords(payload);
+  let oldestBlock = BASE_AUTO_CONVERT_UPGRADE_BLOCK;
+  for (const e of entries) {
+    if (e.blockNumber > 0n && e.blockNumber < oldestBlock) {
+      oldestBlock = e.blockNumber;
+    }
+  }
+
+  return {
+    entries,
+    indexedBlock,
+    indexedBlockHash,
+    oldestBlock,
+    truncated,
+  };
 }
 
 export async function fetchAutoConvertSubgraphHistory(
   subgraphUrl: string,
+  options?: { signal?: AbortSignal },
 ): Promise<AutoConvertSubgraphHistoryResult | null> {
-  const unsupportedUntil = unsupportedUntilByUrl.get(subgraphUrl);
-  if (unsupportedUntil !== undefined && Date.now() < unsupportedUntil) {
+  if (isAutoConvertSubgraphUnsupported(subgraphUrl, "full")) {
     return null;
   }
 
   try {
-    const probe = await request<{
-      _meta?: SubgraphMeta;
-      autoConvertFlowStateRecords?: Array<{ id: string }>;
-    }>(subgraphUrl, AUTO_CONVERT_META_PROBE_QUERY);
+    // Fetch _meta + page 1 of all 12 entity tables in a single consistent GraphQL snapshot request.
+    const initial = await executeSubgraphRequest<AutoConvertSubgraphPayload>(
+      subgraphUrl,
+      AUTO_CONVERT_INITIAL_HISTORY_QUERY,
+      { first: PAGE_SIZE },
+      options?.signal,
+    );
 
-    if (!Array.isArray(probe.autoConvertFlowStateRecords)) {
-      unsupportedUntilByUrl.set(subgraphUrl, Date.now() + UNSUPPORTED_COOLDOWN_MS);
+    if (!Array.isArray(initial.autoConvertFlowStateRecords)) {
+      unsupportedUntilByScopeAndUrl.set(getCooldownKey("full", subgraphUrl), Date.now() + UNSUPPORTED_COOLDOWN_MS);
       return null;
     }
 
-    const indexedBlock = toBigInt(probe._meta?.block?.number);
-    const indexedBlockHash = normalizeHexHash(probe._meta?.block?.hash);
+    const indexedBlock = toBigInt(initial._meta?.block?.number);
+    const indexedBlockHash = normalizeHexHash(initial._meta?.block?.hash);
     if (indexedBlock < BASE_AUTO_CONVERT_UPGRADE_BLOCK || indexedBlock > BigInt(Number.MAX_SAFE_INTEGER)) {
       return null;
     }
 
     const pinnedBlockNumber = Number(indexedBlock);
-    const payload: AutoConvertSubgraphPayload = { _meta: probe._meta };
+    const payload: AutoConvertSubgraphPayload = { _meta: initial._meta };
     let truncated = false;
 
-    // Fetch all 12 entity tables pinned to the single canonical indexedBlock using id_gt cursors.
-    const results = await Promise.all(
-      ENTITY_QUERIES.map(async ({ key, query }) => {
-        const res = await fetchAllByIdCursor<SubgraphBaseRecord>(subgraphUrl, query, pinnedBlockNumber);
-        return { key, ...res };
-      }),
-    );
+    // Validate every requested collection is present and only paginate tables that hit PAGE_SIZE.
+    const overflowing: Array<{
+      key: keyof Omit<AutoConvertSubgraphPayload, "_meta">;
+      query: string;
+      initialItems: SubgraphBaseRecord[];
+    }> = [];
 
-    for (const res of results) {
-      (payload as Record<string, unknown>)[res.key] = res.items;
-      if (res.truncated) truncated = true;
-    }
-
-    const entries = decodeAutoConvertSubgraphRecords(payload);
-    let oldestBlock = BASE_AUTO_CONVERT_UPGRADE_BLOCK;
-    for (const e of entries) {
-      if (e.blockNumber > 0n && e.blockNumber < oldestBlock) {
-        oldestBlock = e.blockNumber;
+    for (const { key, query } of ENTITY_QUERIES) {
+      const raw = (initial as Record<string, unknown>)[key];
+      if (!Array.isArray(raw)) {
+        return null;
+      }
+      const initialItems = raw as SubgraphBaseRecord[];
+      if (initialItems.length >= PAGE_SIZE) {
+        overflowing.push({ key, query, initialItems });
+      } else {
+        (payload as Record<string, unknown>)[key] = initialItems;
       }
     }
 
-    return {
-      entries,
-      indexedBlock,
-      indexedBlockHash,
-      oldestBlock,
-      truncated,
-    };
+    if (overflowing.length > 0) {
+      const results = await Promise.all(
+        overflowing.map(async ({ key, query, initialItems }) => {
+          const res = await fetchRemainingByIdCursor<SubgraphBaseRecord>(
+            subgraphUrl,
+            query,
+            initialItems,
+            { blockNumber: pinnedBlockNumber },
+            options?.signal,
+          );
+          return { key, ...res };
+        }),
+      );
+
+      for (const res of results) {
+        (payload as Record<string, unknown>)[res.key] = res.items;
+        if (res.truncated) truncated = true;
+      }
+    }
+
+    return finalizeSubgraphHistoryResult(payload, indexedBlock, indexedBlockHash, truncated);
   } catch (err) {
     if (isGraphQLSchemaMissingError(err)) {
-      unsupportedUntilByUrl.set(subgraphUrl, Date.now() + UNSUPPORTED_COOLDOWN_MS);
+      unsupportedUntilByScopeAndUrl.set(getCooldownKey("full", subgraphUrl), Date.now() + UNSUPPORTED_COOLDOWN_MS);
+    }
+    return null;
+  }
+}
+
+export async function fetchAutoConvertSubgraphRecentHistory(
+  subgraphUrl: string,
+  minSeason: number,
+  options?: { signal?: AbortSignal; throwOnTransientError?: boolean },
+): Promise<AutoConvertSubgraphHistoryResult | null> {
+  if (isAutoConvertSubgraphUnsupported(subgraphUrl, "recent")) {
+    return null;
+  }
+
+  const effectiveMinSeason = Math.max(
+    BASE_AUTO_CONVERT_START_SEASON,
+    Number.isFinite(minSeason) ? Math.floor(minSeason) : BASE_AUTO_CONVERT_START_SEASON,
+  );
+  const minSeasonVar = String(effectiveMinSeason);
+
+  try {
+    // Single lightweight GraphQL query covering only the 4 season-table entities for recent seasons.
+    const initial = await executeSubgraphRequest<AutoConvertSubgraphPayload>(
+      subgraphUrl,
+      AUTO_CONVERT_RECENT_HISTORY_QUERY,
+      { first: PAGE_SIZE, minSeason: minSeasonVar },
+      options?.signal,
+    );
+
+    if (!Array.isArray(initial.autoConvertFlowStateRecords)) {
+      unsupportedUntilByScopeAndUrl.set(getCooldownKey("recent", subgraphUrl), Date.now() + UNSUPPORTED_COOLDOWN_MS);
+      return null;
+    }
+
+    const indexedBlock = toBigInt(initial._meta?.block?.number);
+    const indexedBlockHash = normalizeHexHash(initial._meta?.block?.hash);
+    if (indexedBlock < BASE_AUTO_CONVERT_UPGRADE_BLOCK || indexedBlock > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return null;
+    }
+
+    const pinnedBlockNumber = Number(indexedBlock);
+    const payload: AutoConvertSubgraphPayload = { _meta: initial._meta };
+    let truncated = false;
+
+    const overflowing: Array<{
+      key: keyof Omit<AutoConvertSubgraphPayload, "_meta">;
+      query: string;
+      initialItems: SubgraphBaseRecord[];
+    }> = [];
+
+    for (const { key, query } of RECENT_ENTITY_QUERIES) {
+      const raw = (initial as Record<string, unknown>)[key];
+      if (!Array.isArray(raw)) {
+        return null;
+      }
+      const initialItems = raw as SubgraphBaseRecord[];
+      if (initialItems.length >= PAGE_SIZE) {
+        overflowing.push({ key, query, initialItems });
+      } else {
+        (payload as Record<string, unknown>)[key] = initialItems;
+      }
+    }
+
+    if (overflowing.length > 0) {
+      const results = await Promise.all(
+        overflowing.map(async ({ key, query, initialItems }) => {
+          const res = await fetchRemainingByIdCursor<SubgraphBaseRecord>(
+            subgraphUrl,
+            query,
+            initialItems,
+            {
+              blockNumber: pinnedBlockNumber,
+              minSeason: minSeasonVar,
+            },
+            options?.signal,
+          );
+          return { key, ...res };
+        }),
+      );
+
+      for (const res of results) {
+        (payload as Record<string, unknown>)[res.key] = res.items;
+        if (res.truncated) truncated = true;
+      }
+    }
+
+    return finalizeSubgraphHistoryResult(payload, indexedBlock, indexedBlockHash, truncated);
+  } catch (err) {
+    if (isGraphQLSchemaMissingError(err)) {
+      unsupportedUntilByScopeAndUrl.set(getCooldownKey("recent", subgraphUrl), Date.now() + UNSUPPORTED_COOLDOWN_MS);
+      return null;
+    }
+    if (options?.throwOnTransientError) {
+      throw err;
     }
     return null;
   }

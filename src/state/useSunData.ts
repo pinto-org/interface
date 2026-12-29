@@ -50,13 +50,16 @@ export function useInvalidateSun() {
   const queryKeys = useSeasonQueryKeys();
   const qc = useQueryClient();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies:
   return useCallback(
     (key: SunQueryKey | SunQueryKey[] | "all", filters?: InvalidateQueryFilters, options?: InvalidateOptions) => {
-      const keys = key === "all" ? Object.values(queryKeys) : Array.isArray(key) ? key : [key];
+      const keys = key === "all" ? (Object.keys(queryKeys) as SunQueryKey[]) : Array.isArray(key) ? key : [key];
 
-      keys.forEach((key) => qc.invalidateQueries({ queryKey: queryKeys[key], ...filters, ...options }));
+      keys.forEach((k) => {
+        const targetKey = queryKeys[k];
+        if (!targetKey || targetKey.length === 0) return;
+        qc.invalidateQueries({ queryKey: targetKey, ...filters, ...options });
+      });
     },
-    [queryKeys],
+    [queryKeys, qc],
   );
 }

@@ -1,11 +1,13 @@
 import {
   type AutoConvertSubgraphPayload,
+  BASE_AUTO_CONVERT_START_SEASON,
   decodeAutoConvertSubgraphRecords,
   fetchAutoConvertSubgraphHistory,
+  fetchAutoConvertSubgraphRecentHistory,
   isGraphQLSchemaMissingError,
   resetAutoConvertSubgraphStateForTests,
 } from "@/state/autoConvertSubgraph";
-import { reduceAutoConvertHistoryEntries } from "@/state/useAutoConvertData";
+import { reduceAutoConvertHistoryEntries, verifyCanonicalSubgraphBlock } from "@/state/useAutoConvertData";
 import request, { ClientError } from "graphql-request";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -205,5 +207,299 @@ describe("AutoConvert subgraph decoding and fallback", () => {
 
     const result = await fetchAutoConvertSubgraphHistory("https://graph.pinto.money/pintostalk");
     expect(result).toBeNull();
+  });
+
+  it("fetches all-time history in a single combined request when all tables are under page size", async () => {
+    mockedRequest.mockResolvedValueOnce({
+      _meta: { block: { number: 76_900_000, hash: `0x${"22".repeat(32)}` } },
+      autoConvertFlowStateRecords: [
+        {
+          id: "0xaaa1-10",
+          transactionHash: "0xaaa1",
+          logIndex: "10",
+          blockNumber: "76899000",
+          programId: "1",
+          season: "18450",
+          phase: "0",
+          state_requiredChillFactor: "288",
+          state_chillFactor: "288",
+          state_qualified: true,
+          state_measurementValid: true,
+          state_outflowPaused: false,
+          state_observationProcessed: true,
+          state_status: "5",
+          state_observationAllowanceUsd: "100000000",
+          state_adverseUsd: "0",
+          state_openingValid: false,
+          state_pintoPriceUsd: "0",
+          state_openingAllowanceUsd: "0",
+        },
+      ],
+      autoConvertBatchRecords: [],
+      autoConvertWellRecords: [],
+      autoConvertDecisionRecords: [],
+      autoConvertActivatedRecords: [],
+      autoConvertScheduleStartedRecords: [],
+      autoConvertScheduleResetRecords: [],
+      autoConvertResetPauseStartedRecords: [],
+      autoConvertResetPauseClearedByCompletionRecords: [],
+      autoConvertResetPauseExpiredRecords: [],
+      autoConvertPauseChangedRecords: [],
+      autoConvertEndedRecords: [],
+    });
+
+    const result = await fetchAutoConvertSubgraphHistory("https://graph.pinto.money/pintostalk");
+    expect(result).not.toBeNull();
+    expect(result?.truncated).toBe(false);
+    expect(result?.entries).toHaveLength(1);
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("only paginates overflowing tables pinned to the initial _meta block", async () => {
+    const fullPage = Array.from({ length: 1000 }, (_, i) => ({
+      id: `id-${String(i).padStart(4, "0")}`,
+      transactionHash: "0xaaa1",
+      logIndex: String(i),
+      blockNumber: "76899000",
+      programId: "1",
+      observationSeason: "18450",
+      bdvConverted: "1000000",
+      plan_currentPriceWad: "15000000000000000",
+      plan_postPriceWad: "15100000000000000",
+      plan_valueUsd: "15000",
+    }));
+
+    mockedRequest
+      .mockResolvedValueOnce({
+        _meta: { block: { number: 76_900_000, hash: `0x${"33".repeat(32)}` } },
+        autoConvertFlowStateRecords: [],
+        autoConvertBatchRecords: [],
+        autoConvertWellRecords: fullPage,
+        autoConvertDecisionRecords: [],
+        autoConvertActivatedRecords: [],
+        autoConvertScheduleStartedRecords: [],
+        autoConvertScheduleResetRecords: [],
+        autoConvertResetPauseStartedRecords: [],
+        autoConvertResetPauseClearedByCompletionRecords: [],
+        autoConvertResetPauseExpiredRecords: [],
+        autoConvertPauseChangedRecords: [],
+        autoConvertEndedRecords: [],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: "id-1000",
+            transactionHash: "0xaaa2",
+            logIndex: "1000",
+            blockNumber: "76899500",
+            programId: "1",
+            observationSeason: "18451",
+            bdvConverted: "2000000",
+            plan_currentPriceWad: "15100000000000000",
+            plan_postPriceWad: "15200000000000000",
+            plan_valueUsd: "30000",
+          },
+        ],
+      });
+
+    const result = await fetchAutoConvertSubgraphHistory("https://graph.pinto.money/pintostalk");
+    expect(result).not.toBeNull();
+    expect(result?.truncated).toBe(false);
+    expect(result?.entries).toHaveLength(1001);
+    expect(mockedRequest).toHaveBeenCalledTimes(2);
+    expect(mockedRequest.mock.calls[1]?.[2]).toEqual({
+      blockNumber: 76_900_000,
+      first: 1000,
+      lastId: "id-0999",
+    });
+  });
+
+  it("fetches recent AutoConvert season history in one query and clamps minSeason to BASE_AUTO_CONVERT_START_SEASON", async () => {
+    mockedRequest.mockResolvedValueOnce({
+      _meta: { block: { number: 76_900_000, hash: `0x${"44".repeat(32)}` } },
+      autoConvertFlowStateRecords: [],
+      autoConvertBatchRecords: [
+        {
+          id: "0xbbb2-25",
+          transactionHash: "0xbbb2",
+          logIndex: "25",
+          blockNumber: "76899000",
+          programId: "1",
+          observationSeason: "18450",
+          wellCount: "3",
+          bdvConverted: "500000000",
+          details_targetPriceWad: "16000000000000000",
+          details_marketTargetWad: "16000000000000000",
+          details_inventoryLimited: false,
+        },
+      ],
+      autoConvertWellRecords: [],
+      autoConvertDecisionRecords: [
+        {
+          id: "0xbbb2-26",
+          transactionHash: "0xbbb2",
+          logIndex: "26",
+          blockNumber: "76899000",
+          programId: "1",
+          season: "18450",
+          outcome: "3",
+          reason: "0",
+          gasUsed: "450000",
+        },
+      ],
+    });
+
+    const result = await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 17000);
+    expect(result).not.toBeNull();
+    expect(result?.truncated).toBe(false);
+    expect(result?.entries).toHaveLength(2);
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+    expect(mockedRequest.mock.calls[0]?.[2]).toEqual({
+      first: 1000,
+      minSeason: String(BASE_AUTO_CONVERT_START_SEASON),
+    });
+  });
+
+  it("applies the unsupported-schema cooldown scoped to recent queries without disabling all-time queries", async () => {
+    const schemaErr = new ClientError(
+      {
+        status: 200,
+        errors: [{ message: "Type `Query` has no field `autoConvertBatchRecords`" }] as never,
+      },
+      { query: "{ autoConvertBatchRecords { id } }" },
+    );
+    mockedRequest.mockRejectedValueOnce(schemaErr).mockResolvedValueOnce({
+      _meta: { block: { number: 76_900_000, hash: `0x${"55".repeat(32)}` } },
+      autoConvertFlowStateRecords: [],
+      autoConvertBatchRecords: [],
+      autoConvertWellRecords: [],
+      autoConvertDecisionRecords: [],
+      autoConvertActivatedRecords: [],
+      autoConvertScheduleStartedRecords: [],
+      autoConvertScheduleResetRecords: [],
+      autoConvertResetPauseStartedRecords: [],
+      autoConvertResetPauseClearedByCompletionRecords: [],
+      autoConvertResetPauseExpiredRecords: [],
+      autoConvertPauseChangedRecords: [],
+      autoConvertEndedRecords: [],
+    });
+
+    expect(await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400)).toBeNull();
+    // Second recent call hits recent cooldown without a network call
+    expect(await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400)).toBeNull();
+    // All-time query uses a separate cooldown scope and still runs
+    const full = await fetchAutoConvertSubgraphHistory("https://graph.pinto.money/pintostalk");
+    expect(full).not.toBeNull();
+    expect(mockedRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects incomplete payloads missing requested collections instead of returning truncated: false", async () => {
+    mockedRequest.mockResolvedValueOnce({
+      _meta: { block: { number: 76_900_000, hash: `0x${"66".repeat(32)}` } },
+      autoConvertFlowStateRecords: [],
+      // Missing autoConvertBatchRecords, autoConvertWellRecords, autoConvertDecisionRecords
+    });
+
+    const result = await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400);
+    expect(result).toBeNull();
+  });
+
+  it("paginates simultaneous overflowing recent tables with both blockNumber and minSeason and catches non-progressing cursors", async () => {
+    const makePage = (prefix: string, seasonField: "season" | "observationSeason") =>
+      Array.from({ length: 1000 }, (_, i) => ({
+        id: `${prefix}-${String(i).padStart(4, "0")}`,
+        transactionHash: "0xaaa1",
+        logIndex: String(i),
+        blockNumber: "76899000",
+        programId: "1",
+        [seasonField]: "18450",
+        bdvConverted: "1000000",
+        plan_currentPriceWad: "15000000000000000",
+        plan_postPriceWad: "15100000000000000",
+        plan_valueUsd: "15000",
+        outcome: "3",
+        reason: "0",
+        gasUsed: "100000",
+      }));
+
+    mockedRequest
+      .mockResolvedValueOnce({
+        _meta: { block: { number: 76_900_000, hash: `0x${"77".repeat(32)}` } },
+        autoConvertFlowStateRecords: [],
+        autoConvertBatchRecords: [],
+        autoConvertWellRecords: makePage("well", "observationSeason"),
+        autoConvertDecisionRecords: makePage("dec", "season"),
+      })
+      // Well cursor returns 1 final item
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: "well-1000",
+            transactionHash: "0xaaa2",
+            logIndex: "1000",
+            blockNumber: "76899500",
+            programId: "1",
+            observationSeason: "18451",
+            bdvConverted: "2000000",
+            plan_currentPriceWad: "15100000000000000",
+            plan_postPriceWad: "15200000000000000",
+            plan_valueUsd: "30000",
+          },
+        ],
+      })
+      // Decision cursor returns missing `items` array -> marks truncated: true
+      .mockResolvedValueOnce({});
+
+    const result = await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400);
+    expect(result).not.toBeNull();
+    expect(result?.truncated).toBe(true);
+    expect(mockedRequest).toHaveBeenCalledTimes(3);
+    expect(mockedRequest.mock.calls[1]?.[2]).toEqual({
+      blockNumber: 76_900_000,
+      minSeason: "18400",
+      first: 1000,
+      lastId: "well-0999",
+    });
+    expect(mockedRequest.mock.calls[2]?.[2]).toEqual({
+      blockNumber: 76_900_000,
+      minSeason: "18400",
+      first: 1000,
+      lastId: "dec-0999",
+    });
+  });
+
+  it("rethrows transient HTTP errors when throwOnTransientError is enabled while still returning null on schema errors", async () => {
+    const http503 = new ClientError(
+      { status: 503, error: "Service Unavailable" },
+      { query: "{ autoConvertFlowStateRecords { id } }" },
+    );
+    const schemaErr = new ClientError(
+      { status: 200, errors: [{ message: "Type `Query` has no field `autoConvertFlowStateRecords`" }] as never },
+      { query: "{ autoConvertFlowStateRecords { id } }" },
+    );
+    mockedRequest.mockRejectedValueOnce(http503).mockRejectedValueOnce(schemaErr);
+
+    await expect(
+      fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400, {
+        throwOnTransientError: true,
+      }),
+    ).rejects.toThrow();
+
+    expect(
+      await fetchAutoConvertSubgraphRecentHistory("https://graph.pinto.money/pintostalk", 18400, {
+        throwOnTransientError: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("rejects missing canonical block hashes in verifyCanonicalSubgraphBlock", async () => {
+    const validHash = `0x${"aa".repeat(32)}` as const;
+    const latestBlock = { number: 76_900_000n, hash: validHash };
+
+    expect(await verifyCanonicalSubgraphBlock({} as never, 76_900_000n, null, latestBlock)).toBe(false);
+    expect(await verifyCanonicalSubgraphBlock({} as never, 76_900_000n, validHash, latestBlock)).toBe(true);
+    expect(
+      await verifyCanonicalSubgraphBlock({} as never, 76_900_000n, `0x${"bb".repeat(32)}` as const, latestBlock),
+    ).toBe(false);
   });
 });
