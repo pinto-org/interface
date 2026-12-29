@@ -20,6 +20,7 @@ import useSignTractorBlueprint from "@/hooks/tractor/useSignTractorBlueprint";
 import useTransaction from "@/hooks/useTransaction";
 import { LOW_STALK_DEPOSIT_MODES_TO_LABELS, LowStalkDepositsMode, prepareRequisitionForTxn } from "@/lib/Tractor";
 import { useGetBlueprintHash } from "@/lib/Tractor/blueprint";
+import { GROWN_STALK_PER_PDV_DECIMALS, formatGrownStalkLimit } from "@/lib/Tractor/convertUp/grownStalkLimit";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
 import { Blueprint, ExtendedTractorTokenStrategy } from "@/lib/Tractor/types";
 import {
@@ -752,8 +753,10 @@ function getMapping(
     },
     maxGrownStalkPerBdv: {
       label: "Max Grown Stalk per PDV",
-      prev: postSanitizedSanitizedValue(existing.convertUpParams.maxGrownStalkPerBdv.toHuman(), 6).tv,
-      curr: postSanitizedSanitizedValue(orderData.maxGrownStalkPerBdv, 6).tv,
+      prev: formatGrownStalkLimit(existing.convertUpParams.maxGrownStalkPerBdv),
+      curr: formatGrownStalkLimit(
+        postSanitizedSanitizedValue(orderData.maxGrownStalkPerBdv, GROWN_STALK_PER_PDV_DECIMALS).tv,
+      ),
     },
     grownStalkPerBdvBonusBid: {
       label: "Min Grown Stalk Bonus per PDV",

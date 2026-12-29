@@ -219,3 +219,63 @@ test.each([
     expect(sign?.disabled).toBe(!changed);
   },
 );
+
+test.each([
+  [10n ** 18n, "100", "No limit", "100 Stalk/PDV"],
+  [5_000_000_000n, "0.25", "0.5 Stalk/PDV", "0.25 Stalk/PDV"],
+])("a changed Grown Stalk limit shows what the signed order does (%s)", (signed, entered, previous, current) => {
+  const one = TV.fromHuman("1", 6);
+  const same = {
+    totalBeanAmountToConvert: one,
+    minBeansConvertPerExecution: one,
+    maxBeansConvertPerExecution: one,
+    minTimeBetweenConverts: one,
+    minConvertBonusCapacity: one,
+    grownStalkPerBdvBonusBid: one,
+    maxPriceToConvertUp: one,
+    minPriceToConvertUp: one,
+  };
+  const existingOrder = {
+    decodedData: {
+      convertUpParams: {
+        ...same,
+        maxGrownStalkPerBdv: TV.fromBigInt(signed, 10),
+        maxGrownStalkPerBdvPenalty: TV.fromHuman("0", 18),
+        slippageRatio: TV.fromHuman("0.001", 18),
+        seedDifference: TV.fromHuman("0", 6),
+        lowStalkDeposits: 2,
+        sourceTokenIndices: [1],
+      },
+      opParams: { operatorTipAmount: TV.fromHuman("0.2", 6) },
+    },
+  };
+  const orderData = {
+    ...Object.fromEntries(Object.keys(same).map((key) => [key, "1"])),
+    maxGrownStalkPerBdv: entered,
+    maxGrownStalkPerBdvPenalty: "0",
+    slippageRatio: "0.1",
+    seedDifference: "0",
+    lowStalkDeposits: 2,
+    sourceTokenIndices: [1],
+    operatorTip: "0.2",
+  };
+  act(() =>
+    root.render(
+      <ModifyReview
+        open
+        onOpenChange={() => {}}
+        existingOrder={existingOrder as any}
+        orderData={orderData as any}
+        blueprint={{} as any}
+        encodedData="0x"
+        operatorPasteInstrs={[]}
+        getStrategyProps={{ getTokenStrategy: () => ({ type: "LOWEST_SEEDS" }) } as any}
+      />,
+    ),
+  );
+  const text = container.textContent ?? "";
+  expect(text).toContain("Max Grown Stalk per PDV");
+  expect(text).toContain(previous);
+  expect(text).toContain(current);
+  expect(text.indexOf(previous)).toBeLessThan(text.lastIndexOf(current));
+});

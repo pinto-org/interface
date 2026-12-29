@@ -41,7 +41,7 @@ export const getTractorConvertUpParamsDecimalConfig = (chainId: number) => {
     maxBeansConvertPerExecution: decimals,      // 6
     minTimeBetweenConverts: 0,                  // 0
     minConvertBonusCapacity: decimals,          // 6
-    maxGrownStalkPerBdv: STALK.decimals,        // 16
+    maxGrownStalkPerBdv: STALK.decimals - decimals,       // 10
     grownStalkPerBdvBonusBid: STALK.decimals - decimals,  // 10
     maxPriceToConvertUp: decimals,              // 6
     minPriceToConvertUp: decimals,              // 6
