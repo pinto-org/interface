@@ -70,7 +70,8 @@ export function getTemperatureSliderConfig(currentTemp: number): {
 }
 
 export const TOOLTIP_COPY = {
-  tokenStrategy: "The source token(s) to use for the Sow Order.",
+  tokenStrategy:
+    "The source token(s) to use for the Sow Order. LP tokens are only used while the price in their pool is within 1% of its recent average.",
   totalAmount: "The total amount of PINTO to Sow in this order.",
   temperature: "The minimum Temperature at which this order can be executed.",
   morningAuction:

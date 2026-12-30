@@ -112,6 +112,9 @@ const SILO_EVENTS = {
   WITHDRAW_SUBMIT: "silo_withdraw_submit",
   CONVERT_SUBMIT: "silo_convert_submit",
 
+  // Tractor Actions
+  MOW_PLANT_HARVEST_ORDER_CLICK: "silo_mow_plant_harvest_order_click",
+
   // Amount Inputs
   DEPOSIT_AMOUNT_INPUT: "silo_deposit_amount_input",
   DEPOSIT_AMOUNT_MAX_CLICK: "silo_deposit_amount_max_click",

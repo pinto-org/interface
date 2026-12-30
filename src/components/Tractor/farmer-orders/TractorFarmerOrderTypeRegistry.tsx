@@ -9,6 +9,14 @@ import {
 } from "@/lib/Tractor";
 import { decodeConvertUpTractorOrder } from "@/lib/Tractor/convertUp/tractor-convert-up";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
+import {
+  MOW_PLANT_HARVEST_DECIMALS,
+  type MowPlantHarvestOrderEntry,
+  type MowPlantHarvestTerms,
+  decodeMowPlantHarvestOrder,
+  formatExactAmount,
+  mowPlantHarvestCosts,
+} from "@/lib/Tractor/mowPlantHarvest";
 import { prepareRequisitionEventForTxn } from "@/lib/Tractor/utils";
 import React from "react";
 import { base } from "viem/chains";
@@ -17,6 +25,7 @@ import ConvertUpExecutionHistory from "../executions/ConvertUpExecutionHistory";
 import SowExecutionHistory from "../executions/SowExecutionHistory";
 import { OrderTypeConfig, TractorOrderData } from "../types";
 import ConvertUpOrderVisualization from "../visualizations/ConvertUpOrderVisualization";
+import MowPlantHarvestOrderVisualization from "../visualizations/MowPlantHarvestOrderVisualization";
 import SowOrderVisualization from "../visualizations/SowOrderVisualization";
 
 // Helper components
@@ -77,6 +86,19 @@ const ConvertUpOrderDescription = ({ isViewOnly }: { isViewOnly: boolean }) => {
   );
 };
 
+// Mow, Plant and Harvest Order Description
+const MowPlantHarvestOrderDescription = ({ isViewOnly }: { isViewOnly: boolean }) => (
+  <span>
+    {isViewOnly
+      ? "This is your active Mow, Plant and Harvest Order. An Operator runs it for you on the "
+      : "This order lets you pay an Operator to Mow, Plant and Harvest for you on the "}
+    <span className="whitespace-nowrap">
+      <BaseIcon /> Base&nbsp;
+    </span>
+    network when the conditions below are met.
+  </span>
+);
+
 // Transform functions for order data
 const transformSowOrderData = (
   req: RequisitionEvent<SowBlueprintData>,
@@ -125,14 +147,21 @@ const transformConvertUpOrderData = (
   };
 };
 
+export const toMowPlantHarvestOrderData = (terms: MowPlantHarvestTerms): TractorOrderData => ({
+  type: "mowPlantHarvest",
+  operatorTip: formatExactAmount(mowPlantHarvestCosts(terms).highest, MOW_PLANT_HARVEST_DECIMALS.pinto),
+  terms,
+});
+
 // Unified transform function with overloads for type safety
 function transformOrderData(
   req: RequisitionEvent<SowBlueprintData>,
   getStrategyProps: GetStrategyProps,
 ): TractorOrderData;
 function transformOrderData(req: ConvertUpOrderbookEntry, getStrategyProps: GetStrategyProps): TractorOrderData;
+function transformOrderData(req: MowPlantHarvestOrderEntry, getStrategyProps: GetStrategyProps): TractorOrderData;
 function transformOrderData(
-  req: RequisitionEvent<SowBlueprintData> | ConvertUpOrderbookEntry,
+  req: RequisitionEvent<SowBlueprintData> | ConvertUpOrderbookEntry | MowPlantHarvestOrderEntry,
   getStrategyProps: GetStrategyProps,
 ): TractorOrderData {
   if (isSowRequest(req)) {
@@ -141,14 +170,20 @@ function transformOrderData(
   if (isConvertUpRequest(req)) {
     return transformConvertUpOrderData(req, getStrategyProps);
   }
+  if (isMowPlantHarvestRequest(req)) {
+    return toMowPlantHarvestOrderData(req.decodedData);
+  }
   throw new Error("Unknown request type for order transformation");
 }
 
 // Unified prepare for cancellation function with overloads
 function prepareForCancellation(req: RequisitionEvent<SowBlueprintData>): Requisition;
 function prepareForCancellation(req: ConvertUpOrderbookEntry): Requisition;
-function prepareForCancellation(req: RequisitionEvent<SowBlueprintData> | ConvertUpOrderbookEntry): Requisition {
-  // Both types extend TractorRequisitionEvent, so we can safely cast
+function prepareForCancellation(req: MowPlantHarvestOrderEntry): Requisition;
+function prepareForCancellation(
+  req: RequisitionEvent<SowBlueprintData> | ConvertUpOrderbookEntry | MowPlantHarvestOrderEntry,
+): Requisition {
+  // All types extend TractorRequisitionEvent, so we can safely cast
   return prepareRequisitionEventForTxn(req as any);
 }
 
@@ -166,6 +201,10 @@ function isConvertUpRequest(req: any): req is ConvertUpOrderbookEntry {
   return req && "orderInfo" in req && "totalAvailableBdv" in req;
 }
 
+function isMowPlantHarvestRequest(req: any): req is MowPlantHarvestOrderEntry {
+  return req && "requisitionType" in req && req.requisitionType === "mowPlantHarvestBlueprint";
+}
+
 // Type for the strategy props hook
 type GetStrategyProps = ReturnType<typeof useGetTractorTokenStrategyWithBlueprint>;
 
@@ -175,7 +214,7 @@ type DecodedConvertUpData = ReturnType<typeof decodeConvertUpTractorData>;
 
 // Extended OrderTypeConfig interface with only the used fields
 export interface ExtendedOrderTypeConfig extends OrderTypeConfig {
-  decodeData: (blueprintData: `0x${string}`) => DecodedSowData | DecodedConvertUpData | null;
+  decodeData: (blueprintData: `0x${string}`) => DecodedSowData | DecodedConvertUpData | MowPlantHarvestTerms | null;
   prepareForCancellation?: typeof prepareForCancellation;
   transformOrderData: typeof transformOrderData;
 }
@@ -208,6 +247,23 @@ export const ORDER_TYPE_REGISTRY = {
 
     // Data Handling
     decodeData: decodeConvertUpTractorData,
+    prepareForCancellation: prepareForCancellation,
+    transformOrderData: transformOrderData,
+  },
+
+  mowPlantHarvest: {
+    // UI Components
+    visualization: MowPlantHarvestOrderVisualization,
+    // The orders panel lists the runs of these orders below all orders.
+    executionHistory: () => null,
+
+    // Metadata
+    title: "Review and Publish Mow, Plant and Harvest Order",
+    description: (isViewOnly: boolean) => <MowPlantHarvestOrderDescription isViewOnly={isViewOnly} />,
+    lifetime: "Your order stays open until you cancel it, for up to 10 years",
+
+    // Data Handling
+    decodeData: (blueprintData: `0x${string}`) => decodeMowPlantHarvestOrder(blueprintData),
     prepareForCancellation: prepareForCancellation,
     transformOrderData: transformOrderData,
   },

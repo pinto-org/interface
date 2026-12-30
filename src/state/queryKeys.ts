@@ -89,6 +89,13 @@ const tractorQueryKeys = {
     publisher?.toLowerCase() ?? "no-publisher",
     lastUpdatedBlock?.toString() ?? "0",
   ],
+  mowPlantHarvestOrders: (publisher: HashString | undefined, chainId: number, diamond: HashString) => [
+    BASE_QKS.tractor,
+    "mowPlantHarvestOrders",
+    publisher?.toLowerCase() ?? "no-publisher",
+    chainId,
+    diamond.toLowerCase(),
+  ],
   ...convertUpQK,
 } as const;
 

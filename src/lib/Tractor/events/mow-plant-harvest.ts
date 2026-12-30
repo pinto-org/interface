@@ -43,6 +43,31 @@ export function isMowPlantHarvestBlueprint(blueprint: { data: Hex; operatorPaste
   }
 }
 
+/**
+ * Like the publication backfill, walk backwards in bounded ranges. A deployment-to-head request can exceed the RPC's
+ * log limit when the API is down or behind. Returns whether the whole range was read.
+ */
+export async function scanBlocksBackwards(
+  fromBlock: bigint,
+  toBlock: bigint,
+  readRange: (start: bigint, end: bigint) => Promise<void>,
+): Promise<boolean> {
+  let end = toBlock;
+  let span = 1_000_000n;
+  for (let request = 0; end >= fromBlock && request < 16; request++) {
+    const start = end - span + 1n > fromBlock ? end - span + 1n : fromBlock;
+    try {
+      await readRange(start, end);
+      end = start - 1n;
+    } catch {
+      if (end - start + 1n <= 50_000n) break;
+      const half = (end - start + 1n) / 2n;
+      span = half > 50_000n ? half : 50_000n;
+    }
+  }
+  return end < fromBlock;
+}
+
 export async function fetchMowPlantHarvestHistory(client: PublicClient, diamond: Address, publisher: Address) {
   const [snapshot, latest] = await Promise.all([
     TractorAPI.getUntypedExecutions(publisher).catch(() => undefined),
@@ -89,39 +114,27 @@ export async function fetchMowPlantHarvestHistory(client: PublicClient, diamond:
 
   let incomplete = latest === undefined;
   if (latest !== undefined && fromBlock <= latest) {
-    // Like the publication backfill, walk backwards in bounded ranges. A deployment-to-head
-    // request can exceed the RPC's log limit when the API is down or behind.
-    let end = latest;
-    let span = 1_000_000n;
-    for (let request = 0; end >= fromBlock && request < 16; request++) {
-      const start = end - span + 1n > fromBlock ? end - span + 1n : fromBlock;
-      try {
-        const events = await client.getContractEvents({
-          address: diamond,
-          abi: diamondABI,
-          eventName: "Tractor",
-          args: { publisher },
-          fromBlock: start,
-          toBlock: end,
-          strict: true,
+    const scanned = await scanBlocksBackwards(fromBlock, latest, async (start, end) => {
+      const events = await client.getContractEvents({
+        address: diamond,
+        abi: diamondABI,
+        eventName: "Tractor",
+        args: { publisher },
+        fromBlock: start,
+        toBlock: end,
+        strict: true,
+      });
+      for (const event of events) {
+        if (event.args.publisher.toLowerCase() !== publisher.toLowerCase()) continue;
+        add({
+          blueprintHash: event.args.blueprintHash,
+          transactionHash: event.transactionHash,
+          nonce: event.args.nonce.toString(),
+          blockNumber: Number(event.blockNumber),
         });
-        for (const event of events) {
-          if (event.args.publisher.toLowerCase() !== publisher.toLowerCase()) continue;
-          add({
-            blueprintHash: event.args.blueprintHash,
-            transactionHash: event.transactionHash,
-            nonce: event.args.nonce.toString(),
-            blockNumber: Number(event.blockNumber),
-          });
-        }
-        end = start - 1n;
-      } catch {
-        if (end - start + 1n <= 50_000n) break;
-        const half = (end - start + 1n) / 2n;
-        span = half > 50_000n ? half : 50_000n;
       }
-    }
-    incomplete = end >= fromBlock;
+    });
+    incomplete = !scanned;
 
     // Legacy API rows and new Tractor logs only contain a hash. Resolve their published calldata once per hash.
     const remaining = new Set(Array.from(candidates.values(), (row) => row.blueprintHash.toLowerCase()));

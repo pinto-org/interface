@@ -4,6 +4,7 @@ import GerminationNotice from "@/components/GerminationNotice";
 import HelperLink from "@/components/HelperLink";
 import ReadMoreAccordion from "@/components/ReadMoreAccordion";
 import StatPanel from "@/components/StatPanel";
+import MowPlantHarvestOrderButton from "@/components/Tractor/MowPlantHarvest/MowPlantHarvestOrderButton";
 import PageContainer from "@/components/ui/PageContainer";
 import { Separator } from "@/components/ui/Separator";
 import { PINTO_WETH_TOKEN, PINTO_WSOL_TOKEN } from "@/constants/tokens";
@@ -152,6 +153,10 @@ function Silo() {
             )}
           </AnimatePresence>
           <AutoConvertStatusPanel variant="silo" />
+          {/* The order list is not available on small screens. */}
+          <div className="hidden w-full sm:block">
+            <MowPlantHarvestOrderButton sourcePage="silo" />
+          </div>
           <div className="flex flex-col gap-4 sm">
             <div className="pinto-body-light sm:pinto-h3">Deposit Whitelist</div>
             <div className="pinto-sm-light sm:pinto-body-light text-pinto-light sm:text-pinto-light">

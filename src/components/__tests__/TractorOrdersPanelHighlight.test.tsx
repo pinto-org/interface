@@ -165,6 +165,16 @@ vi.mock("@/state/tractor/useTractorConvertUpOrders", () => ({
   }),
 }));
 
+vi.mock("@/state/tractor/useMowPlantHarvestOrders", () => ({
+  useMowPlantHarvestOrders: () => ({
+    data: undefined,
+    isLoading: false,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
+}));
+
 vi.mock("@/lib/Tractor", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/Tractor")>();
   return {

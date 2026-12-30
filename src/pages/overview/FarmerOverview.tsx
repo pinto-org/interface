@@ -10,6 +10,7 @@ import PlotsTable from "@/components/PlotsTable";
 import StatPanel from "@/components/StatPanel";
 import StatPanelAltDisplay from "@/components/StatPanelAltDisplay";
 import TableRowConnector from "@/components/TableRowConnector";
+import MowPlantHarvestOrderButton from "@/components/Tractor/MowPlantHarvest/MowPlantHarvestOrderButton";
 import { OrderType } from "@/components/Tractor/farmer-orders/TractorFarmerOrderTypeRegistry";
 import TractorOrdersPanelGeneric, {
   TractorSowOrdersPanel,
@@ -39,7 +40,7 @@ import { getSiloConvertUrl } from "@/utils/url";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAccount } from "wagmi";
 
 const Overview = () => {
@@ -103,12 +104,15 @@ const Overview = () => {
 
   // Get mobile status from hook
   const isMobile = useIsMobile();
+  const [searchParams] = useSearchParams();
 
   // State
   const [currentTab, setCurrentTab] = useState<"deposits" | "pods" | "tractor">(() => {
     // Default to "pods" on mobile, or if hasOnlyPods is true on desktop
     if (isMobile) {
       return "pods";
+    } else if (searchParams.get("tab") === "tractor") {
+      return "tractor";
     } else {
       return hasOnlyPods ? "pods" : "deposits";
     }
@@ -545,7 +549,8 @@ const Overview = () => {
             )}
           </TabsContent>
           <TabsContent className="mt-8" value="tractor">
-            <div className="overflow-visible">
+            <div className="flex flex-col gap-6 overflow-visible">
+              <MowPlantHarvestOrderButton sourcePage="overview" />
               <TractorOrdersPanelGeneric orderTypes={ORDER_TYPES} />
             </div>
           </TabsContent>
@@ -571,4 +576,4 @@ const Overview = () => {
 
 export default Overview;
 
-const ORDER_TYPES: OrderType[] = ["sow", "convertUp"] as const;
+const ORDER_TYPES: OrderType[] = ["sow", "convertUp", "mowPlantHarvest"] as const;

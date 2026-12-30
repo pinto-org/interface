@@ -205,8 +205,8 @@ export const WHITELISTED_TOKEN_ADDRESSES: Address[] = [
  */
 export const getTokenNameByIndex = (index: number): string => {
   // Special indices that aren't actual tokens
-  if (index === 254) return "PINTO Price";
-  if (index === 255) return "PINTO Seeds";
+  if (index === 255) return "PINTO Price";
+  if (index === 254) return "PINTO Seeds";
 
   // Check if index is within the whitelisted addresses array
   if (index >= 0 && index < WHITELISTED_TOKEN_ADDRESSES.length) {

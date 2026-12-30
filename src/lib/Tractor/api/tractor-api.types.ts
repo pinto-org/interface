@@ -98,6 +98,9 @@ export interface TractorAPIOrder<OrderType extends TractorAPIOrderType = Tractor
   executionStats: TractorAPIOrdersExecutionInfo;
 }
 
+/** An order that the API stores without decoding it. */
+export type TractorAPIUntypedOrder = Omit<TractorAPIOrder, "orderType" | "blueprintData">;
+
 // ================================================================================
 // TRACTOR API ORDER TYPES
 // ================================================================================
