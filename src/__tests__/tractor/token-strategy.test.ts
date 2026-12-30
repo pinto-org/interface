@@ -45,6 +45,7 @@ test.each(strategies)("a Sow order with $type signs $index and is listed with th
 
   const decodedData = unwrapSowBlueprintData(decodeSowTractorData(data));
   expect(decodedData?.sourceTokenIndices).toEqual([strategy.index]);
+  expect(decodedData?.slippageRatio).toBe(10n ** 16n);
 
   const order = transformSowOrderToUnified({ decodedData, requisition: { blueprint: {} } } as never, []);
   expect(order.orderData).toMatchObject({ type: "sow", strategy: strategy.listed });

@@ -68,6 +68,9 @@ export function getSowBlueprintDisplayData(data: SowBlueprintData): SowBlueprint
   };
 }
 
+/** 1% with 18 decimals, the default of the contract. LP tokens are not used while the pool price is further off. */
+export const SOW_SLIPPAGE_RATIO = 10n ** 16n;
+
 /**
  * Creates blueprint data from Tractor inputs
  */
@@ -174,7 +177,7 @@ export async function createSowTractorData({
       maxPodlineLength: maxPodlineBigInt,
       maxGrownStalkPerBdv: maxGrownStalk,
       runBlocksAfterSunrise: runBlocks,
-      slippageRatio: BigInt(1e18),
+      slippageRatio: SOW_SLIPPAGE_RATIO,
     },
     opParams: {
       whitelistedOperators: whitelistedOperators as readonly `0x${string}`[],
