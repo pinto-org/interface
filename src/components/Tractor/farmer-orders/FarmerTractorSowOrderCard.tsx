@@ -12,6 +12,7 @@ import {
   TractorRequisitionEvent as RequisitionEvent,
   SowBlueprintData,
 } from "@/lib/Tractor";
+import { TRACTOR_TOKEN_STRATEGY_INDICIES } from "@/lib/Tractor/core/constants";
 import { formatter } from "@/utils/format";
 import { getTokenNameByIndex } from "@/utils/token";
 import { CalendarIcon, ClockIcon, Cross1Icon, Pencil1Icon } from "@radix-ui/react-icons";
@@ -124,9 +125,9 @@ const FarmerTractorSowOrderCard = ({
                   text: (
                     <>
                       Withdraw Deposited Tokens from the Silo with the{" "}
-                      {data.sourceTokenIndices.includes(255)
+                      {data.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_SEEDS)
                         ? "Lowest Seeds"
-                        : data.sourceTokenIndices.includes(254)
+                        : data.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_PRICE)
                           ? "Best Price"
                           : getTokenNameByIndex(data.sourceTokenIndices[0])}
                     </>

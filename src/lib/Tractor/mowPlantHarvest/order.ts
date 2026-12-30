@@ -12,6 +12,7 @@ import {
 } from "viem";
 import { GROWN_STALK_PER_PDV_DECIMALS } from "../convertUp/grownStalkLimit";
 import { decodeEncodedTractorDataToAdvancedPipeCalls } from "../core";
+import { TRACTOR_TOKEN_STRATEGY_INDICIES } from "../core/constants";
 import { isMowPlantHarvestBlueprint } from "../events/mow-plant-harvest";
 
 export const MOW_PLANT_HARVEST_DECIMALS = {
@@ -28,8 +29,8 @@ export const MOW_PLANT_HARVEST_DECIMALS = {
 export const PINTO_FIELD_ID = 0n;
 
 /** Special values for the first source token, as defined by the SiloHelpers that this order type uses. */
-export const TIP_SOURCE_LOWEST_SEEDS = 254;
-export const TIP_SOURCE_LOWEST_PRICE = 255;
+export const TIP_SOURCE_LOWEST_SEEDS = TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_SEEDS;
+export const TIP_SOURCE_LOWEST_PRICE = TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_PRICE;
 
 /** The limits, tips and tip source of a new order. An action that is left out can never start a run. */
 export interface MowPlantHarvestOrder {

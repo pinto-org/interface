@@ -1,6 +1,7 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { PublisherTractorExecution, SowBlueprintData, TractorRequisitionEvent } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
+import { TRACTOR_TOKEN_STRATEGY_INDICIES } from "@/lib/Tractor/core/constants";
 import {
   MOW_PLANT_HARVEST_DECIMALS,
   type MowPlantHarvestOrderEntry,
@@ -58,9 +59,9 @@ export function transformSowOrderToUnified(
 
   // Determine strategy text
   let strategyText = "Unknown strategy";
-  if (data.sourceTokenIndices.includes(255)) {
+  if (data.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_SEEDS)) {
     strategyText = "Lowest Seeds";
-  } else if (data.sourceTokenIndices.includes(254)) {
+  } else if (data.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_PRICE)) {
     strategyText = "Best Price";
   } else {
     strategyText = getTokenNameByIndex(data.sourceTokenIndices[0]) || "Specific Token";
@@ -115,9 +116,9 @@ export function transformConvertUpOrderToUnified(
 
   // Determine strategy text
   let strategyText = "Unknown strategy";
-  if (data.convertUpParams.sourceTokenIndices.includes(255)) {
+  if (data.convertUpParams.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_SEEDS)) {
     strategyText = "Lowest Seeds";
-  } else if (data.convertUpParams.sourceTokenIndices.includes(254)) {
+  } else if (data.convertUpParams.sourceTokenIndices.includes(TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_PRICE)) {
     strategyText = "Best Price";
   } else {
     strategyText = getTokenNameByIndex(data.convertUpParams.sourceTokenIndices[0]) || "Specific Token";

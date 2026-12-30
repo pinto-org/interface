@@ -16,7 +16,7 @@ import { TIME_TO_BLOCKS } from "@/constants/blocks";
 import { PODS } from "@/constants/internalTokens";
 import { SOW_BLUEPRINT_DEPLOYMENTS } from "@/constants/tractorDeployments";
 import { beanstalkAbi } from "@/generated/contractHooks";
-import { TRACTOR_DEPLOYMENT_BLOCK } from "@/lib/Tractor/core/constants";
+import { TRACTOR_DEPLOYMENT_BLOCK, TRACTOR_TOKEN_STRATEGY_INDICIES } from "@/lib/Tractor/core/constants";
 import { getTokenIndexesFromTractorTokenStrategy } from "@/lib/Tractor/core/token-strategy";
 import { TractorTokenStrategy } from "@/lib/Tractor/types";
 import { TEMPERATURE_DECIMALS } from "@/state/protocol/field";
@@ -144,10 +144,10 @@ export async function createSowTractorData({
   let sourceTokenIndices: number[];
   if (tokenStrategy.type === "LOWEST_SEEDS") {
     // console.debug("Using LOWEST_SEEDS strategy");
-    sourceTokenIndices = [255];
+    sourceTokenIndices = [TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_SEEDS];
   } else if (tokenStrategy.type === "LOWEST_PRICE") {
     // console.debug("Using LOWEST_PRICE strategy");
-    sourceTokenIndices = [254];
+    sourceTokenIndices = [TRACTOR_TOKEN_STRATEGY_INDICIES.LOWEST_PRICE];
   } else if (tokenStrategy.type === "SPECIFIC_TOKEN") {
     // console.debug("Using SPECIFIC_TOKEN strategy with address:", tokenStrategy.addresses?.[0]);
     const indexes = await getTokenIndexesFromTractorTokenStrategy(publicClient, tokenStrategy);
