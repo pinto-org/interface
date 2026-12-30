@@ -182,7 +182,8 @@ describe("form", () => {
 
   test("limits the Grown Stalk per PDV", () => {
     expect(errorsOf({ ...plant, maxGrownStalkPerPdv: "0" })).toHaveProperty("maxGrownStalkPerPdv");
-    expect(errorsOf({ ...plant, maxGrownStalkPerPdv: "0.0000000001" })).toEqual({});
+    expect(errorsOf({ ...plant, maxGrownStalkPerPdv: "0.0099999999" })).toHaveProperty("maxGrownStalkPerPdv");
+    expect(errorsOf({ ...plant, maxGrownStalkPerPdv: "0.01" })).toEqual({});
     expect(errorsOf({ ...plant, maxGrownStalkPerPdv: "100000" })).toHaveProperty("maxGrownStalkPerPdv");
   });
 
@@ -359,7 +360,7 @@ describe("review text", () => {
     ]);
     expect(excluded).toBeUndefined();
     expect(runs).toContain("When Plant and Harvest are both due, they share one run that costs 0.650003 PINTO.");
-    expect(runs).toContain("You pay at most 0.650003 PINTO per run and at most 15.600072 PINTO per day.");
+    expect(runs).toContain("Tips are at most 0.650003 PINTO per run and at most 15.600072 PINTO per day.");
     expect(actions[2].result).toContain("It is not sent to your wallet.");
     expect(tips).toEqual([
       "Tips come from the harvested Pinto of the same run, then from the planted Pinto of the same run, then from your PINTO Deposits, then from your PINTOUSDC LP Deposits.".replace(
@@ -367,7 +368,7 @@ describe("review text", () => {
         tipTokenName(4),
       ),
       "Paying from a Deposit gives up its Stalk. Deposits with the least Grown Stalk are used first, and only those with at most 4.0000000001 Grown Stalk per PDV.",
-      "LP tokens are exchanged for PINTO to pay a tip, but only while the pool price is within 0.25% of its recent average.",
+      "LP tokens are exchanged for PINTO to pay a tip, which also costs the fee of the pool. This only happens while the pool price is within 0.25% of its recent average.",
       "Tips go to the Operator who runs the order.",
     ]);
   });
@@ -562,7 +563,8 @@ describe("loading orders", () => {
       orderType: null,
       publisher: user,
       data,
-      operatorPasteInstrs: [],
+      // The API writes an empty list like this.
+      operatorPasteInstrs: [""],
       publishedBlock: Number(block),
       // Not what was signed.
       endTime: "+275760-09-13T00:00:00.000Z",
@@ -581,6 +583,22 @@ describe("loading orders", () => {
       [block, block],
       [BigInt(lastUpdated) - TIME_TO_BLOCKS.minute * 2n, latest.number],
     ]);
+  });
+
+  test("says so when an open order has a form it cannot explain", async () => {
+    quiet();
+    apiReturns({}, false);
+    const block = MOW_PLANT_HARVEST_DEPLOYMENT_BLOCK + 5n;
+    const other = requisition("aa");
+    other.blueprint.operatorPasteInstrs = [`0x${"01".repeat(32)}`];
+    const published = [{ requisition: other, block }];
+    expect(await loadMowPlantHarvestOrders(clientWith(published).client, diamond, user)).toEqual({
+      orders: [],
+      incomplete: true,
+    });
+    // Not once it is cancelled.
+    const cancelled = clientWith(published, { [other.blueprintHash]: maxUint256 });
+    expect(await loadMowPlantHarvestOrders(cancelled.client, diamond, user)).toEqual({ orders: [], incomplete: false });
   });
 
   test("says so when an order could not be read", async () => {

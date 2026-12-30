@@ -184,12 +184,14 @@ function TractorOrdersPanelGeneric({
     return byHash;
   }, [executions]);
 
+  const executionsFailedWithoutData = Boolean(address) && Boolean(executionsQuery.error) && executions === undefined;
+
   // Process and combine orders into unified format
   const unifiedOrders = useMemo(() => {
     const unified: UnifiedTractorOrder[] = [];
 
     // Process Sow orders
-    if (filters.orderTypes.includes("sow") && sowOrders) {
+    if (filters.orderTypes.includes("sow") && sowOrders && !executionsFailedWithoutData) {
       sowOrders
         .filter((req) => stringEq(req.requisition.blueprint.publisher, address))
         .forEach((req) => {
@@ -215,7 +217,7 @@ function TractorOrdersPanelGeneric({
         });
     }
     // Process ConvertUp orders
-    if (filters.orderTypes.includes("convertUp") && convertUpOrders) {
+    if (filters.orderTypes.includes("convertUp") && convertUpOrders && !executionsFailedWithoutData) {
       convertUpOrders
         .filter((req) => stringEq(req.requisition.blueprint.publisher, address))
         .forEach((req) => {
@@ -244,7 +246,7 @@ function TractorOrdersPanelGeneric({
     convertUpOrders,
     mowPlantHarvestRequested,
     mowPlantHarvestOrders,
-    executions,
+    executionsFailedWithoutData,
     address,
     filters,
     currentSortBy,
@@ -265,18 +267,23 @@ function TractorOrdersPanelGeneric({
   const sowFailedWithoutData = sowRequested && Boolean(sowOrdersQuery.error) && sowOrders === undefined;
   const convertUpFailedWithoutData =
     convertUpRequested && Boolean(convertUpOrdersQuery.error) && convertUpOrders === undefined;
-  const executionsFailedWithoutData = Boolean(address) && Boolean(executionsQuery.error) && executions === undefined;
 
   const hasAnyRelevantError = Boolean(
     executionsQuery.error ||
       (sowRequested && sowOrdersQuery.error) ||
       (convertUpRequested && convertUpOrdersQuery.error),
   );
-  const hasBlockingError =
-    executionsFailedWithoutData ||
-    (sowFailedWithoutData && convertUpFailedWithoutData) ||
-    (hasAnyRelevantError && !unifiedOrders.length);
-  const hasPartialError = !hasBlockingError && (sowFailedWithoutData || convertUpFailedWithoutData);
+  // Any order that did load stays visible, so it can still be cancelled.
+  const hasBlockingError = hasAnyRelevantError && !unifiedOrders.length;
+  const missingOrders =
+    executionsFailedWithoutData || (sowFailedWithoutData && convertUpFailedWithoutData)
+      ? "Sow and Convert Up"
+      : sowFailedWithoutData
+        ? "Sow"
+        : convertUpFailedWithoutData
+          ? "Convert Up"
+          : undefined;
+  const hasPartialError = !hasBlockingError && missingOrders !== undefined;
   const hasSowRefreshError = sowRequested && Boolean(sowOrdersQuery.error) && !sowFailedWithoutData;
   const hasConvertUpRefreshError =
     convertUpRequested && Boolean(convertUpOrdersQuery.error) && !convertUpFailedWithoutData;
@@ -588,7 +595,7 @@ function TractorOrdersPanelGeneric({
           <div className="flex items-center justify-between gap-3 rounded-[0.75rem] border border-pinto-red-2/30 bg-pinto-red-1/10 px-4 py-2.5 text-pinto-red-2">
             <span className="pinto-sm">
               {hasPartialError
-                ? `Some ${sowFailedWithoutData ? "Sow" : "Convert Up"} Tractor orders could not be loaded.`
+                ? `Some ${missingOrders} Tractor orders could not be loaded.`
                 : "Could not refresh latest Tractor order progress. Modifying orders is paused until data refreshes."}
             </span>
             <Button variant="outline" size="sm" onClick={retryFailedQueries}>

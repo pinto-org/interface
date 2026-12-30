@@ -47,6 +47,8 @@ export const DEFAULT_MAX_GROWN_STALK_PER_PDV = "100";
 const MAX_SLIPPAGE_PERCENT = 5n;
 /** Stems and Grown Stalk are far smaller. The same ceiling applies to Convert Up orders. */
 const MAX_GROWN_STALK_PER_PDV = 100_000n;
+/** 0.01, about what a new Deposit grows in half a day. */
+const MIN_GROWN_STALK_LIMIT = 10n ** BigInt(DECIMALS.grownStalkPerPdv - 2);
 
 export const defaultMowPlantHarvestValues: MowPlantHarvestFormValues = {
   mow: false,
@@ -121,7 +123,9 @@ export function readMowPlantHarvestForm(values: MowPlantHarvestFormValues): Read
   if (values.plant) checkRun(minEarnedPinto, plantTip, "minEarnedPinto", "plantTip", "Plant");
   if (values.harvest) checkRun(minPods, harvestTip, "minPods", "harvestTip", "Harvest");
 
-  if (maxGrownStalkPerPdv === 0n) errors.maxGrownStalkPerPdv = "Enter more than 0";
+  if (maxGrownStalkPerPdv !== undefined && maxGrownStalkPerPdv < MIN_GROWN_STALK_LIMIT) {
+    errors.maxGrownStalkPerPdv = "Enter at least 0.01, or no Deposit can pay a tip";
+  }
   if (
     maxGrownStalkPerPdv !== undefined &&
     maxGrownStalkPerPdv >= MAX_GROWN_STALK_PER_PDV * 10n ** BigInt(DECIMALS.grownStalkPerPdv)

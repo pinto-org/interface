@@ -13,6 +13,9 @@ import {
 } from "@/hooks/tractor/useCreateMowPlantHarvestOrder";
 import {
   MOW_PLANT_HARVEST_DECIMALS as DECIMALS,
+  MANY_PLOTS_NOTE,
+  MAX_HARVESTABLE_PLOTS,
+  MAX_PLOTS,
   type TipSource,
   formatExactAmount,
   tipSourceUsesLP,
@@ -96,6 +99,8 @@ export function MowPlantHarvestOrderForm({ onClose }: { onClose: () => void }) {
 
   const actionError = submitted ? form.formState.errors.mow?.message : undefined;
   const noAction = !values.mow && !values.plant && !values.harvest;
+  const harvestablePlots = farmerField.plots.filter((plot) => plot.harvestablePods.gt(0)).length;
+  const hasManyPlots = harvestablePlots > MAX_HARVESTABLE_PLOTS || farmerField.plots.length > MAX_PLOTS;
 
   return (
     <FormProvider {...form}>
@@ -167,6 +172,11 @@ export function MowPlantHarvestOrderForm({ onClose }: { onClose: () => void }) {
 
           {!noAction && (
             <>
+              {values.harvest && hasManyPlots && (
+                <Warning variant="caution">
+                  You have {farmerField.plots.length} Plots, {harvestablePlots} of them harvestable. {MANY_PLOTS_NOTE}
+                </Warning>
+              )}
               <TipSourceSection options={funding.options} submitted={submitted} />
               {funding.warning && depositsKnown && <Warning variant="caution">{funding.warning}</Warning>}
               <CostSummary values={values} />
@@ -405,11 +415,11 @@ function CostSummary({ values }: { values: MowPlantHarvestFormValues }) {
   return (
     <Col className="gap-1 rounded-xl bg-pinto-gray-1 p-4 pinto-sm-light text-pinto-secondary">
       <Row className="justify-between gap-4">
-        <span>Most you pay per run</span>
+        <span>Highest tip per run</span>
         <span data-testid="cost-per-run">{pinto(perRun)}</span>
       </Row>
       <Row className="justify-between gap-4">
-        <span>Most you pay per day, with a run every Season</span>
+        <span>Highest tips per day, with a run every Season</span>
         <span data-testid="cost-per-day">{pinto(perRun * 24n)}</span>
       </Row>
     </Col>
@@ -426,9 +436,14 @@ type FarmerDeposits = ReturnType<typeof useFarmerSilo>["deposits"];
 function useTipFunding(deposits: FarmerDeposits, values: MowPlantHarvestFormValues) {
   const { mainToken, whitelistedTokens } = useTokenData();
   return useMemo(() => {
+    const { tips, order } = readMowPlantHarvestForm(values);
+    const limit = order && TV.fromBigInt(order.maxGrownStalkPerPdv, DECIMALS.grownStalkPerPdv);
+    // The contract leaves out Deposits with more Grown Stalk per PDV than the limit.
     const deposited = (address: string) => {
       const entry = Array.from(deposits).find(([token]) => stringEq(token.address, address));
-      return entry?.[1].amount ?? TV.ZERO;
+      return (entry?.[1].deposits ?? [])
+        .filter((deposit) => !limit || deposit.stalk.grown.lte(limit.mul(deposit.depositBdv)))
+        .reduce((sum, deposit) => sum.add(deposit.unlockedAmount ?? deposit.amount), TV.ZERO);
     };
     const pintoDeposits = deposited(mainToken.address);
     const depositedLP = whitelistedTokens.filter((token) => token.isLP && deposited(token.address).gt(0));
@@ -441,12 +456,11 @@ function useTipFunding(deposits: FarmerDeposits, values: MowPlantHarvestFormValu
       ...depositedLP.map((token) => ({ value: token.address, label: token.name })),
     ];
 
-    const { tips } = readMowPlantHarvestForm(values);
     const source = values.tipSource;
     const pintoCoversMow = !values.mow || pintoDeposits.gte(TV.fromBigInt(tips.mow, DECIMALS.pinto));
     let warning: string | undefined;
     if ((source === "LEAST_SEEDS" || source === "BEST_PRICE") && pintoDeposits.eq(0) && !depositedLP.length) {
-      warning = "You have no Deposits to pay a tip from, so this order cannot run until you do.";
+      warning = "You have no Deposits that can pay a tip, so this order cannot run until you do.";
     } else if (source === "PINTO" && !pintoCoversMow) {
       warning = "Your Pinto Deposits cannot pay for a Mow, so this order cannot Mow until they can.";
     } else if (source === "PINTO_THEN_LP" && !pintoCoversMow && !depositedLP.length) {

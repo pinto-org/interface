@@ -38,6 +38,9 @@ const fixture = vi.hoisted(() => ({
   toastError: vi.fn(),
   orders: { orders: [] as unknown[], incomplete: false },
   ordersError: false,
+  executionsError: false,
+  /** Plots of the user, and how many of them are harvestable. */
+  plots: { all: 0, harvestable: 0 },
   refetchOrders: vi.fn(),
 }));
 
@@ -101,17 +104,33 @@ vi.mock("@/hooks/useTransaction", () => ({
 }));
 vi.mock("@/state/useFarmerBalances", () => ({ useFarmerBalances: () => ({ balances: new Map() }) }));
 vi.mock("@/state/useFarmerField", () => ({
-  useFarmerField: () => ({ totalHarvestablePods: TV.fromHuman(12.5, 6) }),
+  useFarmerField: () => ({
+    totalHarvestablePods: TV.fromHuman(12.5, 6),
+    plots: Array.from({ length: fixture.plots.all }, (_, index) => ({
+      harvestablePods: TV.fromHuman(index < fixture.plots.harvestable ? 1 : 0, 6),
+    })),
+  }),
 }));
 vi.mock("@/state/useFarmerSilo", () => ({
   useFarmerSilo: () => ({
     activeStalkBalance: TV.fromHuman(1234, 16),
     grownStalkReward: TV.fromHuman(3, 16),
     earnedBeansBalance: TV.fromHuman(4, 6),
-    deposits: new Map<Token, { amount: TV; deposits: [] }>([
-      [PINTO, { amount: TV.fromHuman(fixture.pintoDeposits, 6), deposits: [] }],
-      [LP, { amount: TV.fromHuman(fixture.lpDeposits, 18), deposits: [] }],
-    ]),
+    // Each token has one Deposit of 10 PDV with 20 Grown Stalk, which is 2 per PDV.
+    deposits: new Map(
+      [
+        { token: PINTO, amount: TV.fromHuman(fixture.pintoDeposits, 6) },
+        { token: LP, amount: TV.fromHuman(fixture.lpDeposits, 18) },
+      ].map(({ token, amount }) => [
+        token,
+        {
+          amount,
+          deposits: amount.gt(0)
+            ? [{ amount, depositBdv: TV.fromHuman(10, 6), stalk: { grown: TV.fromHuman(20, 16) } }]
+            : [],
+        },
+      ]),
+    ),
     isLoadingLessFlood: false,
     depositsError: null,
   }),
@@ -129,7 +148,12 @@ vi.mock("@/state/tractor/useMowPlantHarvestOrders", () => ({
 }));
 vi.mock("@/state/tractor/useTractorExecutions", () => ({
   useMowPlantHarvestHistory: () => ({ data: { executions: [], incomplete: false } }),
-  default: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),
+  default: () => ({
+    data: fixture.executionsError ? undefined : [],
+    isLoading: false,
+    error: fixture.executionsError ? new Error("No connection") : null,
+    refetch: vi.fn(),
+  }),
 }));
 const noOrders = () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() });
 vi.mock("@/state/tractor/useTractorSowOrders", () => ({ useTractorSowOrderbook: () => noOrders() }));
@@ -214,6 +238,8 @@ beforeEach(() => {
     signed: undefined,
     orders: { orders: [], incomplete: false },
     ordersError: false,
+    executionsError: false,
+    plots: { all: 0, harvestable: 0 },
   });
   for (const mock of [fixture.write, fixture.toastError, fixture.refetchOrders, onClose]) mock.mockReset();
   container = document.body.appendChild(document.createElement("div"));
@@ -354,6 +380,31 @@ describe("creating a Mow, Plant and Harvest order", () => {
     });
   });
 
+  test("only counts Deposits within the Grown Stalk limit as able to pay a tip", async () => {
+    await renderForm();
+    await toggle("Mow");
+    await click(find<HTMLButtonElement>("button", (e) => e.textContent === "Advanced"));
+    const limit = "Use Deposits with at most";
+    await enter("When Grown Stalk is more than", "10");
+    await enter(limit, "2");
+    expect(pageText()).not.toContain("cannot Mow until they can");
+    await enter(limit, "1.99");
+    expect(pageText()).toContain("Your Pinto Deposits cannot pay for a Mow, so this order cannot Mow until they can.");
+  });
+
+  test.each([
+    [{ all: 500, harvestable: 50 }, false],
+    [{ all: 51, harvestable: 51 }, true],
+    [{ all: 501, harvestable: 0 }, true],
+  ])("warns about a Harvest of too many Plots: %o", async (plots, warns) => {
+    fixture.plots = plots;
+    await renderForm();
+    await toggle("Plant");
+    expect(pageText()).not.toContain("a run can leave out");
+    await toggle("Harvest");
+    expect(pageText().includes(`You have ${plots.all} Plots, ${plots.harvestable} of them harvestable.`)).toBe(warns);
+  });
+
   test("does not offer a signature when the contracts cannot be checked", async () => {
     fixture.failReads = true;
     await renderForm();
@@ -408,6 +459,15 @@ describe("Mow, Plant and Harvest orders in the order list", () => {
     await click(find<HTMLElement>("ul li", (e) => !!e.textContent?.includes("harvestable Pods")));
     expect(pageText()).toContain("Runs and cost");
     expect(pageText()).not.toContain("Sign Order");
+  });
+
+  test("keeps the order visible and cancellable when the executions of other orders fail", async () => {
+    fixture.orders = { orders: [await publishedOrder()], incomplete: false };
+    fixture.executionsError = true;
+    await render(panel);
+    expect(pageText()).toContain("Some Sow and Convert Up Tractor orders could not be loaded.");
+    await click(button("Cancel"));
+    expect(fixture.write).toHaveBeenCalledTimes(1);
   });
 
   test("says when these orders could not be loaded", async () => {

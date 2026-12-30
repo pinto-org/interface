@@ -11,6 +11,11 @@ import {
 
 const SEASONS_PER_DAY = 24n;
 
+/** MAX_PLOTS_TO_HARVEST and MAX_PLOTS_TO_SCAN of the contract. Above them it only harvests Plots an Operator lists. */
+export const MAX_HARVESTABLE_PLOTS = 50;
+export const MAX_PLOTS = 500;
+export const MANY_PLOTS_NOTE = `With more than ${MAX_HARVESTABLE_PLOTS} harvestable Plots, or more than ${MAX_PLOTS} Plots in all, a run can leave out some or all of them. Harvest them yourself in that case.`;
+
 const pinto = (value: bigint) => `${formatExactAmount(value, DECIMALS.pinto)} PINTO`;
 
 export type MowPlantHarvestActionId = "mow" | "plant" | "harvest";
@@ -55,7 +60,7 @@ function describeTipSource(terms: MowPlantHarvestTerms, tokenName: (index: numbe
   const deposits = names.map((name) => `your ${name} Deposits`);
   const order = first === 0 ? [...proceeds.map((name) => `the ${name} of the same run`), ...deposits] : deposits;
   const sentence = `Tips come from ${order.join(", then from ")}.`;
-  if (first === 0 || !terms.harvests.length) return [sentence];
+  if (first === 0 || rest.includes(0) || !terms.harvests.length) return [sentence];
   return [sentence, "Harvested Pinto is not used for tips. All of it is Deposited."];
 }
 
@@ -114,7 +119,7 @@ export function describeMowPlantHarvest(
       id: "harvest",
       title: "Harvest",
       condition: describeHarvest(terms),
-      result: `Harvests all your harvestable Pods and Deposits the Pinto in the Silo. It is not sent to your wallet.${alsoMows}`,
+      result: `Harvests your harvestable Pods and Deposits the Pinto in the Silo. It is not sent to your wallet.${alsoMows} ${MANY_PLOTS_NOTE}`,
       cost: costWithMow(costs.harvest, tips.harvest, "Harvest"),
     });
   }
@@ -124,7 +129,7 @@ export function describeMowPlantHarvest(
     runs.push(`When Plant and Harvest are both due, they share one run that costs ${pinto(costs.plantAndHarvest)}.`);
   }
   runs.push(
-    `You pay at most ${pinto(costs.highest)} per run and at most ${pinto(costs.highest * SEASONS_PER_DAY)} per day.`,
+    `Tips are at most ${pinto(costs.highest)} per run and at most ${pinto(costs.highest * SEASONS_PER_DAY)} per day.`,
   );
   runs.push("If none of the conditions is met or the tip cannot be paid, nothing happens and you pay nothing.");
 
@@ -136,7 +141,7 @@ export function describeMowPlantHarvest(
     // The form takes a percentage: 1% is a ratio of 0.01, so a percentage has two decimals fewer.
     const percent = formatExactAmount(terms.slippageRatio, DECIMALS.slippageRatio - 2);
     tipLines.push(
-      `LP tokens are exchanged for PINTO to pay a tip, but only while the pool price is within ${percent}% of its recent average.`,
+      `LP tokens are exchanged for PINTO to pay a tip, which also costs the fee of the pool. This only happens while the pool price is within ${percent}% of its recent average.`,
     );
   }
   const operators = terms.whitelistedOperators.length;
