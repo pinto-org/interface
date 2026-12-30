@@ -1,12 +1,13 @@
 import { TV } from "@/classes/TokenValue";
 import { PublisherTractorExecution } from "@/lib/Tractor";
+import type { MowPlantHarvestTerms } from "@/lib/Tractor/mowPlantHarvest";
 import { TractorTokenStrategyUnion } from "@/lib/Tractor/types";
 import { TimeScaleSelect } from "./form/fields/sharedFields";
 
 // Base interfaces for all tractor orders
 export interface BaseTractorOrderData {
   operatorTip: string;
-  type: "sow" | "convertUp";
+  type: "sow" | "convertUp" | "mowPlantHarvest";
 }
 
 // Sow-specific order data
@@ -42,8 +43,14 @@ export interface ConvertUpOrderData extends BaseTractorOrderData {
   tokenStrategy: TractorTokenStrategyUnion;
 }
 
+// Mow, Plant and Harvest order data. The terms are read from the signed data.
+export interface MowPlantHarvestOrderData extends BaseTractorOrderData {
+  type: "mowPlantHarvest";
+  terms: MowPlantHarvestTerms;
+}
+
 // Union type for all order data
-export type TractorOrderData = SowOrderData | ConvertUpOrderData;
+export type TractorOrderData = SowOrderData | ConvertUpOrderData | MowPlantHarvestOrderData;
 
 // Generic execution event interface
 export interface BaseExecutionEvent {
@@ -107,4 +114,6 @@ export interface OrderTypeConfig {
   executionHistory: React.ComponentType<ExecutionHistoryProps>;
   title: string;
   description: (isViewOnly: boolean) => React.ReactNode;
+  // How long the order stays open. Shown next to the sign and publish buttons.
+  lifetime?: string;
 }

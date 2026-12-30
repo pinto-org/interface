@@ -1,6 +1,11 @@
 import { TokenValue } from "@/classes/TokenValue";
 import { PublisherTractorExecution, SowBlueprintData, TractorRequisitionEvent } from "@/lib/Tractor";
 import { ConvertUpOrderbookEntry } from "@/lib/Tractor/convertUp/tractor-convert-up-types";
+import {
+  MOW_PLANT_HARVEST_DECIMALS,
+  type MowPlantHarvestOrderEntry,
+  mowPlantHarvestCosts,
+} from "@/lib/Tractor/mowPlantHarvest";
 import { stringEq } from "@/utils/string";
 import { getTokenNameByIndex } from "@/utils/token";
 import {
@@ -145,6 +150,26 @@ export function transformConvertUpOrderToUnified(
   };
 }
 
+// Transform Mow, Plant and Harvest order to unified format
+export function transformMowPlantHarvestOrderToUnified(req: MowPlantHarvestOrderEntry): UnifiedTractorOrder {
+  const { highest } = mowPlantHarvestCosts(req.decodedData);
+  return {
+    id: req.requisition.blueprintHash,
+    type: "mowPlantHarvest",
+    timestamp: req.timestamp,
+    blockNumber: req.blockNumber,
+    publisher: req.requisition.blueprint.publisher,
+    isCancelled: req.isCancelled,
+    isComplete: false,
+    orderData: {
+      type: "mowPlantHarvest",
+      percentComplete: 0,
+      operatorTip: TokenValue.fromBlockchain(highest, MOW_PLANT_HARVEST_DECIMALS.pinto).toHuman(),
+    },
+    requisition: req,
+  };
+}
+
 /**
  * Computes the reconciled remaining BDV to convert for a Convert Up order using
  * the smaller of `orderInfo.bdvLeftToConvert` and `totalBeanAmountToConvert - sum(executions)`.
@@ -256,6 +281,7 @@ export function filterUnifiedOrders(orders: UnifiedTractorOrder[], filters: Mixe
 
 // Format order summary for display
 export function getOrderSummary(order: UnifiedTractorOrder): string {
+  if (order.type === "mowPlantHarvest") return "Mow, Plant and Harvest";
   const typeLabel = order.type === "sow" ? "Sow" : "Convert Up";
   const amount =
     order.type === "sow"
@@ -266,7 +292,7 @@ export function getOrderSummary(order: UnifiedTractorOrder): string {
 }
 
 // Get order type badge info
-export function getOrderTypeBadge(orderType: "sow" | "convertUp") {
+export function getOrderTypeBadge(orderType: UnifiedTractorOrder["type"]) {
   switch (orderType) {
     case "sow":
       return {
@@ -279,6 +305,12 @@ export function getOrderTypeBadge(orderType: "sow" | "convertUp") {
         label: "Convert Up",
         className: "bg-green-100 text-green-800 border-green-200",
         icon: "⬆️",
+      };
+    case "mowPlantHarvest":
+      return {
+        label: "Mow, Plant and Harvest",
+        className: "bg-yellow-100 text-yellow-800 border-yellow-200",
+        icon: "🌾",
       };
   }
 }

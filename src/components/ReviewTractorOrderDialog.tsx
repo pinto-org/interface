@@ -90,6 +90,7 @@ export default function ReviewTractorOrderDialog({
       void refreshAfterTractorExecution(queryClient, chainId, protocolAddress);
       onOpenChange(false);
       if (orderData.type === "sow") navigate("/field?tab=tractor");
+      if (orderData.type === "mowPlantHarvest") navigate("/overview?tab=tractor");
       onSuccess?.();
       onOrderPublished?.();
     },
@@ -209,7 +210,7 @@ export default function ReviewTractorOrderDialog({
                         <HighlightedCallData
                           blueprintData={encodedData}
                           targetData={encodedData}
-                          blueprintType={orderData.type}
+                          blueprintType={orderData.type === "mowPlantHarvest" ? "auto" : orderData.type}
                           decodeAbi={true}
                         />
                       </div>
@@ -256,7 +257,8 @@ export default function ReviewTractorOrderDialog({
               <Row className="justify-between items-center border-t p-6">
                 <div className="flex flex-col gap-2">
                   <p className="pinto-sm-light text-pinto-light">
-                    Your order will remain active until completion or until order cancellation
+                    {orderConfig.lifetime ??
+                      "Your order will remain active until completion or until order cancellation"}
                   </p>
                   {includesDepositOptimization && (
                     <p className="text-xs text-gray-500">Your Deposits will be optimized to be usable with Tractor</p>
