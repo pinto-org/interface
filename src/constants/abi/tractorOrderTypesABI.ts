@@ -1,6 +1,6 @@
 import { parseAbi } from "viem";
 
-// Entry points of the order types that the app reads but does not create.
+// Entry points of the order types without a generated ABI. The app creates only Mow, Plant and Harvest orders with these.
 
 const OPERATOR_PARAMS =
   "struct OperatorParams { address[] whitelistedOperators; address tipAddress; int256 operatorTipAmount; }";

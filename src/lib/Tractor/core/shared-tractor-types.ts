@@ -1,7 +1,7 @@
 import { TV } from "@/classes/TokenValue";
 import { Address } from "viem";
 
-export type RequisitionType = "sowBlueprintv0" | "convertUpBlueprint" | "unknown";
+export type RequisitionType = "sowBlueprintv0" | "convertUpBlueprint" | "mowPlantHarvestBlueprint" | "unknown";
 
 export type TractorBlueprintType = "sow" | "convertUp";
 

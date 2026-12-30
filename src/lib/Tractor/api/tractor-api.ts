@@ -11,6 +11,7 @@ import {
   TractorAPIOrderType,
   TractorAPIOrdersResponse,
   TractorAPIResponseExecution,
+  TractorAPIUntypedOrder,
 } from "./tractor-api.types";
 
 const normalizePublisherAddress = (publisher?: `0x${string}`): `0x${string}` | undefined => {
@@ -286,6 +287,11 @@ const tractorAPIFetchExecutions = async (
 
 const TractorAPI = {
   getOrders,
+  // The API has no filter for Mow, Plant and Harvest orders. It returns them, without decoded data, as UNKNOWN.
+  getUntypedOrders: (publisher: HashString) =>
+    getOrders({ publisher, orderType: "UNKNOWN" as TractorAPIOrderType }) as Promise<
+      BaseTractorAPIResponse<{ orders: TractorAPIUntypedOrder[] }>
+    >,
   getExecutions: tractorAPIFetchExecutions,
   // Read-only history uses its own cursor. UNKNOWN includes custom orders as well as Mow, Plant and Harvest.
   getUntypedExecutions: (publisher: HashString) =>
