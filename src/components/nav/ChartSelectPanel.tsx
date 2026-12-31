@@ -7,7 +7,7 @@ import { cn } from "@/utils/utils";
 import { useAtom } from "jotai";
 import { isEqual } from "lodash";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { renderAnnouncement } from "../AnnouncementBanner";
+import { announcementHeightCss } from "../AnnouncementBanner";
 import { ChevronDownIcon, SearchIcon } from "../Icons";
 import { chartSeasonInputsAtom, selectedChartsAtom } from "../charts/AdvancedChart";
 import { Input } from "../ui/Input";
@@ -179,7 +179,7 @@ const ChartSelectPanel = memo(() => {
   return (
     <div
       className="grid grid-rows-[auto_auto_1fr]"
-      style={{ height: `calc(100vh - ${renderAnnouncement ? 7.5 : 5}rem)` }}
+      style={{ height: `calc(100vh - 5.5rem - ${announcementHeightCss})` }}
     >
       <div className="flex flex-col gap-6 p-6">
         <div className="flex flex-row justify-between items-center">

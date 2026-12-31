@@ -19,7 +19,7 @@ import { cn } from "@/utils/utils";
 import { HTMLAttributes, forwardRef, memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useChainId } from "wagmi";
-import { renderAnnouncement } from "../AnnouncementBanner";
+import { announcementHeightCss } from "../AnnouncementBanner";
 import { InlineCenterSpan } from "../Container";
 import { ExternalLinkIcon, ForwardArrowIcon } from "../Icons";
 import TooltipSimple from "../TooltipSimple";
@@ -161,8 +161,8 @@ function PriceButtonPanel() {
 
   return (
     <div
-      className="grid grid-rows-[auto_1fr_auto]"
-      style={{ maxHeight: `calc(100dvh - ${renderAnnouncement ? 8.25 : 6.25}rem)` }}
+      className="grid grid-rows-[auto_minmax(8rem,1fr)_auto] overflow-x-hidden overflow-y-auto"
+      style={{ maxHeight: `calc(100dvh - 6.25rem - ${announcementHeightCss})` }}
     >
       <CardHeader className="transition-all p-0 space-y-0 sm:space-y-1.5">
         <div className="px-4 py-3 sm:p-6">

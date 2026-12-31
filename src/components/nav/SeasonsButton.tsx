@@ -29,7 +29,7 @@ import { cn, isDev } from "@/utils/utils";
 import clsx from "clsx";
 import React, { HTMLAttributes, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { renderAnnouncement } from "../AnnouncementBanner";
+import { announcementHeightCss } from "../AnnouncementBanner";
 import AutoConvertStatusBadge from "../AutoConvert/AutoConvertStatusBadge";
 import TooltipSimple from "../TooltipSimple";
 import { Button } from "../ui/Button";
@@ -227,8 +227,8 @@ const PanelContent = ({
 
   return (
     <div
-      className="grid grid-rows-[auto_1fr]"
-      style={{ height: `calc(100dvh - ${renderAnnouncement ? 8.25 : 6.25}rem)` }}
+      className="grid grid-rows-[auto_minmax(8rem,1fr)] overflow-x-hidden overflow-y-auto"
+      style={{ height: `calc(100dvh - 6.25rem - ${announcementHeightCss})` }}
     >
       <CardHeader className="p-0">
         <div className="flex flex-row w-full justify-between p-4 box-border gap-2">

@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Address } from "viem";
 import { useAccount, useChainId } from "wagmi";
+import { announcementHeightCss } from "./AnnouncementBanner";
 import { ComboInputField } from "./ComboInputField";
 import { LeftArrowIcon, UpDownArrowsIcon } from "./Icons";
 import SmartSubmitButton from "./SmartSubmitButton";
@@ -102,8 +103,11 @@ export default function WalletButtonTransfer() {
   const disabled = !account.address || !stringToNumber(amountIn) || submitting || isConfirming;
 
   return (
-    <>
-      <CardHeader className="flex flex-col gap-4 p-4 pt-0 pb-8 sm:pt-4 2xl:p-6 2xl:pb-10">
+    <div
+      className="flex flex-col overflow-x-hidden overflow-y-auto"
+      style={{ maxHeight: `calc(100dvh - 5rem - 2px - ${announcementHeightCss})` }}
+    >
+      <CardHeader className="flex flex-col gap-4 p-4 pt-0 pb-8 sm:pt-4 2xl:p-6 2xl:pb-10 shrink-0">
         <div className="flex flex-col gap-4">
           <Button
             variant={"outline"}
@@ -128,7 +132,7 @@ export default function WalletButtonTransfer() {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="pt-0 -mt-4 pb-0 px-3 2xl:px-6 flex flex-col">
+      <CardContent className="pt-0 -mt-4 pb-0 px-3 2xl:px-6 flex flex-col flex-1 shrink-0">
         <Separator className="w-[120%] -ml-6 sm:w-full sm:ml-0 mb-4 2xl:mb-6" />
         <div className="flex flex-col gap-2 mb-3 2xl:gap-8 2xl:my-8">
           <div className="flex flex-row justify-between">
@@ -172,7 +176,7 @@ export default function WalletButtonTransfer() {
           />
         </div>
       </CardContent>
-      <CardFooter className="flex flex-col flex-grow justify-end gap-4">
+      <CardFooter className="flex flex-col shrink-0 justify-end gap-4">
         <Separator className="w-full" />
         <div className="font-[340] text-[0.875rem] sm:text-[1.25rem] text-center">
           {`Transfer ${Number(amountIn)} ${tokenIn.symbol} from your ${balanceFrom === FarmFromMode.EXTERNAL ? "Wallet" : "Farm Wallet"} to your ${balanceFrom === FarmFromMode.EXTERNAL ? "Farm Wallet" : "External Wallet"}.`}
@@ -188,6 +192,6 @@ export default function WalletButtonTransfer() {
           className={"w-full text-[1.25rem] sm:text-[1.5rem] h-[3.125rem] sm:h-[3.625rem] grow-0"}
         />
       </CardFooter>
-    </>
+    </div>
   );
 }

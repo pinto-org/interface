@@ -157,7 +157,7 @@ export default function GerminationNotice(props: GerminationNoticeProps) {
 
   return (
     <div
-      className={`bg-pinto-off-green-bg border border-pinto-off-green flex flex-col z-10 p-3 sm:p-4 rounded-[1rem] gap-1 sm:gap-2 w-[92.5%] sm:w-full fixed sm:relative transition-all ${show ? "top-[120px]" : "-top-[200px]"}  sm:top-0 `}
+      className={`bg-pinto-off-green-bg border border-pinto-off-green flex flex-col z-10 p-3 sm:p-4 rounded-[1rem] gap-1 sm:gap-2 w-[92.5%] sm:w-full fixed sm:relative transition-all ${show ? "top-[calc(120px+var(--announcement-banner-height,0px))]" : "-top-[200px]"} sm:top-0 `}
     >
       <div className="flex flex-row justify-between items-center">
         {props.type === "single" ? (

@@ -3,7 +3,7 @@ import useIsMobile from "@/hooks/display/useIsMobile";
 import useIsTablet from "@/hooks/display/useIsTablet";
 import { cn } from "@/utils/utils";
 import { Fragment, isValidElement, useMemo } from "react";
-import { renderAnnouncement } from "../AnnouncementBanner";
+import { announcementHeightCss } from "../AnnouncementBanner";
 import { Card } from "./Card";
 
 interface IBaseSidebar {
@@ -22,11 +22,15 @@ export const Sidebar = ({ isOpen, side, className, fitHeight = true, ...props }:
     return isOpen ? `translate-x-6` : `translate-x-full`;
   }, [isOpen, side]);
 
-  const heightClasses = fitHeight ? `top-4 max-h-[calc(100vh-${renderAnnouncement ? 8 : 6}rem)] h-fit` : "";
+  const heightClasses = fitHeight ? "top-4 h-fit" : "";
 
   return (
     <Card
       {...props}
+      style={{
+        ...(fitHeight ? { maxHeight: `calc(100vh - 5rem - ${announcementHeightCss})` } : {}),
+        ...props.style,
+      }}
       className={cn(
         `absolute box-border transition-all overflow-clip z-[51]`,
         heightClasses,

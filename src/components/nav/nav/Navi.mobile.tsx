@@ -1,3 +1,4 @@
+import { announcementHeightCss } from "@/components/AnnouncementBanner";
 import { BurgerIcon } from "@/components/Icons";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -63,7 +64,11 @@ const MobileNavi = ({ isOpen, mounted, close, unmount, togglePanel }: IMobileNav
       <AnimatePresence>
         {showTablet ? (
           <Card
-            className={`fixed top-[5rem] flex flex-col w-[24rem] overflow-clip h-[calc(100vh-6rem)] bg-white/100 z-[51] transition-all ${isOpen ? "right-[1.5rem]" : "-right-[38rem]"}`}
+            style={{
+              top: `calc(5rem + ${announcementHeightCss})`,
+              height: `calc(100vh - 6rem - ${announcementHeightCss})`,
+            }}
+            className={`fixed flex flex-col w-[24rem] overflow-clip bg-white/100 z-[51] transition-all ${isOpen ? "right-[1.5rem]" : "-right-[38rem]"}`}
           >
             <div className="overflow-y-auto">
               <MobileNavContent learnOpen={isLearnOpen} setLearnOpen={setLearnOpen} unmount={unmount} close={close} />
