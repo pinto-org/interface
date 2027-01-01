@@ -1,5 +1,6 @@
 import PintoLogo from "@/assets/protocol/PintoLogo.svg";
 import PintoLogoText from "@/assets/protocol/PintoLogoText.svg";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 import Footer from "@/components/Footer";
 import { PintoRightArrow } from "@/components/Icons";
 import BugBounty from "@/components/landing/BugBounty";
@@ -114,7 +115,7 @@ export default function Landing() {
       if (sections.length > 0) {
         const lastSection = sections[sections.length - 1] as HTMLElement;
         const lastSectionTop = lastSection.offsetTop;
-        const viewportHeight = window.innerHeight;
+        const viewportHeight = scrollContainer.clientHeight;
         const isInLast = currentScrollTop >= lastSectionTop - viewportHeight / 2;
         setIsInLastSection(isInLast);
       }
@@ -191,7 +192,7 @@ export default function Landing() {
     if (sections.length === 0) return;
 
     const currentScrollTop = scrollContainer.scrollTop;
-    const viewportHeight = window.innerHeight;
+    const viewportHeight = scrollContainer.clientHeight;
 
     // Find current section
     let currentSectionIndex = 0;
@@ -252,10 +253,11 @@ export default function Landing() {
   };
 
   return (
-    <div className="w-full place-self-center relative">
+    <div className="w-full h-[100dvh] flex flex-col place-self-center relative">
+      <AnnouncementBanner />
       <div
         id={"scrollContainer"}
-        className={`flex flex-col items-center h-[100dvh] overflow-y-auto overflow-x-clip scrollbar-none`}
+        className={`relative flex flex-col items-center flex-1 min-h-0 overflow-y-auto overflow-x-clip scrollbar-none`}
         data-scroll-container="true"
         ref={scrollContainerRef}
       >
@@ -305,7 +307,7 @@ export default function Landing() {
                 if (scrollContainer) {
                   const sections = scrollContainer.querySelectorAll("section");
                   const currentScrollTop = scrollContainer.scrollTop;
-                  const viewportHeight = window.innerHeight;
+                  const viewportHeight = scrollContainer.clientHeight;
 
                   // Find current section
                   sections.forEach((section) => {

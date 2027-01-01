@@ -18,7 +18,7 @@ import { useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAccount, useDisconnect, useEnsAvatar, useEnsName } from "wagmi";
-import { renderAnnouncement } from "./AnnouncementBanner";
+import { announcementHeightCss } from "./AnnouncementBanner";
 import ChainButton from "./ChainButton";
 import { AddCoinsIcon, BackwardArrowDotsIcon, DownArrowIcon, LeftArrowIcon, UpDownArrowsIcon } from "./Icons";
 import WalletButtonClaim from "./WalletButtonClaim";
@@ -416,8 +416,8 @@ export default function WalletButtonPanel({ togglePanel }) {
 
   return (
     <div
-      className="grid grid-rows-[auto_1fr_auto]"
-      style={{ height: `calc(100vh - ${renderAnnouncement ? 7.5 : 5}rem)` }}
+      className="grid grid-rows-[auto_minmax(8rem,1fr)_auto] overflow-x-hidden overflow-y-auto"
+      style={{ height: `calc(100dvh - 5rem - 2px - ${announcementHeightCss})` }}
     >
       <CardHeader className="flex flex-col gap-4 p-4 2xl:p-6">
         <div className="flex flex-row justify-between items-start">
